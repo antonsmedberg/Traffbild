@@ -63,6 +63,8 @@ enum AppTab: String, Hashable {
 struct RootView: View {
     let launch: LaunchOptions
     @State private var tab: AppTab
+    /// Holes on their way to the board from Foto.
+    @State private var delivery: BoardDelivery?
 
     init(launch: LaunchOptions) {
         self.launch = launch
@@ -72,10 +74,13 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Skjut", systemImage: "scope", value: AppTab.shoot) {
-                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [])
+                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], delivery: delivery)
             }
             Tab("Foto", systemImage: "camera.viewfinder", value: AppTab.photo) {
-                PhotoTab(loadSample: launch.samplePhoto)
+                PhotoTab(loadSample: launch.samplePhoto) { holes in
+                    delivery = holes
+                    tab = .shoot
+                }
             }
             Tab("Analys", systemImage: "chart.dots.scatter", value: AppTab.analysis) {
                 AnalysisTab()

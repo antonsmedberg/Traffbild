@@ -19,10 +19,14 @@ The interface is Swedish.
   through to the hardboard behind; the only mark on the card is a thin ring round
   the hole being checked. The score strip keeps score with "?" where a value is
   in doubt. If the board can't load, the tab falls back to the drawn target.
-- **Foto**: a photo of the card (camera or library) is straightened on the
+- **Foto**: a photo of the card (camera, Photos or Files) is straightened on the
   black disk and the printed rings, the holes are found and fitted, and shown as
   thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a
-  loupe). A bundled sample photo shows the flow.
+  loupe). Each scored photo is saved as a series dated when it was taken (from
+  its EXIF) and kept in step with every change, so Analys follows the progress;
+  "Visa på tavlan" puts its holes, with their uncertainty, on the Skjut board,
+  where Kontrollera gives each value's chance. A bundled sample photo shows the
+  flow and is never saved.
 - **Analys**: each test as one plain word (Säker, Trolig, Inget säkert), the
   numbers in a drawer, the heat map from 10 shots, series totals and, from four
   series on two days spread over at least two weeks, a progress forecast with

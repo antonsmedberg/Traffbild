@@ -11,6 +11,17 @@ struct CardShot: Hashable, Identifiable {
     var origin: SavedSeries.Source
 }
 
+/// A card sent to the board from another tab: its holes with their sd, their calibre, and
+/// the series they are saved as, which then follows every change on the board.
+struct BoardDelivery: Identifiable, Equatable {
+    let id = UUID()
+    let shots: [Shot]
+    let caliber: Caliber
+    let series: SavedSeries?
+
+    static func == (a: BoardDelivery, b: BoardDelivery) -> Bool { a.id == b.id }
+}
+
 extension [Shot] {
     /// The hole a touch at `point` lands on: within the gauge's radius and 1.5 mm.
     func index(near point: Point, caliber: Double) -> Int? {
@@ -19,8 +30,11 @@ extension [Shot] {
 }
 
 /// Skjut: a fresh card on the 3D board. Tap the holes in, move them, take them away, or
-/// fire simulated shots one at a time with the active profile; the strip keeps score.
+/// fire simulated shots one at a time with the active profile; the strip keeps score. A
+/// photo's holes arrive here from Foto.
 struct ShootTab: View {
+    /// The last card sent from another tab; a new one replaces the card.
+    var delivery: BoardDelivery?
     @Environment(\.modelContext) private var context
     @Query(sort: \Profile.created) private var profiles: [Profile]
     @AppStorage(SettingKey.activeProfile) private var activeProfileID = ""
@@ -36,13 +50,16 @@ struct ShootTab: View {
     @State private var live: Int?
     @State private var random = SeededRandom(seed: UInt32(truncatingIfNeeded: Int(Date.now.timeIntervalSince1970 * 1000)))
     @State private var savedAt: Date?
+    /// The saved series this card is (a delivered photo's): changes here change it too.
+    @State private var linked: SavedSeries?
     @State private var boardFailed = false
     /// Counts the times a moved hole changed value, for a tick under the finger.
     @State private var valueChanges = 0
 
-    init(startShots: [Shot] = []) {
+    init(startShots: [Shot] = [], delivery: BoardDelivery? = nil) {
         card = startShots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
         nextID = startShots.count
+        self.delivery = delivery
     }
 
     private var profile: Profile? { profiles.active(activeProfileID) }
@@ -64,10 +81,14 @@ struct ShootTab: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         ScoreStrip(cells: shots.cells(caliber: caliber))
-                        ShootButtons(count: card.count, fire: fire, undo: undo, newBoard: newBoard, save: save)
+                        ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
                         QuickVerdict(points: shots.map(\.point), caliber: caliber)
                         NextSeries(points: shots.map(\.point), caliber: caliber)
-                        if let savedAt {
+                        if let linked {
+                            Label("Sparad som serie \(linked.date.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
+                                .font(.footnote)
+                                .foregroundStyle(Palette.good)
+                        } else if let savedAt {
                             Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
                                 .font(.footnote)
                                 .foregroundStyle(Palette.good)
@@ -97,6 +118,9 @@ struct ShootTab: View {
                 }
             }
             .onChange(of: activeProfileID) { caliberChoice = nil }
+            .onChange(of: delivery?.id, initial: true) { receive() }
+            .onChange(of: card) { keepLinked() }
+            .onChange(of: caliber) { keepLinked() }
             .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
             .sensoryFeedback(.selection, trigger: valueChanges)
         }
@@ -173,7 +197,30 @@ struct ShootTab: View {
         card = []
         selected = nil
         live = nil
+        linked = nil
         firstShape = Int.random(in: 0..<BoardAssets.variants)
+    }
+
+    /// A card from another tab replaces this one, at its calibre.
+    private func receive() {
+        guard let delivery else { return }
+        newBoard()
+        card = delivery.shots.enumerated().map { CardShot(id: nextID + $0.offset, shot: $0.element, origin: .photo) }
+        nextID += delivery.shots.count
+        caliberChoice = delivery.caliber
+        linked = delivery.series
+        savedAt = nil
+    }
+
+    /// The saved series this card is follows its holes and calibre.
+    private func keepLinked() {
+        guard let linked else { return }
+        if card.isEmpty {
+            self.linked = nil
+            return
+        }
+        linked.shots = shots
+        linked.caliber = caliber
     }
 
     private func save() {
@@ -239,6 +286,8 @@ struct ShootTarget: View {
 
 private struct ShootButtons: View {
     let count: Int
+    /// A card that is already a saved series needs no saving.
+    var canSave = true
     let fire: () -> Void
     let undo: () -> Void
     let newBoard: () -> Void
@@ -253,7 +302,7 @@ private struct ShootButtons: View {
                     .disabled(count == 0)
                 Button("Ny tavla", action: newBoard)
                     .disabled(count == 0)
-                if count == Target.shotsPerSeries {
+                if count == Target.shotsPerSeries && canSave {
                     Button("Spara", action: save)
                 }
             }

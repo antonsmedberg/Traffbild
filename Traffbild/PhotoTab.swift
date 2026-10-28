@@ -3,19 +3,30 @@ import SwiftData
 import SwiftUI
 import TraffbildCore
 import UIKit
+import UniformTypeIdentifiers
 
-/// Foto: a photo of the card, straightened, its holes found and shown as thin gauge
-/// outlines to confirm, remove, add (tap) or move (drag, with a loupe); then the scores.
+/// Foto: a photo of the card (camera, Photos or Files), straightened, its holes found and
+/// shown as thin gauge outlines to confirm, remove, add (tap) or move (drag, with a loupe);
+/// then the scores. A scored photo is saved as a series dated when it was taken, and kept in
+/// step with every change; one tap puts its holes on the board.
 struct PhotoTab: View {
     var loadSample = false
+    /// Puts holes on the board, on Skjut.
+    var showOnBoard: (BoardDelivery) -> Void = { _ in }
     @Environment(\.modelContext) private var context
     @Query(sort: \Profile.created) private var profiles: [Profile]
     @AppStorage(SettingKey.activeProfile) private var activeProfileID = ""
     @State private var session = PhotoSession()
     @State private var pickerItem: PhotosPickerItem?
     @State private var showsCamera = false
+    @State private var showsFiles = false
     @State private var selected: PhotoHole.ID?
-    @State private var savedAt: Date?
+    /// The series this photo is saved as.
+    @State private var saved: SavedSeries?
+    /// Whether this photo is saved as a series: not the bundled sample, nor a photo whose
+    /// series was taken away.
+    @State private var keepsSeries = true
+    @State private var isSample = false
     @State private var prepared = false
 
     var body: some View {
@@ -24,7 +35,8 @@ struct PhotoTab: View {
                 VStack(spacing: 14) {
                     switch session.phase {
                     case .idle:
-                        PhotoStart(caliber: $session.caliber, pickerItem: $pickerItem, takePhoto: { showsCamera = true }, trySample: readSample)
+                        PhotoStart(caliber: $session.caliber, pickerItem: $pickerItem, takePhoto: { showsCamera = true }, chooseFile: { showsFiles = true },
+                                   trySample: readSample)
                     case .reading:
                         ProgressView("Rätar upp kortet och letar hål …")
                             .frame(maxWidth: .infinity, minHeight: 300)
@@ -33,7 +45,8 @@ struct PhotoTab: View {
                             TapTheBlack(photo: photo) { point in Task { await session.useTap(at: point) } }
                         }
                     case .scored:
-                        PhotoResult(session: session, selected: $selected, savedAt: savedAt, save: save)
+                        PhotoResult(session: session, selected: $selected, savedOn: saved?.date, isSample: isSample,
+                                    showOnBoard: deliver, removeSeries: removeSeries)
                     case .failed(let message):
                         PhotoFailure(message: message, retry: session.reset)
                     }
@@ -48,7 +61,7 @@ struct PhotoTab: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Nytt foto", systemImage: "arrow.counterclockwise") {
                             selected = nil
-                            savedAt = nil
+                            saved = nil
                             session.reset()
                         }
                     }
@@ -64,11 +77,24 @@ struct PhotoTab: View {
                     session.couldNotOpen()
                     return
                 }
-                await session.read(data)
+                read(data)
             }
         }
+        .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.image]) { result in
+            // A file from another app is lent: read it while access is granted.
+            guard case .success(let url) = result else { return }
+            let granted = url.startAccessingSecurityScopedResource()
+            defer { if granted { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else {
+                session.couldNotOpen()
+                return
+            }
+            read(data)
+        }
+        .onChange(of: session.holes) { keepSeries() }
+        .onChange(of: session.caliber) { keepSeries() }
         .fullScreenCover(isPresented: $showsCamera) {
-            CameraPicker { data in Task { await session.read(data) } }
+            CameraPicker { data in read(data) }
                 .ignoresSafeArea()
         }
         .task {
@@ -86,14 +112,49 @@ struct PhotoTab: View {
             return
         }
         session.caliber = .twentyTwo
+        read(data, sample: true)
+    }
+
+    /// Reads a new photo; its series, if it gets one, is its own.
+    private func read(_ data: Data, sample: Bool = false) {
+        selected = nil
+        saved = nil
+        isSample = sample
+        keepsSeries = !sample
         Task { await session.read(data) }
     }
 
-    private func save() {
-        let shots = session.confirmedShots
-        guard !shots.isEmpty else { return }
-        context.insert(SavedSeries(date: .now, caliber: session.caliber.diameter, source: .photo, shots: shots))
-        savedAt = .now
+    /// Saves the scored photo's holes as a series dated when it was taken, or brings the saved
+    /// series up to date; a series with no holes left goes.
+    private func keepSeries() {
+        guard keepsSeries, session.phase == .scored else { return }
+        let shots = session.numbered.map(\.fit.shot)
+        if let saved {
+            guard !shots.isEmpty else {
+                context.delete(saved)
+                self.saved = nil
+                return
+            }
+            saved.shots = shots
+            saved.caliber = session.caliber.diameter
+        } else if !shots.isEmpty {
+            let series = SavedSeries(date: session.date ?? .now, caliber: session.caliber.diameter, source: .photo, shots: shots)
+            context.insert(series)
+            saved = series
+        }
+    }
+
+    /// The photo's series taken away: this photo is not saved again.
+    private func removeSeries() {
+        if let saved { context.delete(saved) }
+        saved = nil
+        keepsSeries = false
+    }
+
+    /// Confirms the holes and puts them on the board, with their sd, as the series they are saved as.
+    private func deliver() {
+        session.confirmAll()
+        showOnBoard(BoardDelivery(shots: session.numbered.map(\.fit.shot), caliber: session.caliber, series: saved))
     }
 }
 
@@ -101,6 +162,7 @@ private struct PhotoStart: View {
     @Binding var caliber: Caliber
     @Binding var pickerItem: PhotosPickerItem?
     let takePhoto: () -> Void
+    let chooseFile: () -> Void
     let trySample: () -> Void
 
     var body: some View {
@@ -120,9 +182,15 @@ private struct PhotoStart: View {
                 Button("Ta foto", systemImage: "camera", action: takePhoto)
                     .buttonStyle(PrimaryButtonStyle())
             }
-            PhotosPicker(selection: $pickerItem, matching: .images) {
-                Label("Välj foto", systemImage: "photo.on.rectangle")
-                    .frame(maxWidth: .infinity)
+            HStack(spacing: 8) {
+                PhotosPicker(selection: $pickerItem, matching: .images) {
+                    Label("Välj foto", systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity)
+                }
+                Button(action: chooseFile) {
+                    Label("Välj fil", systemImage: "folder")
+                        .frame(maxWidth: .infinity)
+                }
             }
             .buttonStyle(SecondaryButtonStyle())
             Button("Prova med exempelfoto", action: trySample)
@@ -177,8 +245,11 @@ private struct TapTheBlack: View {
 private struct PhotoResult: View {
     let session: PhotoSession
     @Binding var selected: PhotoHole.ID?
-    let savedAt: Date?
-    let save: () -> Void
+    /// The date of the series the photo is saved as.
+    let savedOn: Date?
+    let isSample: Bool
+    let showOnBoard: () -> Void
+    let removeSeries: () -> Void
 
     var body: some View {
         let numbered = session.numbered
@@ -205,8 +276,8 @@ private struct PhotoResult: View {
                                   selected = nil
                               })
             }
-            PhotoActions(found: numbered.count, pending: session.hasPending, confirmed: session.confirmedShots.count, fitting: session.fitting > 0,
-                         confirmAll: session.confirmAll, save: save, savedAt: savedAt)
+            PhotoActions(found: numbered.count, pending: session.hasPending, fitting: session.fitting > 0, savedOn: savedOn, isSample: isSample,
+                         confirmAll: session.confirmAll, showOnBoard: showOnBoard, removeSeries: removeSeries)
         }
         .sheetStyle()
     }
@@ -233,11 +304,12 @@ struct CaliberMenu: View {
 private struct PhotoActions: View {
     let found: Int
     let pending: Bool
-    let confirmed: Int
     let fitting: Bool
+    let savedOn: Date?
+    let isSample: Bool
     let confirmAll: () -> Void
-    let save: () -> Void
-    let savedAt: Date?
+    let showOnBoard: () -> Void
+    let removeSeries: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -247,19 +319,26 @@ private struct PhotoActions: View {
             if fitting {
                 ProgressView().accessibilityLabel("Passar in hålet")
             }
-            HStack(spacing: 8) {
-                if pending {
-                    Button("Bekräfta alla", action: confirmAll)
-                        .buttonStyle(SecondaryButtonStyle())
-                }
-                Button("Spara serien", action: save)
+            Button("Visa på tavlan", systemImage: "scope", action: showOnBoard)
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(found == 0)
+            if pending {
+                Button("Bekräfta alla", action: confirmAll)
                     .buttonStyle(SecondaryButtonStyle())
-                    .disabled(confirmed == 0)
             }
-            if let savedAt {
-                Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
+            if let savedOn {
+                HStack {
+                    Label("Sparad som serie \(savedOn.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
+                        .foregroundStyle(Palette.good)
+                    Spacer(minLength: 8)
+                    Button("Ta bort serien", role: .destructive, action: removeSeries)
+                        .frame(minHeight: 44)
+                }
+                .font(.footnote)
+            } else if isSample {
+                Text("Exempelfotot sparas inte som serie.")
                     .font(.footnote)
-                    .foregroundStyle(Palette.good)
+                    .foregroundStyle(Palette.muted)
             }
         }
     }
@@ -484,7 +563,7 @@ struct CameraPicker: UIViewControllerRepresentable {
 }
 
 #Preview("Start") {
-    PhotoStart(caliber: .constant(.twentyTwo), pickerItem: .constant(nil), takePhoto: {}, trySample: {})
+    PhotoStart(caliber: .constant(.twentyTwo), pickerItem: .constant(nil), takePhoto: {}, chooseFile: {}, trySample: {})
         .padding()
         .background(Palette.ground)
 }
@@ -504,7 +583,7 @@ struct CameraPicker: UIViewControllerRepresentable {
 #Preview("Kaliber och knappar") {
     VStack(alignment: .leading, spacing: 12) {
         CaliberMenu(caliber: .nineMillimetre) { _ in }
-        PhotoActions(found: 5, pending: true, confirmed: 2, fitting: true, confirmAll: {}, save: {}, savedAt: .now)
+        PhotoActions(found: 5, pending: true, fitting: true, savedOn: .now, isSample: false, confirmAll: {}, showOnBoard: {}, removeSeries: {})
     }
     .padding()
 }
@@ -526,7 +605,7 @@ struct CameraPicker: UIViewControllerRepresentable {
 }
 
 #Preview("Resultat") {
-    PhotoResult(session: PhotoSession(), selected: .constant(nil), savedAt: nil, save: {})
+    PhotoResult(session: PhotoSession(), selected: .constant(nil), savedOn: nil, isSample: true, showOnBoard: {}, removeSeries: {})
         .padding()
 }
 

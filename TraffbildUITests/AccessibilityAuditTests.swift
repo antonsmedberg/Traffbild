@@ -56,7 +56,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all)
         // And with the bundled photo read and its holes found.
         app.buttons["Prova med exempelfoto"].tap()
-        XCTAssertTrue(app.buttons["Spara serien"].waitForExistence(timeout: 120), "the sample photo was not scored")
+        XCTAssertTrue(app.buttons["Visa på tavlan"].waitForExistence(timeout: 120), "the sample photo was not scored")
         try app.performAccessibilityAudit(for: .all)
     }
 

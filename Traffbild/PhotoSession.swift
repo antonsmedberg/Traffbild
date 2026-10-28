@@ -37,6 +37,8 @@ final class PhotoSession {
     private(set) var frameMM = 280.0
     /// The photo as read, for a tap in the black.
     private(set) var photo: CGImage?
+    /// When the photo was taken (its EXIF), for the series it is saved as; nil when it says nothing.
+    private(set) var date: Date?
     private(set) var holes: [PhotoHole] = []
     /// Holes being fitted after a tap.
     private(set) var fitting = 0
@@ -52,7 +54,6 @@ final class PhotoSession {
         }
     }
 
-    var confirmedShots: [Shot] { numbered.filter(\.confirmed).map(\.fit.shot) }
     var hasPending: Bool { holes.contains { !$0.confirmed } }
 
     func value(_ hole: PhotoHole) -> Int { scoreShot(Point(x: hole.fit.x, y: hole.fit.y), caliber: caliber.diameter).value }
@@ -64,6 +65,7 @@ final class PhotoSession {
         do {
             let (source, hint) = try await Self.prepare(data)
             self.source = source
+            date = source.date
             guard let hint else {
                 photo = source.raw.cgImage()
                 phase = .needsTap
@@ -154,6 +156,7 @@ final class PhotoSession {
         source = nil
         hint = nil
         measurement = nil
+        date = nil
     }
 
     @concurrent
