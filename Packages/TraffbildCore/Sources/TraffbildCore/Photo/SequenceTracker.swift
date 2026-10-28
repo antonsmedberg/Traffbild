@@ -17,6 +17,13 @@ public struct TrackedShot: Sendable, Hashable {
     public var appeared: Double
     public var confirmed: Double
 
+    public init(number: Int, fit: HoleFit, appeared: Double, confirmed: Double) {
+        self.number = number
+        self.fit = fit
+        self.appeared = appeared
+        self.confirmed = confirmed
+    }
+
     /// Which series of five it belongs to, 0 for the first.
     public var series: Int { (number - 1) / Target.shotsPerSeries }
     public var shot: Shot { fit.shot }

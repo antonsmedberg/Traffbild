@@ -18,7 +18,11 @@ The interface is Swedish.
   shots one at a time with the active gun and shooter profile. The holes are torn
   through to the hardboard behind; the only mark on the card is a thin ring round
   the hole being checked. The score strip keeps score with "?" where a value is
-  in doubt. If the board can't load, the tab falls back to the drawn target.
+  in doubt. "Följ skotten" reads a recording from Photos or Files for its shots:
+  each new hole lands on the board as it is found, each series of five on a card
+  of its own, saved as a series dated when it was shot, with a timeline of the
+  shots and the series totals. If the board can't load, the tab falls back to
+  the drawn target.
 - **Foto**: a photo of the card (camera, Photos or Files) is straightened on the
   black disk and the printed rings, the holes are found and fitted, and shown as
   thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a
@@ -47,7 +51,10 @@ The interface is Swedish.
   fitted to every printed ring, the ring-median deviation map, disc fits with
   touching holes masked, the local ring correction and each hole's sd).
   It also has the SPEC v5 score check: each hole's margin to its line and to
-  the next one in.
+  the next one in, and the sequence tracker for recordings: each frame locked
+  onto the card at a reduced size, lined up with the card as last accepted, a
+  compact change that holds for three frames counted as a hole and placed by its
+  opening's edge.
 - `Packages/TraffbildCore/Sources/TraffbildBoard`: the 3D board. The card's
   textures are drawn with Core Graphics in millimetres, in 4 x 4 tiles at 16 px/mm
   so that a change redraws only the tiles it touches: the tiled paper, the print
@@ -76,12 +83,22 @@ xcodebuild build -project Traffbild.xcodeproj -scheme Traffbild \
 ```
 
 Core tests (Swift Testing, on the Mac, no simulator): the golden values of
-`core.test.mjs` with the same tolerances, the v4 additions, and the photo
+`core.test.mjs` with the same tolerances, the v4 additions, the photo
 pipeline on two range photos, which must reproduce every fitted shot of the web
-project's `data/fits` within 0.5 mm.
+project's `data/fits` within 0.5 mm, and the sequence tracker on a 12 s clip of
+the web project's labelled recordings (`Exports/dataset/sequences`).
 
 ```sh
 cd Packages/TraffbildCore && swift test
+```
+
+The tracker on all of the labelled recordings (about a gigabyte, outside this
+repository), best in release; it prints a table of holes found, how late, false
+holes and series totals:
+
+```sh
+cd Packages/TraffbildCore && TRAFFBILD_SEQUENCES=~/Developer/Sandbox/skjuttavla/Exports/dataset/sequences/sample \
+  swift test -c release -Xswiftc -enable-testing --filter evaluation
 ```
 
 Accessibility audit (UI tests, simulator; one test per tab, and the hole check

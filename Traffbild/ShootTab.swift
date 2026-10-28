@@ -1,7 +1,9 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 import TraffbildBoard
 import TraffbildCore
+import UniformTypeIdentifiers
 
 /// A hole on the card, and how it got there. Its id stays while it is on the card, so it
 /// keeps its torn shape when other holes come and go.
@@ -31,7 +33,8 @@ extension [Shot] {
 
 /// Skjut: a fresh card on the 3D board. Tap the holes in, move them, take them away, or
 /// fire simulated shots one at a time with the active profile; the strip keeps score. A
-/// photo's holes arrive here from Foto.
+/// photo's holes arrive here from Foto, and shots followed through a recording arrive one
+/// by one, each series of five on a card of its own.
 struct ShootTab: View {
     /// The last card sent from another tab; a new one replaces the card.
     var delivery: BoardDelivery?
@@ -55,6 +58,11 @@ struct ShootTab: View {
     @State private var boardFailed = false
     /// Counts the times a moved hole changed value, for a tick under the finger.
     @State private var valueChanges = 0
+    @State private var tracking = Tracking()
+    /// The series of the followed shots the card shows; nil before the first.
+    @State private var trackedSeries: Int?
+    @State private var movieItem: PhotosPickerItem?
+    @State private var showsMovieFiles = false
 
     init(startShots: [Shot] = [], delivery: BoardDelivery? = nil) {
         card = startShots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
@@ -82,6 +90,9 @@ struct ShootTab: View {
                     VStack(alignment: .leading, spacing: 12) {
                         ScoreStrip(cells: shots.cells(caliber: caliber))
                         ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
+                        if !tracking.isActive {
+                            FollowMenu(movie: $movieItem, chooseFile: { showsMovieFiles = true })
+                        }
                         QuickVerdict(points: shots.map(\.point), caliber: caliber)
                         NextSeries(points: shots.map(\.point), caliber: caliber)
                         if let linked {
@@ -95,6 +106,9 @@ struct ShootTab: View {
                         }
                     }
                     .sheetStyle()
+                    if tracking.isActive {
+                        TrackingPanel(tracking: tracking)
+                    }
                 }
                 .padding(16)
             }
@@ -121,6 +135,33 @@ struct ShootTab: View {
             .onChange(of: delivery?.id, initial: true) { receive() }
             .onChange(of: card) { keepLinked() }
             .onChange(of: caliber) { keepLinked() }
+            .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
+            .onChange(of: movieItem) {
+                guard let item = movieItem else { return }
+                movieItem = nil
+                Task {
+                    // A video that can't be loaded (iCloud offline, unknown format) says so.
+                    guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else {
+                        tracking.couldNotOpen()
+                        return
+                    }
+                    follow(movie.url)
+                }
+            }
+            .fileImporter(isPresented: $showsMovieFiles, allowedContentTypes: [.movie]) { result in
+                // A file from another app is lent: copied while access is granted, read from the copy.
+                guard case .success(let url) = result else { return }
+                let granted = url.startAccessingSecurityScopedResource()
+                defer { if granted { url.stopAccessingSecurityScopedResource() } }
+                let copy = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(url.pathExtension)
+                do {
+                    try FileManager.default.copyItem(at: url, to: copy)
+                } catch {
+                    tracking.couldNotOpen()
+                    return
+                }
+                follow(copy)
+            }
             .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
             .sensoryFeedback(.selection, trigger: valueChanges)
         }
@@ -210,6 +251,32 @@ struct ShootTab: View {
         caliberChoice = delivery.caliber
         linked = delivery.series
         savedAt = nil
+    }
+
+    /// Reads a recording (the app's own copy) for its shots.
+    private func follow(_ url: URL) {
+        trackedSeries = nil
+        tracking.read(url, caliber: caliber)
+    }
+
+    /// The followed shots after the first `old` go on the card as they come; each series of
+    /// five starts a fresh card at the tracked calibre, and is saved as a series of its own,
+    /// dated when it was shot, which then follows the card as the series fills.
+    private func receiveTracked(after old: Int) {
+        let source = SavedSeries.Source.recording
+        for shot in tracking.shots.dropFirst(old) {
+            if shot.series != trackedSeries {
+                newBoard()
+                trackedSeries = shot.series
+                caliberChoice = Caliber(diameter: tracking.caliber)
+            }
+            add(shot.shot, origin: source)
+            if linked == nil {
+                let series = SavedSeries(date: tracking.date(of: shot), caliber: tracking.caliber, source: source, shots: shots)
+                context.insert(series)
+                linked = series
+            }
+        }
     }
 
     /// The saved series this card is follows its holes and calibre.
@@ -389,6 +456,26 @@ struct CardMenu: View {
     }
 }
 
+/// Where to follow shots from: a recording from Photos or Files.
+struct FollowMenu: View {
+    @Binding var movie: PhotosPickerItem?
+    let chooseFile: () -> Void
+
+    var body: some View {
+        Menu {
+            PhotosPicker(selection: $movie, matching: .videos) {
+                Label("Film från Bilder", systemImage: "photo.on.rectangle")
+            }
+            Button("Film från Filer", systemImage: "folder", action: chooseFile)
+        } label: {
+            Label("Följ skotten", systemImage: "video")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .accessibilityHint("Räknar nya hål i en film.")
+    }
+}
+
 /// The active profile and distance, for simulated shots.
 struct ProfileMenu: View {
     let profiles: [Profile]
@@ -444,6 +531,12 @@ struct ProfileMenu: View {
     @Previewable @State var sheet = BoardSheet.sportec
     @Previewable @State var caliber = Caliber.twentyTwo
     CardMenu(sheet: $sheet, caliber: $caliber)
+        .padding()
+}
+
+#Preview("Följ skotten") {
+    @Previewable @State var movie: PhotosPickerItem?
+    FollowMenu(movie: $movie, chooseFile: {})
         .padding()
 }
 

@@ -12,6 +12,7 @@
 		1613A8470ACC97DDBAFC2CC5 /* BoardGestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7517ABACFD93E1375CB6C9A3 /* BoardGestures.swift */; };
 		19D86880B9CF9246302300A4 /* TargetCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */; };
 		1B0B935EA862E11157806E3D /* ShootTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */; };
+		1DE3FCBBC67179366DCF20D7 /* Tracking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C879812E907BABB9EFB80E7 /* Tracking.swift */; };
 		21257DA07DEA41E7380D13E7 /* SimulateTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BA409545F835886C10904C /* SimulateTab.swift */; };
 		29443C1C5D1877FA5E7712D6 /* TraffbildBoard in Frameworks */ = {isa = PBXBuildFile; productRef = 8EF5358F504EB533BD90120F /* TraffbildBoard */; };
 		31C3C66264D0A5DF213503AB /* Board in Resources */ = {isa = PBXBuildFile; fileRef = E55985CD6C0231C20CB2478B /* Board */; };
@@ -26,6 +27,7 @@
 		BCDFB92C15D3DDE1B60D9B34 /* AnalysisTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927A08DB6EAD4C41C0E64C1E /* AnalysisTab.swift */; };
 		D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7360551A781835D33920266F /* Models.swift */; };
 		D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */; };
+		D8459CE77A80F0752A0BBDEA /* TrackingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729E7892536C1A0ED70EA754 /* TrackingPanel.swift */; };
 		E49BD48A6422ED7157F1E034 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -45,8 +47,10 @@
 		437E5D3E2F4BA3EE489B3861 /* TraffbildUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TraffbildUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShootTab.swift; sourceTree = "<group>"; };
 		48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoSession.swift; sourceTree = "<group>"; };
+		4C879812E907BABB9EFB80E7 /* Tracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tracking.swift; sourceTree = "<group>"; };
 		64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAuditTests.swift; sourceTree = "<group>"; };
 		6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreStrip.swift; sourceTree = "<group>"; };
+		729E7892536C1A0ED70EA754 /* TrackingPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingPanel.swift; sourceTree = "<group>"; };
 		7360551A781835D33920266F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		7517ABACFD93E1375CB6C9A3 /* BoardGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGestures.swift; sourceTree = "<group>"; };
 		869E8F809D4558C7605E5B8C /* Traffbild.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Traffbild.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -103,6 +107,8 @@
 				96BA409545F835886C10904C /* SimulateTab.swift */,
 				1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */,
 				D09ABC2F6B760A5BA906DCCC /* Theme.swift */,
+				4C879812E907BABB9EFB80E7 /* Tracking.swift */,
+				729E7892536C1A0ED70EA754 /* TrackingPanel.swift */,
 				F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */,
 				B7C5A8D1FFD807F620EE6CAB /* Resources */,
 			);
@@ -257,6 +263,8 @@
 				21257DA07DEA41E7380D13E7 /* SimulateTab.swift in Sources */,
 				19D86880B9CF9246302300A4 /* TargetCanvas.swift in Sources */,
 				04ABB9257B420FE8427F9867 /* Theme.swift in Sources */,
+				1DE3FCBBC67179366DCF20D7 /* Tracking.swift in Sources */,
+				D8459CE77A80F0752A0BBDEA /* TrackingPanel.swift in Sources */,
 				A7E538762154AC0A315D9479 /* TraffbildApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
