@@ -108,7 +108,7 @@ extension LabelledSequence {
         var measures = SequenceMeasures(name: info.name)
         let truth = try mappings()
         let clock = ContinuousClock()
-        for try await (frame, time) in VideoFrames.sample(video, perSecond: perSecond) {
+        for try await (frame, time) in VideoFrames(video, perSecond: perSecond) {
             let start = clock.now
             let seen = tracker.process(frame, at: time)
             let spent = clock.now - start
