@@ -54,10 +54,9 @@ struct ShootTab: View {
             ScrollView {
                 VStack(spacing: 14) {
                     if boardFailed {
-                        ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected),
-                                    group: groupMarks, caliber: caliber, onTap: tap)
+                        ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
                     } else {
-                        BoardView(holes: boardHoles, ids: card.map(\.id), marks: boardMarks, spoken: spokenBoard,
+                        BoardView(holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
                                   holeAt: { point in shots.index(near: point, caliber: caliber).map { card[$0].id } },
                                   onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
                     }
@@ -101,31 +100,15 @@ struct ShootTab: View {
         }
     }
 
-    private var groupMarks: GroupMarks? {
-        guard card.count >= 2, let mpi = groupStats(shots.map(\.point), caliber: caliber).mpi else { return nil }
-        return GroupMarks(centre: mpi, test: card.count >= 3 ? centreTest(shots.map(\.point)) : nil)
-    }
-
     private var boardHoles: [BoardHole] {
         card.map { BoardHole(centre: $0.shot.point, caliber: caliber, variant: ($0.id + firstShape) % BoardAssets.variants) }
     }
 
-    /// On the board: the shot just fired, the hole being checked, the holes in doubt, and
-    /// the group's centre with its 95 % regions.
-    private var boardMarks: BoardMarks {
-        let radius = gauge(for: caliber) / 2
-        let rings = shots.enumerated().flatMap { index, shot -> [BoardMarks.Ring] in
-            var rings: [BoardMarks.Ring] = []
-            if shot.score(caliber: caliber).doubtful { rings.append(.init(centre: shot.point, gauge: radius, style: .doubtful)) }
-            if index == selected {
-                rings.append(.init(centre: shot.point, gauge: radius, style: .selected))
-            } else if index == live {
-                rings.append(.init(centre: shot.point, gauge: radius, style: .live))
-            }
-            return rings
-        }
-        let group = groupMarks
-        return BoardMarks(rings: rings, centre: group?.centre, region: group?.region, prediction: group?.prediction)
+    /// The one mark on the board: a ring round the hole being checked. Values and doubt are
+    /// read in the strip, the group in Analys.
+    private var boardHighlight: BoardHighlight? {
+        guard let selected, shots.indices.contains(selected) else { return nil }
+        return BoardHighlight(centre: shots[selected].point, gauge: gauge(for: caliber) / 2)
     }
 
     /// "3 skott. 1: 9 kl 2. 2: 10? kl 11.30. …"
@@ -200,11 +183,11 @@ struct ShootTab: View {
     }
 }
 
-/// The drawn target: tap where a hole is to add it, tap a hole to pick it; pinch to zoom
-/// in on the lines, drag to move round while zoomed (unzoomed, a drag scrolls the page).
+/// The drawn target, when the board can't load: tap where a hole is to add it, tap a hole to
+/// pick it; pinch to zoom in on the lines, drag to move round while zoomed (unzoomed, a drag
+/// scrolls the page).
 struct ShootTarget: View {
     let holes: [HoleMark]
-    let group: GroupMarks?
     let caliber: Double
     let onTap: (Point) -> Void
     @State private var zoom = 1.0
@@ -216,7 +199,7 @@ struct ShootTarget: View {
         GeometryReader { proxy in
             let geometry = TargetGeometry(size: proxy.size, half: 108, zoom: min(8, max(1, zoom * pinch)),
                                           pan: zoom > 1 ? CGSize(width: pan.width + drag.width, height: pan.height + drag.height) : .zero)
-            TargetCanvas(holes: holes, group: group, half: geometry.half, zoom: geometry.zoom, pan: geometry.pan)
+            TargetCanvas(holes: holes, half: geometry.half, zoom: geometry.zoom, pan: geometry.pan)
                 .contentShape(Rectangle())
                 .onTapGesture { location in onTap(geometry.millimetres(location)) }
                 .gesture(MagnifyGesture()
@@ -355,7 +338,7 @@ struct ProfileMenu: View {
 }
 
 #Preview("Tavla att trycka på") {
-    ShootTarget(holes: DemoData.laneNineteen.marks(caliber: 5.6, live: 4), group: nil, caliber: 5.6) { _ in }
+    ShootTarget(holes: DemoData.laneNineteen.marks(caliber: 5.6, live: 4), caliber: 5.6) { _ in }
         .padding()
 }
 

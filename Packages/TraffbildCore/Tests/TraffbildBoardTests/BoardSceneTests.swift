@@ -8,11 +8,8 @@ import Testing
 import TraffbildCore
 @testable import TraffbildBoard
 
-/// The app's ink tokens (Theme.swift `Ink`, `Palette.fire`).
-let testPalette = BoardPalette(live: CGColor(srgbRed: 0xC8 / 255, green: 0x36 / 255, blue: 0x1C / 255, alpha: 1),
-                               region: CGColor(srgbRed: 0x3B / 255, green: 0x82 / 255, blue: 0xC4 / 255, alpha: 1),
-                               centre: CGColor(srgbRed: 0xE8 / 255, green: 0x59 / 255, blue: 0x0C / 255, alpha: 1),
-                               doubt: CGColor(srgbRed: 0xF2 / 255, green: 0xA9 / 255, blue: 0x3B / 255, alpha: 1))
+/// The app's region blue (Theme.swift `Ink.region`), which rings the hole being checked.
+let testHighlight = CGColor(srgbRed: 0x3B / 255, green: 0x82 / 255, blue: 0xC4 / 255, alpha: 1)
 
 /// Renders the scene from its camera into a `side` x `side` sRGB image.
 @MainActor
@@ -72,11 +69,11 @@ struct BoardSceneTests {
         BoardPose.straight, BoardPose(pitch: 0.4, yaw: -0.5), BoardPose(pitch: -0.3, yaw: 0.6, zoom: 2.2, pan: SIMD2(0.07, -0.075)),
     ])
     func seeThrough(pose: BoardPose) async throws {
-        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
         let side = 640
         let size = CGSize(width: side, height: side)
         scene.viewSize = size
-        scene.show(Self.holes, marks: BoardMarks())
+        scene.show(Self.holes)
         await scene.drawn()
         scene.target = pose
         scene.settle()
@@ -106,7 +103,7 @@ struct BoardSceneTests {
 
     @Test("of three changes asked at once, the last is drawn, at most twice, and it is what shows")
     func latestWins() async throws {
-        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
         let size = CGSize(width: 640, height: 640)
         scene.viewSize = size
         scene.settle()
@@ -114,9 +111,9 @@ struct BoardSceneTests {
         let b = [BoardHole(centre: Point(x: 95, y: -90), caliber: 9, variant: 3)]
         let c = [BoardHole(centre: Point(x: 90, y: 95), caliber: 9, variant: 5)]
         let before = await scene.painter.cardDraws
-        scene.show(a, marks: BoardMarks())
-        scene.show(b, marks: BoardMarks())
-        scene.show(c, marks: BoardMarks())
+        scene.show(a)
+        scene.show(b)
+        scene.show(c)
         await scene.drawn()
         let draws = await scene.painter.cardDraws - before
         #expect((1...2).contains(draws), "the card was drawn \(draws) times")
@@ -131,9 +128,9 @@ struct BoardSceneTests {
 
     @Test("once stopped, the board draws nothing more, and waiting for it returns")
     func stop() async throws {
-        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
         let before = await scene.painter.cardDraws
-        scene.show([BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)], marks: BoardMarks())
+        scene.show([BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)])
         scene.stop()
         await scene.drawn()
         #expect(await scene.painter.cardDraws == before)
@@ -142,18 +139,18 @@ struct BoardSceneTests {
     @Test("a failed upload leaves no set claiming its holes: the next try draws them again, and they show")
     func failedUpload() async throws {
         struct Refused: Error {}
-        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
         let size = CGSize(width: 640, height: 640)
         scene.viewSize = size
         scene.settle()
         let holes = [BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)]
         scene.upload = { _, _, _ in throw Refused() }
-        scene.show(holes, marks: BoardMarks())
+        scene.show(holes)
         await scene.drawn()
         #expect(scene.failure != nil)
         let draws = await scene.painter.cardDraws
         scene.upload = { try await $0.replace(using: $1, options: $2) }
-        scene.show(holes, marks: BoardMarks())
+        scene.show(holes)
         await scene.drawn()
         #expect(await scene.painter.cardDraws == draws + 1, "a set claimed holes its textures never got")
         let image = try await render(scene)
@@ -163,12 +160,12 @@ struct BoardSceneTests {
 
     @Test("close up, a hole in the black shows its torn white fibre against the ink")
     func closeUp() async throws {
-        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
         let side = 900
         let size = CGSize(width: side, height: side)
         scene.viewSize = size
         let hole = Self.holes[2]
-        scene.show(Self.holes, marks: BoardMarks())
+        scene.show(Self.holes)
         await scene.drawn()
         scene.target = BoardPose(pitch: 0.12, yaw: -0.2, zoom: 7, pan: SIMD2(-0.03, -0.04))
         scene.settle()
@@ -185,22 +182,42 @@ struct BoardSceneTests {
         #expect(try lightness(hole.centre) < fibre - 0.3)
     }
 
-    @Test("the marks sheet draws the group's regions over the card")
-    func marks() async throws {
-        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
-        scene.viewSize = CGSize(width: 640, height: 640)
-        let region = TargetEllipse(cx: -20, cy: 10, rx: 30, ry: 22, angle: 0.4)
-        let prediction = TargetEllipse(cx: -20, cy: 10, rx: 70, ry: 60, angle: 0.4)
-        let marks = BoardMarks(rings: [.init(centre: Self.holes[2].centre, gauge: 2.8, style: .live),
-                                       .init(centre: Self.holes[0].centre, gauge: 2.8, style: .doubtful),
-                                       .init(centre: Self.holes[1].centre, gauge: 4.825, style: .selected)],
-                               centre: Point(x: -20, y: 10), region: region, prediction: prediction)
-        scene.show(Self.holes, marks: marks)
+    @Test("the hole being checked gets a thin ring outside its gauge, and nothing else is drawn over the card")
+    func highlight() async throws {
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
+        let side = 900
+        let size = CGSize(width: side, height: side)
+        scene.viewSize = size
+        let hole = Self.holes[1]
+        scene.show(Self.holes)
         await scene.drawn()
-        scene.target = BoardPose(pitch: 0.25, yaw: 0.35)
+        scene.target = BoardPose(pitch: 0.1, yaw: 0.15, zoom: 4, pan: SIMD2(-0.085, 0.08))
         scene.settle()
-        let image = try await render(scene)
-        Attachment.record(image, named: "board-marks", as: .png)
+        let plain = try await render(scene, side: side)
+        let highlight = BoardHighlight(centre: hole.centre, gauge: gauge(for: hole.caliber) / 2)
+        scene.highlight = highlight
+        let ringed = try await render(scene, side: side)
+        Attachment.record(ringed, named: "board-highlight", as: .png)
         #expect(scene.failure == nil)
+        func change(_ point: Point) throws -> Double {
+            let p = try #require(scene.pose.viewPoint(of: point, in: size))
+            return abs(luminance(ringed, at: p) - luminance(plain, at: p))
+        }
+        // On the ring: every one of 24 points round it changes; 3 mm further out, none does.
+        let onRing = try (0..<24).map { k -> Double in
+            let angle = Double(k) * .pi / 12
+            return try change(Point(x: hole.centre.x + highlight.radius * cos(angle), y: hole.centre.y + highlight.radius * sin(angle)))
+        }
+        #expect(onRing.allSatisfy { $0 > 0.08 }, "the ring changed the card by \(onRing.min() ?? 0) at least")
+        let outside = try (0..<24).map { k -> Double in
+            let angle = Double(k) * .pi / 12
+            return try change(Point(x: hole.centre.x + (highlight.radius + 3) * cos(angle), y: hole.centre.y + (highlight.radius + 3) * sin(angle)))
+        }
+        #expect(outside.allSatisfy { $0 < 0.01 }, "3 mm outside the ring the card changed by \(outside.max() ?? 0)")
+        // Taken away, the card is as it was.
+        scene.highlight = nil
+        let after = try await render(scene, side: side)
+        let p = try #require(scene.pose.viewPoint(of: Point(x: hole.centre.x + highlight.radius, y: hole.centre.y), in: size))
+        #expect(abs(luminance(after, at: p) - luminance(plain, at: p)) < 0.01)
     }
 }

@@ -14,7 +14,8 @@ final class BoardModel {
     @ObservationIgnored var viewSize = CGSize(width: 1, height: 1) {
         didSet { scene?.viewSize = viewSize }
     }
-    @ObservationIgnored private var wanted: (holes: [BoardHole], marks: BoardMarks)?
+    @ObservationIgnored private var wanted: [BoardHole]?
+    @ObservationIgnored private var highlight: BoardHighlight?
     @ObservationIgnored private var frames: EventSubscription?
 
     /// The board went away: no more frames to follow, nothing more to draw.
@@ -23,20 +24,24 @@ final class BoardModel {
         scene?.stop()
     }
 
-    /// Makes the scene and adds it once its card shows `holes` and `marks`, or whatever was
-    /// asked for since: until then the view keeps its placeholder.
-    func load(into content: inout RealityViewCameraContent, showing holes: [BoardHole], marks: BoardMarks) async {
-        if wanted == nil { wanted = (holes, marks) }
+    /// Makes the scene and adds it once its card shows `holes`, or whatever was asked for
+    /// since: until then the view keeps its placeholder.
+    func load(into content: inout RealityViewCameraContent, showing holes: [BoardHole], highlight: BoardHighlight?) async {
+        if wanted == nil {
+            wanted = holes
+            self.highlight = highlight
+        }
         do {
             guard let directory = Bundle.main.url(forResource: "Board", withExtension: nil) else {
                 throw BoardAssets.LoadError.missing("the Board folder")
             }
             let assets = try await BoardAssets.load(from: directory)
-            let scene = try await BoardScene(assets: assets, palette: .app)
+            let scene = try await BoardScene(assets: assets, highlightColour: UIColor(Ink.region).cgColor)
             scene.viewSize = viewSize
             // From here on `show` reaches the scene, and `drawn` waits for that too.
             self.scene = scene
-            if let wanted { scene.show(wanted.holes, marks: wanted.marks) }
+            if let wanted { scene.show(wanted) }
+            scene.highlight = highlight
             await scene.drawn()
             content.add(scene.root)
             frames = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { event in
@@ -47,28 +52,23 @@ final class BoardModel {
         }
     }
 
-    func show(_ holes: [BoardHole], marks: BoardMarks) {
-        wanted = (holes, marks)
-        scene?.show(holes, marks: marks)
+    func show(_ holes: [BoardHole], highlight: BoardHighlight?) {
+        wanted = holes
+        self.highlight = highlight
+        scene?.show(holes)
+        scene?.highlight = highlight
     }
-}
-
-extension BoardPalette {
-    /// The marks in the app's ink: range-flag red for the live shot, the region blue, the
-    /// centre's orange and the doubt amber, as on the drawn target.
-    static let app = BoardPalette(live: UIColor(Palette.fire).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).cgColor,
-                                  region: UIColor(Ink.region).cgColor, centre: UIColor(Ink.centre).cgColor, doubt: UIColor(Ink.doubt).cgColor)
 }
 
 /// The target as a card you can hold: straight like a print, tilted with one finger, moved
 /// with two and zoomed with a pinch; a double tap sets it straight again. Tap the card to
 /// add a hole or to check one, drag a hole to move it, hold a finger on it to remove it.
-/// With VoiceOver each hole has an action that checks it.
+/// The hole being checked is ringed. With VoiceOver each hole has an action that checks it.
 struct BoardView: View {
     let holes: [BoardHole]
     /// Each hole's id, in the order of `holes`: a drag follows its hole by it.
     let ids: [Int]
-    let marks: BoardMarks
+    let highlight: BoardHighlight?
     /// "3 skott: 1 är en 9 kl 2, …": the holes read aloud.
     let spoken: String
     /// The id of the hole a touch at this card point lands on, if any.
@@ -91,9 +91,9 @@ struct BoardView: View {
     var body: some View {
         RealityView { content in
             content.camera = .virtual
-            await model.load(into: &content, showing: holes, marks: marks)
+            await model.load(into: &content, showing: holes, highlight: highlight)
         } update: { _ in
-            model.show(holes, marks: marks)
+            model.show(holes, highlight: highlight)
         } placeholder: {
             Ink.backdrop
         }
@@ -179,7 +179,7 @@ struct BoardView: View {
     BoardView(holes: [BoardHole(centre: Point(x: -20.1, y: 18.56), caliber: 5.6, variant: 0),
                       BoardHole(centre: Point(x: 0.33, y: 16.17), caliber: 5.6, variant: 1),
                       BoardHole(centre: Point(x: -60.26, y: -16.48), caliber: 5.6, variant: 2)],
-              ids: [0, 1, 2], marks: BoardMarks(rings: [.init(centre: Point(x: -60.26, y: -16.48), gauge: 2.8, style: .live)]),
+              ids: [0, 1, 2], highlight: BoardHighlight(centre: Point(x: -60.26, y: -16.48), gauge: 2.8),
               spoken: "3 skott", holeAt: { _ in nil }, onTap: { _ in }, onMove: { _, _ in }, onRemove: { _ in }, onFailure: {})
         .padding()
 }

@@ -1,7 +1,7 @@
 // The 3D board: the card with its torn holes, the hardboard backer 3 mm behind it that
-// shows through them, a sheet of marks just in front, the studio's image-based light and a
-// raking light that casts shadows. The textures are drawn off the main actor and handed to
-// RealityKit with `TextureResource.replace(using:options:)`.
+// shows through them, a thin ring round the hole being checked, the studio's image-based
+// light and a raking light that casts shadows. The textures are drawn off the main actor
+// and handed to RealityKit with `TextureResource.replace(using:options:)`.
 
 import CoreGraphics
 import Foundation
@@ -10,29 +10,23 @@ import Observation
 import RealityKit
 import TraffbildCore
 
-/// Draws the card's and the marks' textures off the main actor. What a texture set holds is
-/// the scene's to know: the painter draws whatever it is asked for.
+/// Draws the card's textures off the main actor. What a texture set holds is the scene's to
+/// know: the painter draws whatever it is asked for.
 actor BoardPainter {
-    /// Marks are drawn at 6 px/mm: their thinnest line, 0.6 mm, is still 3-4 pixels.
-    static let marksPixelsPerMM = 6.0
-
     private let assets: BoardAssets
-    private let palette: BoardPalette
     private var textures: CardTextures?
-    private var marksContext: CGContext?
     /// How many times the card has been drawn: a test counts redraws with it.
     private(set) var cardDraws = 0
 
-    init(assets: BoardAssets, palette: BoardPalette) {
+    init(assets: BoardAssets) {
         self.assets = assets
-        self.palette = palette
     }
 
-    /// The bare card and no marks, the card's roughness, and the hardboard in the range
-    /// photos' colour, round the card and, darker, in its shade behind it.
-    func start() throws -> (card: CardTextures.Images, marks: CGImage, roughness: CGImage, board: CGImage, shade: CGImage) {
+    /// The bare card, its roughness, and the hardboard in the range photos' colour, round the
+    /// card and, darker, in its shade behind it.
+    func start() throws -> (card: CardTextures.Images, roughness: CGImage, board: CGImage, shade: CGImage) {
         let textures = try card()
-        return (try drawCard([]), try drawMarks(BoardMarks()), textures.roughness, try Self.shaded(assets.backerAlbedo, to: assets.backerColour),
+        return (try drawCard([]), textures.roughness, try Self.shaded(assets.backerAlbedo, to: assets.backerColour),
                 try Self.shaded(assets.backerAlbedo, to: assets.backerShade))
     }
 
@@ -82,47 +76,26 @@ actor BoardPainter {
         return try card().draw(holes)
     }
 
-    /// The marks sheet with these marks.
-    func drawMarks(_ marks: BoardMarks) throws -> CGImage {
-        let context = try marksBitmap()
-        context.clear(BoardPrint.cardRect)
-        marks.draw(in: context, palette: palette)
-        return try CardTextures.image(context)
-    }
-
     private func card() throws -> CardTextures {
         if let textures { return textures }
         let made = try CardTextures(assets: assets)
         textures = made
         return made
     }
-
-    private func marksBitmap() throws -> CGContext {
-        if let marksContext { return marksContext }
-        let made = try CardTextures.context(pixelsPerMM: Self.marksPixelsPerMM, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                            alpha: .premultipliedLast)
-        marksContext = made
-        return made
-    }
 }
 
-/// One of the board's two sets of changing textures: the card's colour and normals and the
-/// marks, the materials that show them, and what they hold (nil: not known, so redraw).
+/// One of the board's two sets of changing textures: the card's colour and normals, the
+/// material that shows them, and the holes they hold (nil: not known, so redraw).
 @MainActor
 final class TextureSet {
     let colour: TextureResource
     let normal: TextureResource
-    let marks: TextureResource
     let paper: PhysicallyBasedMaterial
-    let ink: UnlitMaterial
     var holes: [BoardHole]?
-    var drawnMarks: BoardMarks?
 
-    init(colour: TextureResource, normal: TextureResource, marks: TextureResource, roughness: TextureResource,
-         holes: [BoardHole], drawnMarks: BoardMarks) {
+    init(colour: TextureResource, normal: TextureResource, roughness: TextureResource, holes: [BoardHole]) {
         self.colour = colour
         self.normal = normal
-        self.marks = marks
         var paper = PhysicallyBasedMaterial()
         paper.baseColor = .init(tint: .white, texture: .init(colour, sampler: BoardScene.sampler(repeating: false)))
         paper.normal = .init(texture: .init(normal, sampler: BoardScene.sampler(repeating: false)))
@@ -131,21 +104,17 @@ final class TextureSet {
         // The openings are alpha 0: cut out, so the backer shows through.
         paper.opacityThreshold = 0.5
         self.paper = paper
-        var ink = UnlitMaterial()
-        ink.color = .init(tint: .white, texture: .init(marks, sampler: BoardScene.sampler(repeating: false)))
-        ink.blending = .transparent(opacity: 1.0)
-        self.ink = ink
         self.holes = holes
-        self.drawnMarks = drawnMarks
     }
 }
 
 /// The board's RealityKit scene. Add `root` to a `RealityView` (or a `RealityRenderer`),
-/// call `advance(by:)` every frame and `show(_:marks:)` whenever the holes or marks change.
+/// call `advance(by:)` every frame, `show(_:)` whenever the holes change and set
+/// `highlight` to ring the hole being checked.
 ///
 /// The changing textures are double-buffered: a change fills the hidden set completely and
-/// then both entities take its materials in one step, so no frame shows the opening in one
-/// place and its normals or marks in another.
+/// then the card takes its material in one step, so no frame shows the opening in one place
+/// and its normals in another.
 @MainActor
 @Observable
 public final class BoardScene {
@@ -178,6 +147,10 @@ public final class BoardScene {
     public private(set) var isStraight = true
     /// Why the board could not be drawn, if it could not.
     public private(set) var failure: String?
+    /// The hole being checked, ringed at once: nothing is redrawn.
+    @ObservationIgnored public var highlight: BoardHighlight? {
+        didSet { if highlight != oldValue { placeHighlight() } }
+    }
 
     /// Replaces a texture's contents. Tests put in one that fails.
     @ObservationIgnored var upload: @MainActor (TextureResource, CGImage, TextureResource.CreateOptions) async throws -> Void = {
@@ -186,28 +159,31 @@ public final class BoardScene {
     @ObservationIgnored let painter: BoardPainter
     @ObservationIgnored private let pivot = Entity()
     @ObservationIgnored private let cardEntity: ModelEntity
-    @ObservationIgnored private let marksEntity: ModelEntity
+    @ObservationIgnored private let highlightEntity: ModelEntity
+    /// The ring's mesh for the gauge it was last made for.
+    @ObservationIgnored private var highlightMesh: (gauge: Double, mesh: MeshResource)?
     /// The set on show, and the one being filled.
     @ObservationIgnored private var front: TextureSet
     @ObservationIgnored private var back: TextureSet
     @ObservationIgnored private var lastSwap = ContinuousClock.now
-    @ObservationIgnored private var wanted: (holes: [BoardHole], marks: BoardMarks)?
+    @ObservationIgnored private var wanted: [BoardHole]?
     @ObservationIgnored private var drawing = false
     @ObservationIgnored private var drawer: Task<Void, Never>?
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
 
     private var aspect: Double { viewSize.height > 0 ? viewSize.width / viewSize.height : 1 }
 
-    public init(assets: BoardAssets, palette: BoardPalette) async throws {
-        painter = BoardPainter(assets: assets, palette: palette)
+    /// The ring round the hole being checked is drawn in `highlightColour`, unlit, so it reads
+    /// the same however the card is turned.
+    public init(assets: BoardAssets, highlightColour: CGColor) async throws {
+        painter = BoardPainter(assets: assets)
         let first = try await painter.start()
         let roughness = try await TextureResource(image: first.roughness, options: Self.options(.scalar))
         var sets: [TextureSet] = []
         for _ in 0..<2 {
             sets.append(TextureSet(colour: try await TextureResource(image: first.card.colour, options: Self.options(.color)),
                                    normal: try await TextureResource(image: first.card.normal, options: Self.options(.normal)),
-                                   marks: try await TextureResource(image: first.marks, options: Self.options(.color)),
-                                   roughness: roughness, holes: [], drawnMarks: BoardMarks()))
+                                   roughness: roughness, holes: []))
         }
         front = sets[0]
         back = sets[1]
@@ -217,9 +193,12 @@ public final class BoardScene {
 
         let cardMesh = MeshResource.generatePlane(width: Float(BoardPrint.cardWidth / 1000), height: Float(BoardPrint.cardHeight / 1000))
         cardEntity = ModelEntity(mesh: cardMesh, materials: [front.paper])
-        marksEntity = ModelEntity(mesh: cardMesh, materials: [front.ink])
-        marksEntity.position.z = 0.0004
-        marksEntity.components.set(DynamicLightShadowComponent(castsShadow: false))
+        var ring = UnlitMaterial()
+        ring.color = .init(tint: .white, texture: .init(try await TextureResource(image: try Self.swatch(highlightColour), options: Self.options(.color))))
+        ring.blending = .transparent(opacity: 0.9)
+        highlightEntity = ModelEntity(mesh: try BoardHighlight.ring(radius: 1, width: BoardHighlight.width), materials: [ring])
+        highlightEntity.isEnabled = false
+        highlightEntity.components.set(DynamicLightShadowComponent(castsShadow: false))
 
         var board = PhysicallyBasedMaterial()
         board.baseColor = .init(tint: .white, texture: .init(try await TextureResource(image: first.board, options: Self.options(.color)),
@@ -256,7 +235,7 @@ public final class BoardScene {
         pivot.addChild(backer)
         pivot.addChild(shade)
         pivot.addChild(cardEntity)
-        pivot.addChild(marksEntity)
+        pivot.addChild(highlightEntity)
         root.addChild(pivot)
         root.addChild(light)
         root.addChild(rake)
@@ -277,9 +256,9 @@ public final class BoardScene {
         place()
     }
 
-    /// Draws these holes and marks, off the main actor; a newer call replaces one not yet drawn.
-    public func show(_ holes: [BoardHole], marks newMarks: BoardMarks) {
-        wanted = (holes, newMarks)
+    /// Draws these holes, off the main actor; a newer call replaces one not yet drawn.
+    public func show(_ holes: [BoardHole]) {
+        wanted = holes
         guard !drawing else { return }
         drawing = true
         drawer = Task { await drawWanted() }
@@ -311,7 +290,7 @@ public final class BoardScene {
             }
             guard !Task.isCancelled, let next = wanted else { break }
             wanted = nil
-            guard next.holes != front.holes || next.marks != front.drawnMarks else { continue }
+            guard next != front.holes else { continue }
             do {
                 try await fill(back, with: next)
                 swap()
@@ -324,31 +303,42 @@ public final class BoardScene {
         waiting = []
     }
 
-    /// Brings a hidden set to these holes and marks, drawing only what it lacks. Its record
-    /// is cleared first and set only once the upload has gone through, so it never claims
-    /// what its textures do not hold.
-    private func fill(_ set: TextureSet, with state: (holes: [BoardHole], marks: BoardMarks)) async throws {
-        if set.holes != state.holes {
-            set.holes = nil
-            let card = try await painter.drawCard(state.holes)
-            try await upload(set.colour, card.colour, Self.options(.color))
-            try await upload(set.normal, card.normal, Self.options(.normal))
-            set.holes = state.holes
-        }
-        if set.drawnMarks != state.marks {
-            set.drawnMarks = nil
-            let image = try await painter.drawMarks(state.marks)
-            try await upload(set.marks, image, Self.options(.color))
-            set.drawnMarks = state.marks
-        }
+    /// Brings a hidden set to these holes. Its record is cleared first and set only once the
+    /// upload has gone through, so it never claims what its textures do not hold.
+    private func fill(_ set: TextureSet, with holes: [BoardHole]) async throws {
+        guard set.holes != holes else { return }
+        set.holes = nil
+        let card = try await painter.drawCard(holes)
+        try await upload(set.colour, card.colour, Self.options(.color))
+        try await upload(set.normal, card.normal, Self.options(.normal))
+        set.holes = holes
     }
 
-    /// Shows the filled set: both entities take its materials in one step.
+    /// Shows the filled set: the card takes its material in one step.
     private func swap() {
         cardEntity.model?.materials = [back.paper]
-        marksEntity.model?.materials = [back.ink]
         (front, back) = (back, front)
         lastSwap = .now
+    }
+
+    /// Rings the hole being checked, just in front of the card; a new gauge gets a new mesh.
+    private func placeHighlight() {
+        guard let highlight else {
+            highlightEntity.isEnabled = false
+            return
+        }
+        if highlightMesh?.gauge != highlight.gauge {
+            do {
+                let mesh = try BoardHighlight.ring(radius: highlight.radius, width: BoardHighlight.width)
+                highlightMesh = (highlight.gauge, mesh)
+                highlightEntity.model?.mesh = mesh
+            } catch {
+                failure = String(describing: error)
+                return
+            }
+        }
+        highlightEntity.position = SIMD3(Float(highlight.centre.x / 1000), Float(highlight.centre.y / 1000), 0.0003)
+        highlightEntity.isEnabled = true
     }
 
     private func place() {
@@ -362,6 +352,16 @@ public final class BoardScene {
     /// for the tilted, distant parts of the card.
     static func options(_ semantic: TextureResource.Semantic) -> TextureResource.CreateOptions {
         TextureResource.CreateOptions(semantic: semantic, compression: .none)
+    }
+
+    /// One pixel of `colour`: materials take colours as UIColor or NSColor, a texture on either.
+    static func swatch(_ colour: CGColor) throws -> CGImage {
+        guard let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { throw BoardAssets.LoadError.unreadable("a swatch") }
+        context.setFillColor(colour)
+        context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        return try CardTextures.image(context)
     }
 
     static func sampler(repeating: Bool) -> MaterialParameters.Texture.Sampler {
