@@ -36,6 +36,47 @@ struct SequenceTrackerTests {
         #expect((measures.lockErrors.sorted().dropFirst(measures.lockErrors.count / 2).first ?? 9) < 1, "the lock's median error")
     }
 
+    @Test("a lock carried to the next frame keeps the card's turn, however the disk's axis was named")
+    func carriedTurn() async throws {
+        let folder = try #require(Bundle.module.url(forResource: "range-001-start", withExtension: nil, subdirectory: "Resources/Sequences"))
+        var frames = VideoFrames(folder.appendingPathComponent("video.mp4"), perSecond: 1).makeAsyncIterator()
+        let frame = try #require(try await frames.next()).frame
+        let first = try lockCard(in: frame, hint: try #require(findBlackDisk(in: frame)), previous: nil, pixelsPerMM: 3, frameMM: 280).lock
+        // The same lock with its ellipse named the other way round (a for b, the axis a quarter
+        // turn on) and the turn to match: it maps the card exactly as before. A nearly round
+        // disk's axis comes out of the fit at any angle, so a lock can be named either way.
+        var renamed = first
+        renamed.ellipse = PixelEllipse(center: first.ellipse.center, a: first.ellipse.b, b: first.ellipse.a, angle: first.ellipse.angle + .pi / 2)
+        renamed.turn = first.turn + .pi / 2
+        // The next frame: the same picture squeezed 4 % round the disk's centre, across x or y,
+        // whichever lies nearer the disk's short axis, so that its axis is well defined.
+        let short = first.ellipse.angle + (first.ellipse.a >= first.ellipse.b ? .pi / 2 : 0)
+        let alongX = abs(cos(short)) >= abs(sin(short))
+        let centre = first.ellipse.center
+        func squeezed(_ p: CGPoint) -> CGPoint {
+            alongX ? CGPoint(x: centre.x + 0.96 * (p.x - centre.x), y: p.y) : CGPoint(x: p.x, y: centre.y + 0.96 * (p.y - centre.y))
+        }
+        var next = Bitmap(width: frame.width, height: frame.height)
+        for y in 0..<frame.height {
+            for x in 0..<frame.width {
+                let p = CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5)
+                let source = alongX ? CGPoint(x: centre.x + (p.x - centre.x) / 0.96, y: p.y) : CGPoint(x: p.x, y: centre.y + (p.y - centre.y) / 0.96)
+                let (sx, sy) = (min(frame.width - 1, max(0, Int(source.x))), min(frame.height - 1, max(0, Int(source.y))))
+                for channel in 0..<4 { next.data[(y * frame.width + x) * 4 + channel] = frame.data[(sy * frame.width + sx) * 4 + channel] }
+            }
+        }
+        let radius = (first.ellipse.a * first.ellipse.b).squareRoot()
+        for previous in [first, renamed] {
+            let carried = try lockCard(in: next, hint: PhotoHint(centre: centre, radius: radius), previous: previous, pixelsPerMM: 3, frameMM: 280, relevel: false).lock
+            let probes = [Point.zero] + (0..<8).map { Point(x: 70 * cos(Double($0) * .pi / 4), y: 70 * sin(Double($0) * .pi / 4)) }
+            let worst = probes.map { p in
+                let (ours, truth) = (carried.framePoint(of: p), squeezed(first.framePoint(of: p)))
+                return hypot(ours.x - truth.x, ours.y - truth.y) / first.sourcePixelsPerMM
+            }.max() ?? 0
+            #expect(worst < 0.5, "carried from the lock as \(previous.ellipse.angle == first.ellipse.angle ? "found" : "renamed"): \(worst) mm off")
+        }
+    }
+
     @Test("a box mean is the mean over the square round each pixel, edges included (seeded)")
     func boxMeans() {
         var random = SeededRandom(seed: 5)

@@ -48,6 +48,13 @@ public struct CardLock: Sendable {
         return aligned
     }
 
+    /// The turn that keeps the card as this lock has it once the disk is fitted as `other`.
+    /// The turn counts from the ellipse's axis, and a disk that is nearly round has its axis
+    /// named at random: what carries over is how far the camera is rolled from the photo's up.
+    func turn(for other: PixelEllipse) -> Double {
+        turn - uprightTurn(ellipse) + uprightTurn(other)
+    }
+
     /// Whether `other` shows the disk where this lock has it, within `pixels` and three
     /// parts in a thousand of its size: the camera held still, so the rest of the lock holds.
     func steady(_ other: PixelEllipse, pixels: Double = 0.75) -> Bool {
@@ -77,14 +84,14 @@ func lockCard(in frame: Bitmap, hint: PhotoHint, previous: CardLock?, pixelsPerM
     }
     if let previous, previous.steady(e) {
         var lock = previous
-        (lock.ellipse, lock.ink, lock.paper, lock.edgeRMS) = (e, ink, paper, found.rmsMM)
+        (lock.ellipse, lock.turn, lock.ink, lock.paper, lock.edgeRMS) = (e, previous.turn(for: e), ink, paper, found.rmsMM)
         return (lock, straightened(lock.turn, lock.centre, lock.refinement))
     }
     if let previous, hypot(e.center.x - previous.ellipse.center.x, e.center.y - previous.ellipse.center.y) < 0.3 * radius,
        abs(radius / (previous.ellipse.a * previous.ellipse.b).squareRoot() - 1) < 0.05 {
         // A small move: the perspective holds, and the turn is levelled again from where it was.
         var lock = previous
-        (lock.ellipse, lock.ink, lock.paper, lock.edgeRMS) = (e, ink, paper, found.rmsMM)
+        (lock.ellipse, lock.turn, lock.ink, lock.paper, lock.edgeRMS) = (e, previous.turn(for: e), ink, paper, found.rmsMM)
         let card = straightened(lock.turn, lock.centre, lock.refinement)
         guard relevel else { return (lock, card) }
         lock.turn -= figureTurn(card, pixelsPerMM: pixelsPerMM, threshold: (ink + paper) / 2)
