@@ -77,6 +77,9 @@ struct RootView: View {
             Tab("Foto", systemImage: "camera.viewfinder", value: AppTab.photo) {
                 PhotoTab(loadSample: launch.samplePhoto)
             }
+            Tab("Analys", systemImage: "chart.dots.scatter", value: AppTab.analysis) {
+                AnalysisTab()
+            }
         }
         .tint(Palette.foreground)
         .modifier(ActiveProfileGuard())
