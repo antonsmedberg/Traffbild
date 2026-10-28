@@ -37,6 +37,8 @@ The interface is Swedish.
   touching holes masked, the local ring correction and each hole's sd).
 - `Traffbild/`: the SwiftUI app (SwiftData for profiles and saved series). The
   target is drawn with `Canvas` from the geometry in SPEC.md, not from bitmaps.
+  The icon is rendered in Blender by the web project's
+  `scripts/blender/store_renders.py -- icon`.
 - `TraffbildUITests/`: the accessibility audit over the five tabs.
 
 ## Build and run
