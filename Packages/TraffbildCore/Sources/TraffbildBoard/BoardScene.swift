@@ -10,14 +10,9 @@ import Observation
 import RealityKit
 import TraffbildCore
 
-/// Draws the card's and the marks' textures off the main actor. It remembers what it drew
-/// last and redraws only what changed.
+/// Draws the card's and the marks' textures off the main actor. What a texture set holds is
+/// the scene's to know: the painter draws whatever it is asked for.
 actor BoardPainter {
-    struct Frame: Sendable {
-        var card: CardTextures.Images?
-        var marks: CGImage?
-    }
-
     /// Marks are drawn at 6 px/mm: their thinnest line, 0.6 mm, is still 3-4 pixels.
     static let marksPixelsPerMM = 6.0
 
@@ -25,20 +20,19 @@ actor BoardPainter {
     private let palette: BoardPalette
     private var textures: CardTextures?
     private var marksContext: CGContext?
-    private var lastHoles: [BoardHole]?
-    private var lastMarks: BoardMarks?
+    /// How many times the card has been drawn: a test counts redraws with it.
+    private(set) var cardDraws = 0
 
     init(assets: BoardAssets, palette: BoardPalette) {
         self.assets = assets
         self.palette = palette
     }
 
-    /// The bare card, its roughness and no marks: the first frame; and the hardboard in the
-    /// range photos' colour, round the card and, darker, in its shade behind it.
-    func start() throws -> (frame: Frame, roughness: CGImage, board: CGImage, shade: CGImage) {
+    /// The bare card and no marks, the card's roughness, and the hardboard in the range
+    /// photos' colour, round the card and, darker, in its shade behind it.
+    func start() throws -> (card: CardTextures.Images, marks: CGImage, roughness: CGImage, board: CGImage, shade: CGImage) {
         let textures = try card()
-        let frame = try draw([], BoardMarks())
-        return (frame, textures.roughness, try Self.shaded(assets.backerAlbedo, to: assets.backerColour),
+        return (try drawCard([]), try drawMarks(BoardMarks()), textures.roughness, try Self.shaded(assets.backerAlbedo, to: assets.backerColour),
                 try Self.shaded(assets.backerAlbedo, to: assets.backerShade))
     }
 
@@ -82,21 +76,18 @@ actor BoardPainter {
         return try CardTextures.image(out)
     }
 
-    /// What changed since the last call, drawn; nil for what is unchanged.
-    func draw(_ holes: [BoardHole], _ marks: BoardMarks) throws -> Frame {
-        var frame = Frame()
-        if holes != lastHoles {
-            frame.card = try card().draw(holes)
-            lastHoles = holes
-        }
-        if marks != lastMarks {
-            let context = try marksBitmap()
-            context.clear(BoardPrint.cardRect)
-            marks.draw(in: context, palette: palette)
-            frame.marks = try CardTextures.image(context)
-            lastMarks = marks
-        }
-        return frame
+    /// The card's colour and normals with these holes.
+    func drawCard(_ holes: [BoardHole]) throws -> CardTextures.Images {
+        cardDraws += 1
+        return try card().draw(holes)
+    }
+
+    /// The marks sheet with these marks.
+    func drawMarks(_ marks: BoardMarks) throws -> CGImage {
+        let context = try marksBitmap()
+        context.clear(BoardPrint.cardRect)
+        marks.draw(in: context, palette: palette)
+        return try CardTextures.image(context)
     }
 
     private func card() throws -> CardTextures {
@@ -115,8 +106,46 @@ actor BoardPainter {
     }
 }
 
+/// One of the board's two sets of changing textures: the card's colour and normals and the
+/// marks, the materials that show them, and what they hold (nil: not known, so redraw).
+@MainActor
+final class TextureSet {
+    let colour: TextureResource
+    let normal: TextureResource
+    let marks: TextureResource
+    let paper: PhysicallyBasedMaterial
+    let ink: UnlitMaterial
+    var holes: [BoardHole]?
+    var drawnMarks: BoardMarks?
+
+    init(colour: TextureResource, normal: TextureResource, marks: TextureResource, roughness: TextureResource,
+         holes: [BoardHole], drawnMarks: BoardMarks) {
+        self.colour = colour
+        self.normal = normal
+        self.marks = marks
+        var paper = PhysicallyBasedMaterial()
+        paper.baseColor = .init(tint: .white, texture: .init(colour, sampler: BoardScene.sampler(repeating: false)))
+        paper.normal = .init(texture: .init(normal, sampler: BoardScene.sampler(repeating: false)))
+        paper.roughness = .init(scale: 1, texture: .init(roughness, sampler: BoardScene.sampler(repeating: false)))
+        paper.metallic = 0.0
+        // The openings are alpha 0: cut out, so the backer shows through.
+        paper.opacityThreshold = 0.5
+        self.paper = paper
+        var ink = UnlitMaterial()
+        ink.color = .init(tint: .white, texture: .init(marks, sampler: BoardScene.sampler(repeating: false)))
+        ink.blending = .transparent(opacity: 1.0)
+        self.ink = ink
+        self.holes = holes
+        self.drawnMarks = drawnMarks
+    }
+}
+
 /// The board's RealityKit scene. Add `root` to a `RealityView` (or a `RealityRenderer`),
 /// call `advance(by:)` every frame and `show(_:marks:)` whenever the holes or marks change.
+///
+/// The changing textures are double-buffered: a change fills the hidden set completely and
+/// then both entities take its materials in one step, so no frame shows the opening in one
+/// place and its normals or marks in another.
 @MainActor
 @Observable
 public final class BoardScene {
@@ -127,6 +156,9 @@ public final class BoardScene {
     static let backerSide: Float = 1.2
     /// How fast the card eases toward where it is sent, per second.
     static let easing = 18.0
+    /// The least time between two swaps: `replace(using:)` is not for frame-rate updates,
+    /// so a drag shows its hole at most ten times a second.
+    static let swapInterval = Duration.milliseconds(100)
 
     @ObservationIgnored public let root = Entity()
     /// The scene's camera: a `RealityView` uses it as it is; a renderer makes it active.
@@ -147,11 +179,18 @@ public final class BoardScene {
     /// Why the board could not be drawn, if it could not.
     public private(set) var failure: String?
 
+    /// Replaces a texture's contents. Tests put in one that fails.
+    @ObservationIgnored var upload: @MainActor (TextureResource, CGImage, TextureResource.CreateOptions) async throws -> Void = {
+        try await $0.replace(using: $1, options: $2)
+    }
+    @ObservationIgnored let painter: BoardPainter
     @ObservationIgnored private let pivot = Entity()
-    @ObservationIgnored private let painter: BoardPainter
-    @ObservationIgnored private let colour: TextureResource
-    @ObservationIgnored private let normal: TextureResource
-    @ObservationIgnored private let marks: TextureResource
+    @ObservationIgnored private let cardEntity: ModelEntity
+    @ObservationIgnored private let marksEntity: ModelEntity
+    /// The set on show, and the one being filled.
+    @ObservationIgnored private var front: TextureSet
+    @ObservationIgnored private var back: TextureSet
+    @ObservationIgnored private var lastSwap = ContinuousClock.now
     @ObservationIgnored private var wanted: (holes: [BoardHole], marks: BoardMarks)?
     @ObservationIgnored private var drawing = false
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -161,29 +200,23 @@ public final class BoardScene {
     public init(assets: BoardAssets, palette: BoardPalette) async throws {
         painter = BoardPainter(assets: assets, palette: palette)
         let first = try await painter.start()
-        guard let card = first.frame.card, let bareMarks = first.frame.marks else { throw BoardAssets.LoadError.unreadable("the bare card") }
-        colour = try await TextureResource(image: card.colour, options: Self.options(.color))
-        normal = try await TextureResource(image: card.normal, options: Self.options(.normal))
-        marks = try await TextureResource(image: bareMarks, options: Self.options(.color))
         let roughness = try await TextureResource(image: first.roughness, options: Self.options(.scalar))
+        var sets: [TextureSet] = []
+        for _ in 0..<2 {
+            sets.append(TextureSet(colour: try await TextureResource(image: first.card.colour, options: Self.options(.color)),
+                                   normal: try await TextureResource(image: first.card.normal, options: Self.options(.normal)),
+                                   marks: try await TextureResource(image: first.marks, options: Self.options(.color)),
+                                   roughness: roughness, holes: [], drawnMarks: BoardMarks()))
+        }
+        front = sets[0]
+        back = sets[1]
         let studio = try await EnvironmentResource(equirectangular: assets.environment, options: .init(samplingQuality: .normal, compression: .none))
         let hardboard = (normal: try await TextureResource(image: assets.backerNormal, options: Self.options(.normal)),
                          roughness: try await TextureResource(image: assets.backerRoughness, options: Self.options(.scalar)))
 
         let cardMesh = MeshResource.generatePlane(width: Float(BoardPrint.cardWidth / 1000), height: Float(BoardPrint.cardHeight / 1000))
-        var paper = PhysicallyBasedMaterial()
-        paper.baseColor = .init(tint: .white, texture: .init(colour, sampler: Self.sampler(repeating: false)))
-        paper.normal = .init(texture: .init(normal, sampler: Self.sampler(repeating: false)))
-        paper.roughness = .init(scale: 1, texture: .init(roughness, sampler: Self.sampler(repeating: false)))
-        paper.metallic = 0.0
-        // The openings are alpha 0: cut out, so the backer shows through.
-        paper.opacityThreshold = 0.5
-        let cardEntity = ModelEntity(mesh: cardMesh, materials: [paper])
-
-        var ink = UnlitMaterial()
-        ink.color = .init(tint: .white, texture: .init(marks, sampler: Self.sampler(repeating: false)))
-        ink.blending = .transparent(opacity: 1.0)
-        let marksEntity = ModelEntity(mesh: cardMesh, materials: [ink])
+        cardEntity = ModelEntity(mesh: cardMesh, materials: [front.paper])
+        marksEntity = ModelEntity(mesh: cardMesh, materials: [front.ink])
         marksEntity.position.z = 0.0004
         marksEntity.components.set(DynamicLightShadowComponent(castsShadow: false))
 
@@ -227,6 +260,7 @@ public final class BoardScene {
         root.addChild(light)
         root.addChild(rake)
         root.addChild(camera)
+        lastSwap = .now - Self.swapInterval
         place()
     }
 
@@ -256,18 +290,24 @@ public final class BoardScene {
         await withCheckedContinuation { waiting.append($0) }
     }
 
+    /// Takes the latest wish, no sooner than `swapInterval` after the last swap, fills the
+    /// hidden set with it and swaps; until no wish is left.
     private func drawWanted() async {
-        while let next = wanted {
+        while true {
+            let ready = lastSwap + Self.swapInterval
+            if ContinuousClock.now < ready {
+                do {
+                    try await Task.sleep(until: ready, clock: .continuous)
+                } catch {
+                    break
+                }
+            }
+            guard let next = wanted else { break }
             wanted = nil
+            guard next.holes != front.holes || next.marks != front.drawnMarks else { continue }
             do {
-                let frame = try await painter.draw(next.holes, next.marks)
-                if let card = frame.card {
-                    try await colour.replace(using: card.colour, options: Self.options(.color))
-                    try await normal.replace(using: card.normal, options: Self.options(.normal))
-                }
-                if let image = frame.marks {
-                    try await marks.replace(using: image, options: Self.options(.color))
-                }
+                try await fill(back, with: next)
+                swap()
             } catch {
                 failure = String(describing: error)
             }
@@ -275,6 +315,33 @@ public final class BoardScene {
         drawing = false
         waiting.forEach { $0.resume() }
         waiting = []
+    }
+
+    /// Brings a hidden set to these holes and marks, drawing only what it lacks. Its record
+    /// is cleared first and set only once the upload has gone through, so it never claims
+    /// what its textures do not hold.
+    private func fill(_ set: TextureSet, with state: (holes: [BoardHole], marks: BoardMarks)) async throws {
+        if set.holes != state.holes {
+            set.holes = nil
+            let card = try await painter.drawCard(state.holes)
+            try await upload(set.colour, card.colour, Self.options(.color))
+            try await upload(set.normal, card.normal, Self.options(.normal))
+            set.holes = state.holes
+        }
+        if set.drawnMarks != state.marks {
+            set.drawnMarks = nil
+            let image = try await painter.drawMarks(state.marks)
+            try await upload(set.marks, image, Self.options(.color))
+            set.drawnMarks = state.marks
+        }
+    }
+
+    /// Shows the filled set: both entities take its materials in one step.
+    private func swap() {
+        cardEntity.model?.materials = [back.paper]
+        marksEntity.model?.materials = [back.ink]
+        (front, back) = (back, front)
+        lastSwap = .now
     }
 
     private func place() {
@@ -286,11 +353,11 @@ public final class BoardScene {
 
     /// Uncompressed, so a texture replaced on every change is never re-encoded; mipmapped
     /// for the tilted, distant parts of the card.
-    private static func options(_ semantic: TextureResource.Semantic) -> TextureResource.CreateOptions {
+    static func options(_ semantic: TextureResource.Semantic) -> TextureResource.CreateOptions {
         TextureResource.CreateOptions(semantic: semantic, compression: .none)
     }
 
-    private static func sampler(repeating: Bool) -> MaterialParameters.Texture.Sampler {
+    static func sampler(repeating: Bool) -> MaterialParameters.Texture.Sampler {
         let descriptor = MTLSamplerDescriptor()
         descriptor.minFilter = .linear
         descriptor.magFilter = .linear

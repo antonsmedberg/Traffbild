@@ -104,6 +104,53 @@ struct BoardSceneTests {
         #expect(checked > 0, "no hole in view")
     }
 
+    @Test("of three changes asked at once, the last is drawn, at most twice, and it is what shows")
+    func latestWins() async throws {
+        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let size = CGSize(width: 640, height: 640)
+        scene.viewSize = size
+        scene.settle()
+        let a = [BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)]
+        let b = [BoardHole(centre: Point(x: 95, y: -90), caliber: 9, variant: 3)]
+        let c = [BoardHole(centre: Point(x: 90, y: 95), caliber: 9, variant: 5)]
+        let before = await scene.painter.cardDraws
+        scene.show(a, marks: BoardMarks())
+        scene.show(b, marks: BoardMarks())
+        scene.show(c, marks: BoardMarks())
+        await scene.drawn()
+        let draws = await scene.painter.cardDraws - before
+        #expect((1...2).contains(draws), "the card was drawn \(draws) times")
+        let image = try await render(scene)
+        func lightness(_ point: Point) throws -> Double { luminance(image, at: try #require(scene.pose.viewPoint(of: point, in: size))) }
+        let paper = try lightness(Point(x: 90 * 0.93, y: 95 * 0.93))
+        #expect(try lightness(c[0].centre) < 0.45 * paper, "the last change's hole is not open")
+        for earlier in a + b {
+            #expect(try lightness(earlier.centre) > 0.8 * paper, "the hole at \(earlier.centre), asked for earlier, shows")
+        }
+    }
+
+    @Test("a failed upload leaves no set claiming its holes: the next try draws them again, and they show")
+    func failedUpload() async throws {
+        struct Refused: Error {}
+        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let size = CGSize(width: 640, height: 640)
+        scene.viewSize = size
+        scene.settle()
+        let holes = [BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)]
+        scene.upload = { _, _, _ in throw Refused() }
+        scene.show(holes, marks: BoardMarks())
+        await scene.drawn()
+        #expect(scene.failure != nil)
+        let draws = await scene.painter.cardDraws
+        scene.upload = { try await $0.replace(using: $1, options: $2) }
+        scene.show(holes, marks: BoardMarks())
+        await scene.drawn()
+        #expect(await scene.painter.cardDraws == draws + 1, "a set claimed holes its textures never got")
+        let image = try await render(scene)
+        let paper = luminance(image, at: try #require(scene.pose.viewPoint(of: Point(x: -90 * 0.93, y: 95 * 0.93), in: size)))
+        #expect(luminance(image, at: try #require(scene.pose.viewPoint(of: holes[0].centre, in: size))) < 0.45 * paper)
+    }
+
     @Test("close up, a hole in the black shows its torn white fibre against the ink")
     func closeUp() async throws {
         let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
