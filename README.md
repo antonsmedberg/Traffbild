@@ -18,11 +18,13 @@ The interface is Swedish.
   shots one at a time with the active gun and shooter profile. The holes are torn
   through to the hardboard behind; the only mark on the card is a thin ring round
   the hole being checked. The score strip keeps score with "?" where a value is
-  in doubt. "Följ skotten" reads a recording from Photos or Files for its shots:
-  each new hole lands on the board as it is found, each series of five on a card
-  of its own, saved as a series dated when it was shot, with a timeline of the
-  shots and the series totals. If the board can't load, the tab falls back to
-  the drawn target.
+  in doubt. "Följ skotten" follows the card live through the camera (its
+  picture with the card's lock drawn, pause and resume, a tap of the phone for
+  each new hole) or reads a recording from Photos or Files: each new hole lands
+  on the board as it is found, each series of five on a card of its own, saved
+  as a series dated when it was shot, with a timeline of the shots and the
+  series totals. If the board can't load, the tab falls back to the drawn
+  target.
 - **Foto**: a photo of the card (camera, Photos or Files) is straightened on the
   black disk and the printed rings, the holes are found and fitted, and shown as
   thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a

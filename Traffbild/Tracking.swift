@@ -1,11 +1,13 @@
 import AVFoundation
+import CoreImage
 import CoreTransferable
 import Observation
+import Synchronization
 import TraffbildCore
 import UniformTypeIdentifiers
 
-/// The tracker on its own actor: frames from a recording arrive while the app goes on, and
-/// are taken one at a time, in order.
+/// The tracker on its own actor: frames from a recording or the camera arrive while the app
+/// goes on, and are taken one at a time, in order.
 actor TrackingWorker {
     private var tracker: SequenceTracker
 
@@ -18,28 +20,152 @@ actor TrackingWorker {
     }
 }
 
-/// Shots followed as they come from a recording: the tracker's shots in the order found,
-/// and how far it has got.
+/// The camera's frames, handed on from the capture queue: a small picture about fifteen
+/// times a second for the preview, and a frame about four times a second for the tracker,
+/// each stream keeping only the newest. Times count from the first frame.
+final class FrameFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, Sendable {
+    struct Frame: Sendable {
+        let bitmap: Bitmap
+        let time: Double
+    }
+
+    private struct Timing {
+        var origin: Double?
+        var frame = -Double.infinity
+        var preview = -Double.infinity
+        var paused = false
+    }
+
+    let frames: AsyncStream<Frame>
+    let previews: AsyncStream<CGImage>
+    private let frameInput: AsyncStream<Frame>.Continuation
+    private let previewInput: AsyncStream<CGImage>.Continuation
+    private let context = CIContext()
+    private let timing = Mutex(Timing())
+
+    override init() {
+        (frames, frameInput) = AsyncStream.makeStream(of: Frame.self, bufferingPolicy: .bufferingNewest(1))
+        (previews, previewInput) = AsyncStream.makeStream(of: CGImage.self, bufferingPolicy: .bufferingNewest(1))
+        super.init()
+    }
+
+    /// While paused the preview goes on and the tracker gets nothing.
+    func pause(_ paused: Bool) {
+        timing.withLock { $0.paused = paused }
+    }
+
+    func finish() {
+        frameInput.finish()
+        previewInput.finish()
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let stamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        let (time, takeFrame, takePreview) = timing.withLock { timing -> (Double, Bool, Bool) in
+            let origin = timing.origin ?? stamp
+            timing.origin = origin
+            let time = stamp - origin
+            let frame = !timing.paused && time - timing.frame >= 0.25
+            let preview = time - timing.preview >= 1.0 / 15
+            if frame { timing.frame = time }
+            if preview { timing.preview = time }
+            return (time, frame, preview)
+        }
+        if takePreview {
+            let image = CIImage(cvPixelBuffer: pixels)
+            let scale = 540 / max(1, image.extent.width)
+            let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            if let picture = context.createCGImage(small, from: small.extent) { previewInput.yield(picture) }
+        }
+        // A frame that can't be converted is skipped: the next one comes a quarter of a second later.
+        if takeFrame, let bitmap = try? VideoFrames.bitmap(pixels, longestSide: 1280, with: context) {
+            frameInput.yield(Frame(bitmap: bitmap, time: time))
+        }
+    }
+}
+
+/// The back camera's capture session, only ever touched on its own queue, which is this
+/// actor's executor; its frames go to a feed on a second queue.
+actor Camera {
+    enum Failure: Error {
+        case unavailable
+    }
+
+    private let queue = DispatchSerialQueue(label: "Träffbild camera")
+    private let frameQueue = DispatchQueue(label: "Träffbild camera frames")
+    private let session = AVCaptureSession()
+    private let output = AVCaptureVideoDataOutput()
+    private var configured = false
+
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    /// Starts the camera, upright for a phone held up, its frames to `feed`.
+    func start(feeding feed: FrameFeed) throws {
+        if !configured {
+            session.beginConfiguration()
+            defer { session.commitConfiguration() }
+            session.sessionPreset = .hd1920x1080
+            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+                  let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input)
+            else { throw Failure.unavailable }
+            session.addInput(input)
+            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            output.alwaysDiscardsLateVideoFrames = true
+            guard session.canAddOutput(output) else { throw Failure.unavailable }
+            session.addOutput(output)
+            if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
+                connection.videoRotationAngle = 90
+            }
+            configured = true
+        }
+        output.setSampleBufferDelegate(feed, queue: frameQueue)
+        session.startRunning()
+    }
+
+    func stop() {
+        session.stopRunning()
+        output.setSampleBufferDelegate(nil, queue: nil)
+    }
+}
+
+/// Shots followed as they come, from a recording or the camera: the tracker's shots in the
+/// order found, and how far it has got.
 @MainActor
 @Observable
 final class Tracking {
+    enum Source {
+        case recording
+        case camera
+    }
+
     enum State: Equatable {
         case idle
         /// A recording being read, how far (0-1).
         case reading(Double)
         case finished
+        case watching
+        case paused
         case failed(String)
     }
 
     private(set) var state = State.idle
+    private(set) var source: Source?
     private(set) var shots: [TrackedShot] = []
     /// Bullet diameter, mm.
     private(set) var caliber = Caliber.twentyTwo.diameter
-    /// When the recording was made: shot times count from here.
+    /// When the recording was made, or when watching began: shot times count from here.
     private(set) var start = Date.now
     /// The recording's length, seconds.
     private(set) var duration: Double?
+    /// The camera's latest picture, and where the tracker found the black disk, in the
+    /// pixels of its frames (`frameSize`).
+    private(set) var preview: CGImage?
+    private(set) var disk: PixelEllipse?
+    private(set) var frameSize = CGSize(width: 1, height: 1)
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var camera: Camera?
+    @ObservationIgnored private var feed: FrameFeed?
     /// The copy of a recording made for reading it, removed when it is done with.
     @ObservationIgnored private var copy: URL?
 
@@ -53,7 +179,7 @@ final class Tracking {
     /// Reads a recording (`url`, a copy the app owns and removes when done) about four frames
     /// a second.
     func read(_ url: URL, caliber: Double) {
-        begin(caliber: caliber)
+        begin(.recording, caliber: caliber)
         copy = url
         state = .reading(0)
         tasks.append(Task {
@@ -76,22 +202,69 @@ final class Tracking {
         })
     }
 
+    /// Follows the card through the back camera.
+    func watch(caliber: Double) async {
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            begin(.camera, caliber: caliber)
+            state = .failed("Träffbild får inte använda kameran. Slå på den under Inställningar > Integritet > Kamera.")
+            return
+        }
+        begin(.camera, caliber: caliber)
+        let feed = FrameFeed(), camera = Camera()
+        do {
+            try await camera.start(feeding: feed)
+        } catch {
+            state = .failed("Kunde inte starta kameran.")
+            return
+        }
+        (self.feed, self.camera) = (feed, camera)
+        state = .watching
+        tasks.append(Task {
+            for await picture in feed.previews { preview = picture }
+        })
+        let worker = TrackingWorker(caliber: caliber)
+        tasks.append(Task {
+            for await frame in feed.frames {
+                let seen = await worker.process(frame.bitmap, at: frame.time)
+                frameSize = CGSize(width: frame.bitmap.width, height: frame.bitmap.height)
+                disk = seen.disk
+                shots += seen.shots
+            }
+        })
+    }
+
     /// A recording that could not be opened.
     func couldNotOpen() {
-        begin(caliber: caliber)
+        begin(.recording, caliber: caliber)
         state = .failed("Kunde inte öppna filmen. Välj en annan.")
     }
 
-    /// Stops reading; the shots found stay on the card.
+    func pause() {
+        guard state == .watching else { return }
+        feed?.pause(true)
+        state = .paused
+    }
+
+    func resume() {
+        guard state == .paused else { return }
+        feed?.pause(false)
+        state = .watching
+    }
+
+    /// Stops reading or watching; the shots found stay on the card.
     func stop() {
         tasks.forEach { $0.cancel() }
         tasks = []
+        feed?.finish()
+        if let camera { Task { await camera.stop() } }
+        (camera, feed, preview, disk) = (nil, nil, nil, nil)
         removeCopy()
         state = .idle
     }
 
-    private func begin(caliber: Double) {
+    private func begin(_ source: Source, caliber: Double) {
         stop()
+        self.source = source
         self.caliber = caliber
         shots = []
         duration = nil

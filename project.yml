@@ -45,7 +45,7 @@ targets:
         CFBundleDevelopmentRegion: sv
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSCameraUsageDescription: Träffbild fotograferar din tavla för att hitta och räkna hålen.
+        NSCameraUsageDescription: Träffbild använder kameran för att fotografera din tavla och följa nya hål medan du skjuter.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.antonsmedberg.traffbild

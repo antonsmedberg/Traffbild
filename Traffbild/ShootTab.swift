@@ -1,3 +1,4 @@
+import AVFoundation
 import PhotosUI
 import SwiftData
 import SwiftUI
@@ -33,8 +34,8 @@ extension [Shot] {
 
 /// Skjut: a fresh card on the 3D board. Tap the holes in, move them, take them away, or
 /// fire simulated shots one at a time with the active profile; the strip keeps score. A
-/// photo's holes arrive here from Foto, and shots followed through a recording arrive one
-/// by one, each series of five on a card of its own.
+/// photo's holes arrive here from Foto, and shots followed through the camera or a
+/// recording arrive one by one, each series of five on a card of its own.
 struct ShootTab: View {
     /// The last card sent from another tab; a new one replaces the card.
     var delivery: BoardDelivery?
@@ -91,7 +92,8 @@ struct ShootTab: View {
                         ScoreStrip(cells: shots.cells(caliber: caliber))
                         ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
                         if !tracking.isActive {
-                            FollowMenu(movie: $movieItem, chooseFile: { showsMovieFiles = true })
+                            FollowMenu(movie: $movieItem, hasCamera: AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil,
+                                       watch: watch, chooseFile: { showsMovieFiles = true })
                         }
                         QuickVerdict(points: shots.map(\.point), caliber: caliber)
                         NextSeries(points: shots.map(\.point), caliber: caliber)
@@ -162,6 +164,8 @@ struct ShootTab: View {
                 }
                 follow(copy)
             }
+            // The camera stops when the tab is left; a recording goes on being read.
+            .onDisappear { if tracking.source == .camera { tracking.stop() } }
             .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
             .sensoryFeedback(.selection, trigger: valueChanges)
         }
@@ -259,11 +263,16 @@ struct ShootTab: View {
         tracking.read(url, caliber: caliber)
     }
 
+    private func watch() {
+        trackedSeries = nil
+        Task { await tracking.watch(caliber: caliber) }
+    }
+
     /// The followed shots after the first `old` go on the card as they come; each series of
     /// five starts a fresh card at the tracked calibre, and is saved as a series of its own,
     /// dated when it was shot, which then follows the card as the series fills.
     private func receiveTracked(after old: Int) {
-        let source = SavedSeries.Source.recording
+        let source: SavedSeries.Source = tracking.source == .camera ? .live : .recording
         for shot in tracking.shots.dropFirst(old) {
             if shot.series != trackedSeries {
                 newBoard()
@@ -456,13 +465,18 @@ struct CardMenu: View {
     }
 }
 
-/// Where to follow shots from: a recording from Photos or Files.
+/// Where to follow shots from: the camera, live, or a recording from Photos or Files.
 struct FollowMenu: View {
     @Binding var movie: PhotosPickerItem?
+    let hasCamera: Bool
+    let watch: () -> Void
     let chooseFile: () -> Void
 
     var body: some View {
         Menu {
+            if hasCamera {
+                Button("Följ med kameran", systemImage: "camera", action: watch)
+            }
             PhotosPicker(selection: $movie, matching: .videos) {
                 Label("Film från Bilder", systemImage: "photo.on.rectangle")
             }
@@ -472,7 +486,7 @@ struct FollowMenu: View {
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(SecondaryButtonStyle())
-        .accessibilityHint("Räknar nya hål i en film.")
+        .accessibilityHint("Räknar nya hål med kameran eller i en film.")
     }
 }
 
@@ -536,7 +550,7 @@ struct ProfileMenu: View {
 
 #Preview("Följ skotten") {
     @Previewable @State var movie: PhotosPickerItem?
-    FollowMenu(movie: $movie, chooseFile: {})
+    FollowMenu(movie: $movie, hasCamera: true, watch: {}, chooseFile: {})
         .padding()
 }
 

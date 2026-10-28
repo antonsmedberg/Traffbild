@@ -11,6 +11,8 @@ final class SavedSeries {
         case photo
         /// Followed through a recording.
         case recording
+        /// Followed through the camera.
+        case live
         case mixed
     }
 
@@ -36,6 +38,7 @@ final class SavedSeries {
         case .simulated: "Simulerad"
         case .photo: "Foto"
         case .recording: "Film"
+        case .live: "Live"
         case .mixed: "Blandad"
         }
         return "\(kind) \(date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))"

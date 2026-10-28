@@ -25,6 +25,13 @@ public struct PixelEllipse: Sendable, Hashable {
     /// Direction of the major axis, radians, y down.
     public var angle: Double
 
+    public init(center: CGPoint, a: Double, b: Double, angle: Double) {
+        self.center = center
+        self.a = a
+        self.b = b
+        self.angle = angle
+    }
+
     /// Distance from the centre to the ellipse in direction `t` (radians, y down).
     func radius(toward t: Double) -> Double {
         let u = cos(t - angle), v = sin(t - angle)

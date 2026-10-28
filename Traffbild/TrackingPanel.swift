@@ -1,13 +1,17 @@
 import SwiftUI
 import TraffbildCore
 
-/// While a recording's shots are followed, under the board: how far it has been read, and a
-/// timeline of the shots found, in series of five with their totals.
+/// While shots are followed, under the board: for the camera its picture with the card's
+/// lock drawn on it, and pause and resume; for a recording how far it has been read; for both
+/// a timeline of the shots found, in series of five with their totals.
 struct TrackingPanel: View {
     let tracking: Tracking
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if tracking.source == .camera {
+                LivePreview(picture: tracking.preview, disk: tracking.disk, frameSize: tracking.frameSize)
+            }
             Text(status)
                 .font(.subheadline.weight(.semibold))
             if case .reading(let progress) = tracking.state {
@@ -15,9 +19,19 @@ struct TrackingPanel: View {
                     .accessibilityLabel("Läst av filmen")
             }
             ShotTimeline(shots: tracking.shots, caliber: tracking.caliber, span: span)
-            Button(isOver ? "Stäng" : "Avsluta", systemImage: "xmark", action: tracking.stop)
-                .buttonStyle(SecondaryButtonStyle())
-                .labelStyle(.titleAndIcon)
+            HStack(spacing: 8) {
+                switch tracking.state {
+                case .watching:
+                    Button("Pausa", systemImage: "pause.fill", action: tracking.pause)
+                case .paused:
+                    Button("Fortsätt", systemImage: "play.fill", action: tracking.resume)
+                default:
+                    EmptyView()
+                }
+                Button(isOver ? "Stäng" : "Avsluta", systemImage: "xmark", action: tracking.stop)
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .labelStyle(.titleAndIcon)
         }
         .sheetStyle()
     }
@@ -36,6 +50,8 @@ struct TrackingPanel: View {
         case .idle: ""
         case .reading: "Läser filmen · \(count)"
         case .finished: "Filmen är läst · \(count)"
+        case .watching: tracking.disk == nil ? "Rikta kameran mot tavlan" : "Följer tavlan · \(count)"
+        case .paused: "Pausad · \(count)"
         case .failed(let message): message
         }
     }
@@ -43,6 +59,39 @@ struct TrackingPanel: View {
     /// The seconds the timeline spans: the recording, or as far as the shots reach.
     private var span: Double {
         max(tracking.duration ?? 0, (tracking.shots.last?.confirmed ?? 0) + 5, 30)
+    }
+}
+
+/// The camera's picture, filling a 4:3 box round its middle, with the black disk's edge as
+/// the tracker found it.
+struct LivePreview: View {
+    let picture: CGImage?
+    let disk: PixelEllipse?
+    /// The tracker's frames, in whose pixels `disk` is.
+    let frameSize: CGSize
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Ink.backdrop))
+            guard let picture else { return }
+            let (width, height) = (Double(picture.width), Double(picture.height))
+            let scale = max(size.width / width, size.height / height)
+            let origin = CGPoint(x: (size.width - width * scale) / 2, y: (size.height - height * scale) / 2)
+            context.draw(Image(decorative: picture, scale: 1), in: CGRect(x: origin.x, y: origin.y, width: width * scale, height: height * scale))
+            guard let disk, frameSize.width > 0 else { return }
+            // The tracker's frames and the picture are the same view at different sizes.
+            let toView = scale * width / frameSize.width
+            let centre = CGPoint(x: origin.x + disk.center.x * toView, y: origin.y + disk.center.y * toView)
+            let edge = Path(ellipseIn: CGRect(x: -disk.a * toView, y: -disk.b * toView, width: 2 * disk.a * toView, height: 2 * disk.b * toView))
+                .applying(CGAffineTransform(rotationAngle: disk.angle).concatenating(CGAffineTransform(translationX: centre.x, y: centre.y)))
+            context.stroke(edge, with: .color(.black.opacity(0.5)), lineWidth: 4)
+            context.stroke(edge, with: .color(Palette.good), lineWidth: 2)
+        }
+        .aspectRatio(4 / 3, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement()
+        .accessibilityLabel("Kamerans bild")
+        .accessibilityValue(disk == nil ? "Tavlan syns inte" : "Tavlan hittad")
     }
 }
 
@@ -92,10 +141,15 @@ struct ShotTimeline: View {
     }
 }
 
-#Preview("Läser filmen") {
+#Preview("Följer kameran") {
     TrackingPanel(tracking: Tracking())
         .padding()
         .background(Palette.ground)
+}
+
+#Preview("Kamerans bild") {
+    LivePreview(picture: nil, disk: PixelEllipse(center: CGPoint(x: 360, y: 640), a: 160, b: 150, angle: 0.2), frameSize: CGSize(width: 720, height: 1280))
+        .padding()
 }
 
 #Preview("Tidslinje") {

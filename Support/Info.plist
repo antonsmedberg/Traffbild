@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Träffbild fotograferar din tavla för att hitta och räkna hålen.</string>
+	<string>Träffbild använder kameran för att fotografera din tavla och följa nya hål medan du skjuter.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
