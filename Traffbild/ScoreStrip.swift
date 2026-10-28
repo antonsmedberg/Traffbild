@@ -1,0 +1,191 @@
+import SwiftUI
+import TraffbildCore
+
+/// One shot's box on the score sheet strip.
+struct StripCell: Hashable {
+    var value: Int
+    var innerTen: Bool
+    /// Its point value has less than 95 % probability: shown as "10?".
+    var doubtful: Bool
+    /// Found in a photo, not yet confirmed.
+    var pending = false
+}
+
+extension [Shot] {
+    func cells(caliber: Double) -> [StripCell] {
+        map { shot in
+            let score = shot.score(caliber: caliber)
+            return StripCell(value: score.value, innerTen: score.innerTen, doubtful: score.doubtful)
+        }
+    }
+}
+
+/// The score sheet strip: a box per shot (at least five) and the total, with "?" where a
+/// value is in doubt and a red x for an inner ten.
+struct ScoreStrip: View {
+    let cells: [StripCell]
+    var slots = Target.shotsPerSeries
+
+    private var total: Int { cells.reduce(0) { $0 + $1.value } }
+    private var innerTens: Int { cells.filter(\.innerTen).count }
+    private var count: Int { max(slots, cells.count) }
+
+    var body: some View {
+        StripLayout {
+            ForEach(0..<count, id: \.self) { index in
+                StripBox(number: index + 1, cell: index < cells.count ? cells[index] : nil)
+            }
+            StripTotal(total: cells.isEmpty ? nil : total, innerTens: innerTens, doubtful: cells.contains(where: \.doubtful))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.foreground, lineWidth: 1.5) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Poäng")
+        .accessibilityValue(spoken)
+    }
+
+    /// "10 inre tia, 9 osäker, 8; summa 27": the strip read aloud in one go.
+    private var spoken: String {
+        guard !cells.isEmpty else { return "Inga skott" }
+        let shots = cells.map { cell in
+            var words = ["\(cell.value)"]
+            if cell.innerTen { words.append("inre tia") }
+            if cell.doubtful { words.append("osäker") }
+            if cell.pending { words.append("inte bekräftat") }
+            return words.joined(separator: " ")
+        }
+        return shots.joined(separator: ", ") + "; summa \(total)"
+    }
+}
+
+/// The strip's boxes in one row, the total a little wider; when a box's text outgrows its
+/// share (the largest text sizes), three boxes to a row and the total on a row of its own.
+/// The views stay the same either way: only their places change.
+struct StripLayout: Layout {
+    private static let totalWeight = 1.35
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
+        return CGSize(width: width, height: rows(width: width, subviews: subviews).reduce(0) { $0 + $1.height })
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for (index, width) in zip(row.indices, row.widths) {
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: row.height))
+                x += width
+            }
+            y += row.height
+        }
+    }
+
+    private func rows(width: Double, subviews: Subviews) -> [(indices: [Int], widths: [Double], height: Double)] {
+        let last = subviews.count - 1
+        guard last >= 0 else { return [] }
+        func row(_ indices: [Int]) -> (indices: [Int], widths: [Double], height: Double) {
+            let weights = indices.map { $0 == last ? Self.totalWeight : 1 }
+            let widths = weights.map { width * $0 / weights.reduce(0, +) }
+            let height = zip(indices, widths).map { subviews[$0].sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
+            return (indices, widths, height)
+        }
+        let single = row(Array(0...last))
+        let fits = zip(single.indices, single.widths).allSatisfy { subviews[$0].sizeThatFits(.unspecified).width <= $1 }
+        guard !fits else { return [single] }
+        return stride(from: 0, to: last, by: 3).map { row(Array($0..<min($0 + 3, last))) } + [row([last])]
+    }
+}
+
+/// A hairline on a box's trailing and bottom edges; the strip's border covers the outer ones.
+private struct StripLines: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+    }
+}
+
+private struct StripBox: View {
+    let number: Int
+    let cell: StripCell?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("\(number)")
+                .font(.caption2)
+                .foregroundStyle(Palette.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(cell.map { "\($0.value)" } ?? "–")
+                if let cell, cell.doubtful { Text(verbatim: "?") }
+                if let cell, cell.innerTen {
+                    Text(verbatim: "x").font(.display(.footnote)).foregroundStyle(Palette.fire)
+                }
+            }
+            .font(.display(.title))
+            .foregroundStyle(cell == nil ? Palette.line : Palette.foreground)
+        }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(cell?.pending == true ? Palette.data.opacity(0.12) : .clear)
+        .modifier(StripLines())
+    }
+}
+
+private struct StripTotal: View {
+    let total: Int?
+    let innerTens: Int
+    let doubtful: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(innerTens > 0 ? "Summa · \(innerTens)x" : "Summa")
+                .font(.caption2)
+                .opacity(0.8)
+            Text(total.map { "\($0)\(doubtful ? "?" : "")" } ?? "–")
+                .font(.display(.title))
+        }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(Palette.primaryForeground)
+        .background(Palette.primaryBackground)
+    }
+}
+
+/// A test result as one plain word (SPEC v4).
+struct VerdictPill: View {
+    let verdict: Verdict
+
+    var body: some View {
+        Text(verdict.word)
+            .font(.caption.weight(.semibold))
+            .textCase(.uppercase)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .foregroundStyle(verdict.text)
+            .background(verdict.tint.opacity(0.18), in: Capsule())
+    }
+}
+
+#Preview("Strip") {
+    VStack(spacing: 16) {
+        ScoreStrip(cells: [StripCell(value: 10, innerTen: true, doubtful: false), StripCell(value: 9, innerTen: false, doubtful: true),
+                           StripCell(value: 8, innerTen: false, doubtful: false)])
+        ScoreStrip(cells: [])
+        HStack { ForEach(Verdict.allCases, id: \.self) { VerdictPill(verdict: $0) } }
+    }
+    .padding()
+    .background(Palette.surface)
+}
+
+#Preview("Ruta och summa") {
+    HStack(spacing: 0) {
+        StripBox(number: 1, cell: StripCell(value: 10, innerTen: true, doubtful: true))
+        StripBox(number: 2, cell: StripCell(value: 9, innerTen: false, doubtful: false, pending: true))
+        StripBox(number: 3, cell: nil)
+        StripTotal(total: 19, innerTens: 1, doubtful: true)
+    }
+    .padding()
+}

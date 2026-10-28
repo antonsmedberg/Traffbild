@@ -1,0 +1,50 @@
+name: Traffbild
+
+options:
+  bundleIdPrefix: com.antonsmedberg
+  xcodeVersion: "27.0"
+  deploymentTarget:
+    iOS: "27.0"
+  developmentLanguage: sv
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEVELOPMENT_TEAM: D54W2V5C5T
+
+packages:
+  TraffbildCore:
+    path: Packages/TraffbildCore
+
+targets:
+  Traffbild:
+    type: application
+    platform: iOS
+    sources:
+      - path: Traffbild
+    dependencies:
+      - package: TraffbildCore
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: Träffbild
+        CFBundleDevelopmentRegion: sv
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: Träffbild fotograferar din tavla för att hitta och räkna hålen.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.antonsmedberg.traffbild
+        TARGETED_DEVICE_FAMILY: "1"
+
+schemes:
+  Traffbild:
+    build:
+      targets:
+        Traffbild: all
