@@ -46,4 +46,19 @@ struct TrackingTests {
         #expect(tracking.duration == nil)
         #expect(tracking.state == .idle)
     }
+
+    @Test("the camera shows as starting from the tap, and stopping it then leaves nothing to come back")
+    func stopWhileStarting() async throws {
+        let tracking = Tracking()
+        // The permission prompt may stay up in a test run: the watching is never waited for.
+        let watching = Task { await tracking.watch(caliber: 5.6) }
+        defer { watching.cancel() }
+        try await wait(5) { tracking.state == .starting }
+        #expect(tracking.state == .starting)
+        #expect(tracking.isActive)
+        tracking.stop()
+        #expect(tracking.state == .idle)
+        try await Task.sleep(for: .seconds(2))
+        #expect(tracking.state == .idle)
+    }
 }

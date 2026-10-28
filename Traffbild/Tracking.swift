@@ -86,7 +86,9 @@ final class FrameFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, S
 }
 
 /// The back camera's capture session, only ever touched on its own queue, which is this
-/// actor's executor; its frames go to a feed on a second queue.
+/// actor's executor; its frames go to a feed on a second queue. Each start and stop names
+/// the session it is for, and a stop for any other session than the one the camera runs for
+/// does nothing: a session given up while the camera started can't stop a later one's.
 actor Camera {
     enum Failure: Error {
         case unavailable
@@ -94,38 +96,44 @@ actor Camera {
 
     private let queue = DispatchSerialQueue(label: "Träffbild camera")
     private let frameQueue = DispatchQueue(label: "Träffbild camera frames")
-    private let session = AVCaptureSession()
+    private let capture = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
     private var configured = false
+    /// The session the camera runs for, while it runs.
+    private var owner: Int?
 
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    /// Starts the camera, upright for a phone held up, its frames to `feed`.
-    func start(feeding feed: FrameFeed) throws {
+    /// Starts the camera for session `owner`, upright for a phone held up, its frames to `feed`.
+    func start(feeding feed: FrameFeed, for owner: Int) throws {
         if !configured {
-            session.beginConfiguration()
-            defer { session.commitConfiguration() }
-            session.sessionPreset = .hd1920x1080
+            capture.beginConfiguration()
+            defer { capture.commitConfiguration() }
+            capture.sessionPreset = .hd1920x1080
             guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-                  let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input)
+                  let input = try? AVCaptureDeviceInput(device: device), capture.canAddInput(input)
             else { throw Failure.unavailable }
-            session.addInput(input)
+            capture.addInput(input)
             output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             output.alwaysDiscardsLateVideoFrames = true
-            guard session.canAddOutput(output) else { throw Failure.unavailable }
-            session.addOutput(output)
+            guard capture.canAddOutput(output) else { throw Failure.unavailable }
+            capture.addOutput(output)
             if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
                 connection.videoRotationAngle = 90
             }
             configured = true
         }
         output.setSampleBufferDelegate(feed, queue: frameQueue)
-        session.startRunning()
+        capture.startRunning()
+        self.owner = owner
     }
 
-    func stop() {
-        session.stopRunning()
+    /// Stops the camera if it runs for session `owner`.
+    func stop(for owner: Int) {
+        guard self.owner == owner else { return }
+        capture.stopRunning()
         output.setSampleBufferDelegate(nil, queue: nil)
+        self.owner = nil
     }
 }
 
@@ -143,6 +151,8 @@ final class Tracking {
 
     enum State: Equatable {
         case idle
+        /// The camera asked for and starting.
+        case starting
         /// A recording being read, how far (0-1).
         case reading(Double)
         case finished
@@ -170,7 +180,8 @@ final class Tracking {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// The session now running; each stop and start moves it on.
     @ObservationIgnored private var session = 0
-    @ObservationIgnored private var camera: Camera?
+    /// One camera for as long as this lives, so its starts and stops follow each other on its queue.
+    @ObservationIgnored private let camera = Camera()
     @ObservationIgnored private var feed: FrameFeed?
     /// The copy of a recording made for reading it, removed when it is done with.
     @ObservationIgnored private var copy: URL?
@@ -220,26 +231,30 @@ final class Tracking {
 
     /// Follows the card through the back camera.
     func watch(caliber: Double) async {
+        begin(.camera, caliber: caliber)
+        let session = session
+        state = .starting
         guard await AVCaptureDevice.requestAccess(for: .video) else {
-            begin(.camera, caliber: caliber)
+            guard isCurrent(session) else { return }
             state = .failed("Träffbild får inte använda kameran. Slå på den under Inställningar > Integritet > Kamera.")
             return
         }
-        begin(.camera, caliber: caliber)
-        let session = session
-        let feed = FrameFeed(), camera = Camera()
+        guard isCurrent(session) else { return }
+        let feed = FrameFeed()
+        self.feed = feed
         do {
-            try await camera.start(feeding: feed)
+            try await camera.start(feeding: feed, for: session)
         } catch {
             guard isCurrent(session) else { return }
             state = .failed("Kunde inte starta kameran.")
             return
         }
+        // Ended while the camera started: its start is undone (another session's camera, started
+        // since, is left running).
         guard isCurrent(session) else {
-            await camera.stop()
+            await camera.stop(for: session)
             return
         }
-        (self.feed, self.camera) = (feed, camera)
         state = .watching
         tasks.append(Task {
             for await picture in feed.previews {
@@ -280,12 +295,14 @@ final class Tracking {
 
     /// Stops reading or watching; the shots found stay on the card.
     func stop() {
+        let ended = session
         session += 1
         tasks.forEach { $0.cancel() }
         tasks = []
         feed?.finish()
-        if let camera { Task { await camera.stop() } }
-        (camera, feed, preview, disk, tooSmall) = (nil, nil, nil, nil, false)
+        let camera = camera
+        Task { await camera.stop(for: ended) }
+        (feed, preview, disk, tooSmall) = (nil, nil, nil, false)
         if let copy { remove(copy) }
         state = .idle
     }
@@ -304,7 +321,7 @@ final class Tracking {
         start = .now
     }
 
-    /// Removes a copy the app made of a recording.
+    /// Removes the copy the app made of a recording.
     private func remove(_ url: URL) {
         // Only the app's own copy in its temporary folder; if it is already gone there is nothing to do.
         try? FileManager.default.removeItem(at: url)

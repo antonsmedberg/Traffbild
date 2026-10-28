@@ -64,6 +64,8 @@ struct ShootTab: View {
     @State private var trackedSeries: Int?
     @State private var movieItem: PhotosPickerItem?
     @State private var showsMovieFiles = false
+    /// Whether the phone has a back camera to follow the card with, looked up once.
+    private static let hasCamera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
 
     init(startShots: [Shot] = [], delivery: BoardDelivery? = nil) {
         card = startShots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
@@ -92,8 +94,7 @@ struct ShootTab: View {
                         ScoreStrip(cells: shots.cells(caliber: caliber))
                         ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
                         if !tracking.isActive {
-                            FollowMenu(movie: $movieItem, hasCamera: AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil,
-                                       watch: watch, chooseFile: { showsMovieFiles = true })
+                            FollowMenu(movie: $movieItem, hasCamera: Self.hasCamera, watch: watch, chooseFile: { showsMovieFiles = true })
                         }
                         QuickVerdict(points: shots.map(\.point), caliber: caliber)
                         NextSeries(points: shots.map(\.point), caliber: caliber)

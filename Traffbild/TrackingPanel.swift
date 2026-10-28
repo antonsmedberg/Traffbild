@@ -48,6 +48,7 @@ struct TrackingPanel: View {
         let count = tracking.shots.count == 1 ? "1 skott" : "\(tracking.shots.count) skott"
         return switch tracking.state {
         case .idle: ""
+        case .starting: "Startar kameran"
         case .reading: tracking.tooSmall ? "Läser filmen · tavlan är för liten i bilden" : "Läser filmen · \(count)"
         case .finished:
             tracking.tooSmall && tracking.shots.isEmpty
