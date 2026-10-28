@@ -198,7 +198,8 @@ final class Tracking {
             } catch {
                 if !Task.isCancelled { state = .failed("Kunde inte läsa filmen. Välj en annan.") }
             }
-            removeCopy()
+            // Its own copy only: by now another recording may be being read.
+            remove(url)
         })
     }
 
@@ -258,7 +259,7 @@ final class Tracking {
         feed?.finish()
         if let camera { Task { await camera.stop() } }
         (camera, feed, preview, disk) = (nil, nil, nil, nil)
-        removeCopy()
+        if let copy { remove(copy) }
         state = .idle
     }
 
@@ -271,11 +272,11 @@ final class Tracking {
         start = .now
     }
 
-    private func removeCopy() {
-        guard let copy else { return }
+    /// Removes a copy the app made of a recording.
+    private func remove(_ url: URL) {
         // Only the app's own copy in its temporary folder; if it is already gone there is nothing to do.
-        try? FileManager.default.removeItem(at: copy)
-        self.copy = nil
+        try? FileManager.default.removeItem(at: url)
+        if copy == url { copy = nil }
     }
 }
 
