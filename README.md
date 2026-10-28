@@ -77,13 +77,15 @@ project's `data/fits` within 0.5 mm.
 cd Packages/TraffbildCore && swift test
 ```
 
-Accessibility audit (UI tests, simulator; one test per tab):
+Accessibility audit (UI tests, simulator; one test per tab, and the hole check
+on the board):
 
 ```sh
 xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -collect-test-diagnostics never \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testShootTab \
+  -only-testing:TraffbildUITests/AccessibilityAuditTests/testHoleCheck \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testPhotoTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testAnalysisTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSimulateTab \

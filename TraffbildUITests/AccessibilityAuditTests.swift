@@ -29,6 +29,26 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all)
     }
 
+    /// The hole check over the board, opened on the demo card's first hole.
+    @MainActor
+    func testHoleCheck() throws {
+        let app = launch()
+        open("Skjut", in: app)
+        let board = app.descendants(matching: .any)["Tavla"]
+        XCTAssertTrue(board.waitForExistence(timeout: 10), "no board")
+        // Hole 1 sits at (-20.1, 18.56) mm. Straight, the board shows 136 mm either side of
+        // the centre: half the card's height and 5 %.
+        let hole = board.coordinate(withNormalizedOffset: CGVector(dx: 0.5 - 20.1 / 271.95, dy: 0.5 - 18.56 / 271.95))
+        let done = app.buttons["Klar"]
+        // The board takes a moment to load; until then a tap does nothing.
+        for _ in 0..<5 where !done.exists {
+            hole.tap()
+            _ = done.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(done.exists, "the hole check did not open")
+        try app.performAccessibilityAudit(for: .all)
+    }
+
     @MainActor
     func testPhotoTab() throws {
         let app = launch()
