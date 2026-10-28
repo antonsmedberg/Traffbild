@@ -48,9 +48,13 @@ struct TrackingPanel: View {
         let count = tracking.shots.count == 1 ? "1 skott" : "\(tracking.shots.count) skott"
         return switch tracking.state {
         case .idle: ""
-        case .reading: "Läser filmen · \(count)"
-        case .finished: "Filmen är läst · \(count)"
-        case .watching: tracking.disk == nil ? "Rikta kameran mot tavlan" : "Följer tavlan · \(count)"
+        case .reading: tracking.tooSmall ? "Läser filmen · tavlan är för liten i bilden" : "Läser filmen · \(count)"
+        case .finished:
+            tracking.tooSmall && tracking.shots.isEmpty
+                ? "Tavlan var för liten i filmen för att se hålen. Filma närmare eller zooma in." : "Filmen är läst · \(count)"
+        case .watching:
+            tracking.disk == nil ? "Rikta kameran mot tavlan"
+                : tracking.tooSmall ? "Tavlan är för liten i bilden. Zooma in eller gå närmare." : "Följer tavlan · \(count)"
         case .paused: "Pausad · \(count)"
         case .failed(let message): message
         }

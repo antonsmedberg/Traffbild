@@ -56,7 +56,8 @@ The interface is Swedish.
   the next one in, and the sequence tracker for recordings: each frame locked
   onto the card at a reduced size, lined up with the card as last accepted, a
   compact change that holds for three frames counted as a hole and placed by its
-  opening's edge.
+  opening's edge. A card so small in the frame that a hole is under 4 pixels
+  across is followed, but nothing on it is counted (the app asks to zoom in).
 - `Packages/TraffbildCore/Sources/TraffbildBoard`: the 3D board. The card's
   textures are drawn with Core Graphics in millimetres, in 4 x 4 tiles at 16 px/mm
   so that a change redraws only the tiles it touches: the tiled paper, the print

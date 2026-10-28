@@ -163,6 +163,8 @@ final class Tracking {
     private(set) var preview: CGImage?
     private(set) var disk: PixelEllipse?
     private(set) var frameSize = CGSize(width: 1, height: 1)
+    /// The card is in view but too small in the latest frame to see a hole in.
+    private(set) var tooSmall = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var camera: Camera?
     @ObservationIgnored private var feed: FrameFeed?
@@ -192,6 +194,7 @@ final class Tracking {
                 for try await (frame, time) in VideoFrames(url, perSecond: 4) {
                     let seen = await worker.process(frame, at: time)
                     shots += seen.shots
+                    tooSmall = seen.tooSmall
                     if let duration, duration > 0 { state = .reading(min(1, time / duration)) }
                 }
                 if !Task.isCancelled { state = .finished }
@@ -229,6 +232,7 @@ final class Tracking {
                 let seen = await worker.process(frame.bitmap, at: frame.time)
                 frameSize = CGSize(width: frame.bitmap.width, height: frame.bitmap.height)
                 disk = seen.disk
+                tooSmall = seen.tooSmall
                 shots += seen.shots
             }
         })
@@ -258,7 +262,7 @@ final class Tracking {
         tasks = []
         feed?.finish()
         if let camera { Task { await camera.stop() } }
-        (camera, feed, preview, disk) = (nil, nil, nil, nil)
+        (camera, feed, preview, disk, tooSmall) = (nil, nil, nil, nil, false)
         if let copy { remove(copy) }
         state = .idle
     }

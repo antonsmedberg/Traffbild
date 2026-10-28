@@ -38,6 +38,9 @@ public struct TrackerFrame: Sendable {
     /// So much of the card changed at once, for long enough (a new card, pasters, a sudden
     /// shadow), that the tracker took what it now sees as the card.
     public var restarted = false
+    /// The card is found but so small in the frame that a hole would be under
+    /// `Settings.smallestHole` pixels across: nothing on it is compared or counted.
+    public var tooSmall = false
 }
 
 public struct SequenceTracker: Sendable {
@@ -56,6 +59,10 @@ public struct SequenceTracker: Sendable {
         public var resolution = 2.0...4.0
         /// The resolution a confirmed hole is measured at.
         public var measuringPixelsPerMM = 8.0
+        /// The smallest hole looked for, pixels across in the frame. On the data helper's
+        /// recordings the tracker found 6 of 52 smaller holes and 64 false ones: what changes
+        /// at that size is mostly noise and compression.
+        public var smallestHole = 4.0
         public init() {}
     }
 
@@ -106,6 +113,7 @@ public struct SequenceTracker: Sendable {
         missing = 0
         let (lock, card) = found
         self.lock = lock
+        guard lock.sourcePixelsPerMM * caliber >= settings.smallestHole else { return TrackerFrame(disk: lock.ellipse, tooSmall: true) }
         let size = card.width
         let seen = (0..<(size * size)).map { Float(card.luma($0 % size, $0 / size)) }
         // The accepted card starts as the mean of the first frames, so its own noise is small.

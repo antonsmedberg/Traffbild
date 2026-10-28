@@ -36,6 +36,21 @@ struct SequenceTrackerTests {
         #expect((measures.lockErrors.sorted().dropFirst(measures.lockErrors.count / 2).first ?? 9) < 1, "the lock's median error")
     }
 
+    @Test("a card too small in the frame for its holes to show is followed, but nothing on it is counted")
+    func tooSmall() async throws {
+        let folder = try #require(Bundle.module.url(forResource: "range-001-start", withExtension: nil, subdirectory: "Resources/Sequences"))
+        // The clip's 9 mm holes are about 7 pixels across: looking only for holes of 14 or more, it sees none.
+        var settings = SequenceTracker.Settings()
+        settings.smallestHole = 14
+        var tracker = SequenceTracker(caliber: 9, settings: settings)
+        var frames: [TrackerFrame] = []
+        for try await (frame, time) in VideoFrames(folder.appendingPathComponent("video.mp4"), perSecond: 0.5) {
+            frames.append(tracker.process(frame, at: time))
+        }
+        #expect(frames.count == 6 && frames.allSatisfy { $0.disk != nil && $0.tooSmall && $0.shots.isEmpty })
+        #expect(tracker.shots.isEmpty)
+    }
+
     @Test("a lock carried to the next frame keeps the card's turn, however the disk's axis was named")
     func carriedTurn() async throws {
         let folder = try #require(Bundle.module.url(forResource: "range-001-start", withExtension: nil, subdirectory: "Resources/Sequences"))
