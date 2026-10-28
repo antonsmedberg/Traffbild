@@ -85,9 +85,9 @@ struct SequenceTrackerTests {
         let root = try #require(Self.sequences)
         let folders = FileManager.default.fileExists(atPath: root.appendingPathComponent("sequence.json").path)
             ? [root]
-            : try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).filter {
+            : try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).filter { folder in
                 // A sequence still being rendered has no video yet.
-                ["sequence.json", "video.mp4"].allSatisfy { name in FileManager.default.fileExists(atPath: $0.appendingPathComponent(name).path) }
+                ["sequence.json", "video.mp4"].allSatisfy { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
             }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         let perSecond = Double(ProcessInfo.processInfo.environment["TRAFFBILD_RATE"] ?? "5") ?? 5
         var lines: [String] = []
