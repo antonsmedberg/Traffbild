@@ -74,7 +74,7 @@ private struct ProfileSheet: View {
                 IconButton(title: "Ny profil", symbol: "plus", action: add)
             }
             if let shooter = profile?.shooter {
-                Text("\(shooter.caliber.name) · grupp \(Int(shooter.groupSize)) mm · hållning σ \(Int(shooter.holdSigma)) mm")
+                Text("\(shooter.caliber.name) · pistolens grupp \(Int(shooter.groupSize)) mm · din spridning \(Int(shooter.holdSigma)) mm")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
             }
@@ -193,14 +193,14 @@ private struct ProfileEditor: View {
                         ForEach(Caliber.allCases) { Text($0.name).tag($0) }
                     }
                     SliderRow(label: "Grupp, 5 skott från stöd", value: $profile.groupSize, range: 5...80, unit: "mm")
-                    Text("Vapnets egen spridning: σ \(profile.shooter.gunSigma.formatted(.number.precision(.fractionLength(1)))) mm (gruppen / 3,063).")
+                    Text("Pistolens egen spridning: \(profile.shooter.gunSigma.formatted(.number.precision(.fractionLength(0)))) mm.")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
                 } header: {
                     Text("Vapen")
                 }
                 Section {
-                    SliderRow(label: "Hållning σ", value: $profile.holdSigma, range: 4...60, unit: "mm")
+                    SliderRow(label: "Din spridning", value: $profile.holdSigma, range: 4...60, unit: "mm")
                     SliderRow(label: "Höjd mot bredd", value: $profile.aspect, range: 0.6...1.8, unit: "×", digits: 2)
                     SliderRow(label: "Förskjutning åt höger", value: $profile.offsetX, range: -60...60, unit: "mm")
                     SliderRow(label: "Förskjutning uppåt", value: $profile.offsetY, range: -60...60, unit: "mm")
@@ -278,6 +278,6 @@ private struct SliderRow: View {
 }
 
 #Preview("Reglage") {
-    SliderRow(label: "Hållning σ", value: .constant(26), range: 4...60, unit: "mm")
+    SliderRow(label: "Din spridning", value: .constant(26), range: 4...60, unit: "mm")
         .padding()
 }

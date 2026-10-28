@@ -60,8 +60,8 @@ struct Lesson: Identifiable, Hashable {
         ], example: [Shot(x: 31, y: 34), Shot(x: 44, y: 22), Shot(x: 25, y: 18), Shot(x: 38, y: 40), Shot(x: 36, y: 27)], caliber: 5.6,
            showsGroup: true),
         Lesson(id: 3, title: "Vapen och hållning", symbol: "hand.raised", points: [
-            "Vapnets grupp, fem skott från stöd, delad med 3,063 ger vapnets egen spridning.",
-            "Din hållning lägger till sin: tillsammans blir spridningen roten ur summan av kvadraterna.",
+            "Vapnets egen spridning mäts med fem skott från stöd.",
+            "Din hållning lägger till sin, och den större av de två styr mest.",
             "Är hållningen mycket större än vapnet ger ett bättre vapen nästan inga poäng. Simulera visar hur mycket.",
         ], example: [Shot(x: -4, y: 3), Shot(x: 3, y: -5), Shot(x: 6, y: 4), Shot(x: -2, y: -3), Shot(x: 1, y: 7)], caliber: 9, zoom: 2.5),
         Lesson(id: 4, title: "Läs träffbilden", symbol: "circle.grid.cross", points: [
