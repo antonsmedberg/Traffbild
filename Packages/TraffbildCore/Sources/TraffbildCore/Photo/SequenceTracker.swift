@@ -311,13 +311,16 @@ public struct SequenceTracker: Sendable {
     }
 
     /// Where a hole is looked for: on the card to 130 mm out, not on the black's edge (where a
-    /// slip of the lock shows most) and not on the printed figures (as the photo finder).
+    /// slip of the lock shows most) and not on the printed figures. Their box is wider than the
+    /// photo finder's 7.5 mm: a frame is softer than a photo, and a figure's blurred edge that
+    /// slips or catches a cloud's shadow looks like a hole. On the data helper's recordings 9 mm
+    /// took out 38 of 85 false holes for 8 of 246 holes found.
     private func watchedPixels(size: Int) -> [Bool] {
         let c = Double(size) / 2
         return (0..<(size * size)).map { i in
             let dx = Double(i % size) + 0.5 - c, dy = Double(i / size) + 0.5 - c
             let r = hypot(dx, dy) / pixelsPerMM
-            return r <= 130 && abs(r - Target.blackRadius) > 1 && !onFigure(radius: r, angle: atan2(dy, dx), half: 7.5)
+            return r <= 130 && abs(r - Target.blackRadius) > 1 && !onFigure(radius: r, angle: atan2(dy, dx), half: 9)
         }
     }
 }
