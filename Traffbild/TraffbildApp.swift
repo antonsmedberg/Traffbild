@@ -83,6 +83,9 @@ struct RootView: View {
             Tab("Simulera", systemImage: "dial.medium", value: AppTab.simulate) {
                 SimulateTab()
             }
+            Tab("Lär dig", systemImage: "graduationcap", value: AppTab.learn) {
+                LearnTab()
+            }
         }
         .tint(Palette.foreground)
         .modifier(ActiveProfileGuard())
