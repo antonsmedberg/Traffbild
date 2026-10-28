@@ -18,6 +18,7 @@
 		31C3C66264D0A5DF213503AB /* Board in Resources */ = {isa = PBXBuildFile; fileRef = E55985CD6C0231C20CB2478B /* Board */; };
 		322CDF8F2F06956C9B6D19C2 /* HoleCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = F621864480E94873F456A302 /* HoleCheck.swift */; };
 		394834D489AD688C85E8401C /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B774C256CD0B91B83693E9D6 /* BoardView.swift */; };
+		4A76090E00872CFE4690F5FA /* clip.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = EEE778D09D19DBFB8E947454 /* clip.mp4 */; };
 		6A677397861E1D795B4E6ED8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B504FCCAE39478252ACC90B0 /* Assets.xcassets */; };
 		7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */; };
 		88513EE26AD46EEFDDD2E0CF /* TraffbildCore in Frameworks */ = {isa = PBXBuildFile; productRef = 729BA86066839F06A18CCFEE /* TraffbildCore */; };
@@ -29,9 +30,17 @@
 		D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */; };
 		D8459CE77A80F0752A0BBDEA /* TrackingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729E7892536C1A0ED70EA754 /* TrackingPanel.swift */; };
 		E49BD48A6422ED7157F1E034 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */; };
+		F9AC8093022AB495BE41472E /* TrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		30E6BD0D22FA90C004606F99 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B312BB434FE7CF31E4712CA8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 826359AEDDB0F4FDFA1296C4;
+			remoteInfo = Traffbild;
+		};
 		DDB4A10987B9BB9ABC455540 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B312BB434FE7CF31E4712CA8 /* Project object */;
@@ -53,14 +62,17 @@
 		729E7892536C1A0ED70EA754 /* TrackingPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingPanel.swift; sourceTree = "<group>"; };
 		7360551A781835D33920266F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		7517ABACFD93E1375CB6C9A3 /* BoardGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGestures.swift; sourceTree = "<group>"; };
+		7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingTests.swift; sourceTree = "<group>"; };
 		869E8F809D4558C7605E5B8C /* Traffbild.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Traffbild.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		927A08DB6EAD4C41C0E64C1E /* AnalysisTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisTab.swift; sourceTree = "<group>"; };
 		96BA409545F835886C10904C /* SimulateTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulateTab.swift; sourceTree = "<group>"; };
 		B504FCCAE39478252ACC90B0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B774C256CD0B91B83693E9D6 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
+		C62D70254DB7A121C9C2D55D /* TraffbildTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TraffbildTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D09ABC2F6B760A5BA906DCCC /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		E55985CD6C0231C20CB2478B /* Board */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Board; path = Traffbild/Resources/Board; sourceTree = SOURCE_ROOT; };
 		E84ACEF79E79B9997C95A963 /* LearnTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnTab.swift; sourceTree = "<group>"; };
+		EEE778D09D19DBFB8E947454 /* clip.mp4 */ = {isa = PBXFileReference; path = clip.mp4; sourceTree = "<group>"; };
 		F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Exempeltavla.jpg; sourceTree = "<group>"; };
 		F621864480E94873F456A302 /* HoleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleCheck.swift; sourceTree = "<group>"; };
 		F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraffbildApp.swift; sourceTree = "<group>"; };
@@ -85,6 +97,7 @@
 			children = (
 				ED9A6D576F696616FD0CBC4C /* Packages */,
 				3449C9FD0811F277B4A9001A /* Traffbild */,
+				9BC66E2D1EF44EF8C1381467 /* TraffbildTests */,
 				8D536DFD7D1E13D8A41AD309 /* TraffbildUITests */,
 				58DC8279424BA969267D18DB /* Products */,
 			);
@@ -119,6 +132,7 @@
 			isa = PBXGroup;
 			children = (
 				869E8F809D4558C7605E5B8C /* Traffbild.app */,
+				C62D70254DB7A121C9C2D55D /* TraffbildTests.xctest */,
 				437E5D3E2F4BA3EE489B3861 /* TraffbildUITests.xctest */,
 			);
 			name = Products;
@@ -130,6 +144,15 @@
 				64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */,
 			);
 			path = TraffbildUITests;
+			sourceTree = "<group>";
+		};
+		9BC66E2D1EF44EF8C1381467 /* TraffbildTests */ = {
+			isa = PBXGroup;
+			children = (
+				EEE778D09D19DBFB8E947454 /* clip.mp4 */,
+				7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */,
+			);
+			path = TraffbildTests;
 			sourceTree = "<group>";
 		};
 		B7C5A8D1FFD807F620EE6CAB /* Resources */ = {
@@ -152,6 +175,25 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		27308C03C9A105D743B2F1C8 /* TraffbildTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 361284157974B6C29A932C53 /* Build configuration list for PBXNativeTarget "TraffbildTests" */;
+			buildPhases = (
+				550F4979D05782E6F56344E9 /* Sources */,
+				1539799471BE8CEAEC07CC7E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BA20260E58E2EEA58B7D77B9 /* PBXTargetDependency */,
+			);
+			name = TraffbildTests;
+			packageProductDependencies = (
+			);
+			productName = TraffbildTests;
+			productReference = C62D70254DB7A121C9C2D55D /* TraffbildTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		826359AEDDB0F4FDFA1296C4 /* Traffbild */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 8EA092EB12BB37FFCBE22A22 /* Build configuration list for PBXNativeTarget "Traffbild" */;
@@ -200,6 +242,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					27308C03C9A105D743B2F1C8 = {
+						DevelopmentTeam = D54W2V5C5T;
+					};
 					826359AEDDB0F4FDFA1296C4 = {
 						DevelopmentTeam = D54W2V5C5T;
 					};
@@ -227,12 +272,21 @@
 			projectRoot = "";
 			targets = (
 				826359AEDDB0F4FDFA1296C4 /* Traffbild */,
+				27308C03C9A105D743B2F1C8 /* TraffbildTests */,
 				92714B662FF5C4E01E630328 /* TraffbildUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1539799471BE8CEAEC07CC7E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A76090E00872CFE4690F5FA /* clip.mp4 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1597C7745422683C4C4A5C5A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -269,6 +323,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		550F4979D05782E6F56344E9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F9AC8093022AB495BE41472E /* TrackingTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F6A9A104EC88D9363DD0A00B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -285,9 +347,31 @@
 			target = 826359AEDDB0F4FDFA1296C4 /* Traffbild */;
 			targetProxy = DDB4A10987B9BB9ABC455540 /* PBXContainerItemProxy */;
 		};
+		BA20260E58E2EEA58B7D77B9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 826359AEDDB0F4FDFA1296C4 /* Traffbild */;
+			targetProxy = 30E6BD0D22FA90C004606F99 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		088FE7C5E614D8E3E404631F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.antonsmedberg.traffbild.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Traffbild.app/Traffbild";
+			};
+			name = Release;
+		};
 		2DB66CBD30DE17E01B182763 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -485,9 +569,35 @@
 			};
 			name = Release;
 		};
+		B612D5C8FCD6611489BD77EE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.antonsmedberg.traffbild.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Traffbild.app/Traffbild";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		361284157974B6C29A932C53 /* Build configuration list for PBXNativeTarget "TraffbildTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B612D5C8FCD6611489BD77EE /* Debug */,
+				088FE7C5E614D8E3E404631F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		3DE3534F85FDB3542392B174 /* Build configuration list for PBXNativeTarget "TraffbildUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

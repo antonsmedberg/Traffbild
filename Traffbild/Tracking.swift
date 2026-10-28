@@ -130,7 +130,9 @@ actor Camera {
 }
 
 /// Shots followed as they come, from a recording or the camera: the tracker's shots in the
-/// order found, and how far it has got.
+/// order found, and how far it has got. Each reading or watching is a session: stopping, or
+/// starting another, ends it, and from then on nothing of it is written here, whatever it was
+/// waiting for when it ended.
 @MainActor
 @Observable
 final class Tracking {
@@ -166,6 +168,8 @@ final class Tracking {
     /// The card is in view but too small in the latest frame to see a hole in.
     private(set) var tooSmall = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    /// The session now running; each stop and start moves it on.
+    @ObservationIgnored private var session = 0
     @ObservationIgnored private var camera: Camera?
     @ObservationIgnored private var feed: FrameFeed?
     /// The copy of a recording made for reading it, removed when it is done with.
@@ -182,26 +186,34 @@ final class Tracking {
     /// a second.
     func read(_ url: URL, caliber: Double) {
         begin(.recording, caliber: caliber)
+        let session = session
         copy = url
         state = .reading(0)
         tasks.append(Task {
             let asset = AVURLAsset(url: url)
             // Without a length the progress bar stays empty; without a date the series are dated today.
-            duration = try? await asset.load(.duration).seconds
-            if let made = try? await asset.load(.creationDate), let date = try? await made.load(.dateValue) { start = date }
+            let duration = try? await asset.load(.duration).seconds
+            let made = try? await asset.load(.creationDate)
+            let date = try? await made?.load(.dateValue)
+            guard isCurrent(session) else { return }
+            self.duration = duration
+            if let date { start = date }
             let worker = TrackingWorker(caliber: caliber)
             do {
                 for try await (frame, time) in VideoFrames(url, perSecond: 4) {
                     let seen = await worker.process(frame, at: time)
+                    guard isCurrent(session) else { return }
                     shots += seen.shots
                     tooSmall = seen.tooSmall
                     if let duration, duration > 0 { state = .reading(min(1, time / duration)) }
                 }
-                if !Task.isCancelled { state = .finished }
+                guard isCurrent(session) else { return }
+                state = .finished
             } catch {
-                if !Task.isCancelled { state = .failed("Kunde inte läsa filmen. Välj en annan.") }
+                guard isCurrent(session) else { return }
+                state = .failed("Kunde inte läsa filmen. Välj en annan.")
             }
-            // Its own copy only: by now another recording may be being read.
+            // Ended by `stop` the copy is gone already.
             remove(url)
         })
     }
@@ -214,22 +226,32 @@ final class Tracking {
             return
         }
         begin(.camera, caliber: caliber)
+        let session = session
         let feed = FrameFeed(), camera = Camera()
         do {
             try await camera.start(feeding: feed)
         } catch {
+            guard isCurrent(session) else { return }
             state = .failed("Kunde inte starta kameran.")
+            return
+        }
+        guard isCurrent(session) else {
+            await camera.stop()
             return
         }
         (self.feed, self.camera) = (feed, camera)
         state = .watching
         tasks.append(Task {
-            for await picture in feed.previews { preview = picture }
+            for await picture in feed.previews {
+                guard isCurrent(session) else { return }
+                preview = picture
+            }
         })
         let worker = TrackingWorker(caliber: caliber)
         tasks.append(Task {
             for await frame in feed.frames {
                 let seen = await worker.process(frame.bitmap, at: frame.time)
+                guard isCurrent(session) else { return }
                 frameSize = CGSize(width: frame.bitmap.width, height: frame.bitmap.height)
                 disk = seen.disk
                 tooSmall = seen.tooSmall
@@ -258,6 +280,7 @@ final class Tracking {
 
     /// Stops reading or watching; the shots found stay on the card.
     func stop() {
+        session += 1
         tasks.forEach { $0.cancel() }
         tasks = []
         feed?.finish()
@@ -265,6 +288,11 @@ final class Tracking {
         (camera, feed, preview, disk, tooSmall) = (nil, nil, nil, nil, false)
         if let copy { remove(copy) }
         state = .idle
+    }
+
+    /// Whether `session` is still the one running, and its task not cancelled.
+    private func isCurrent(_ session: Int) -> Bool {
+        !Task.isCancelled && session == self.session
     }
 
     private func begin(_ source: Source, caliber: Double) {

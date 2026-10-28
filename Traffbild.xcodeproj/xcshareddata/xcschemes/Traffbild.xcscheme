@@ -44,6 +44,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "27308C03C9A105D743B2F1C8"
+               BuildableName = "TraffbildTests.xctest"
+               BlueprintName = "TraffbildTests"
+               ReferencedContainer = "container:Traffbild.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "92714B662FF5C4E01E630328"
                BuildableName = "TraffbildUITests.xctest"
                BlueprintName = "TraffbildUITests"
