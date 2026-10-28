@@ -110,7 +110,7 @@ final class CardTextures {
     }
 
     /// A bitmap the card's size, its user space in mm from the target centre, y up.
-    private static func context(pixelsPerMM: Double, space: CGColorSpace, alpha: CGImageAlphaInfo) throws -> CGContext {
+    static func context(pixelsPerMM: Double, space: CGColorSpace, alpha: CGImageAlphaInfo) throws -> CGContext {
         let width = Int((BoardPrint.cardWidth * pixelsPerMM).rounded())
         let height = Int((BoardPrint.cardHeight * pixelsPerMM).rounded())
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
@@ -138,7 +138,7 @@ final class CardTextures {
         context.restoreGState()
     }
 
-    private static func image(_ context: CGContext) throws -> CGImage {
+    static func image(_ context: CGContext) throws -> CGImage {
         guard let image = context.makeImage() else { throw BoardAssets.LoadError.unreadable("the drawn card") }
         return image
     }

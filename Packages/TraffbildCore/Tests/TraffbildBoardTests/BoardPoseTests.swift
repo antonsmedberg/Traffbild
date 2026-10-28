@@ -1,0 +1,68 @@
+// The card's pose: a point in the view and a point on the card map onto each other, a zoom
+// keeps the point under the fingers, and a pan moves the card with them.
+
+import CoreGraphics
+import Testing
+import TraffbildCore
+@testable import TraffbildBoard
+
+@Suite("The board's pose")
+struct BoardPoseTests {
+    let view = CGSize(width: 390, height: 390)
+
+    @Test("straight, the middle of the view is the middle of the card, and the card fills the view's height with a margin")
+    func straight() throws {
+        let centre = try #require(BoardPose.straight.cardPoint(at: CGPoint(x: 195, y: 195), in: view))
+        #expect(abs(centre.x) < 1e-9 && abs(centre.y) < 1e-9)
+        let top = try #require(BoardPose.straight.viewPoint(of: Point(x: 0, y: BoardPrint.cardHeight / 2), in: view))
+        #expect(abs(top.y - 195 * (1 - 1 / 1.05)) < 1e-6)
+    }
+
+    @Test("view points and card points map onto each other at any tilt, zoom and pan (seeded)")
+    func roundTrip() throws {
+        var random = SeededRandom(seed: 27)
+        for _ in 0..<500 {
+            let pose = BoardPose(pitch: random.next(in: -0.7, 0.7), yaw: random.next(in: -0.7, 0.7), zoom: random.next(in: 1, 8),
+                                 pan: SIMD2(random.next(in: -0.05, 0.05), random.next(in: -0.05, 0.05)))
+            let point = Point(x: random.next(in: -126, 126), y: random.next(in: -129.5, 129.5))
+            let shown = try #require(pose.viewPoint(of: point, in: view))
+            let back = try #require(pose.cardPoint(at: shown, in: view))
+            #expect(hypot(back.x - point.x, back.y - point.y) < 1e-6, "seed 27: \(pose), \(point) came back as \(back)")
+        }
+    }
+
+    @Test("a zoom keeps the card point under the fingers under them")
+    func zoomAbout() throws {
+        let fingers = CGPoint(x: 300, y: 120)
+        for pose in [BoardPose.straight, BoardPose(pitch: 0.3, yaw: -0.5, zoom: 2, pan: SIMD2(0.01, -0.02))] {
+            let held = try #require(pose.cardPoint(at: fingers, in: view))
+            let zoomed = pose.zoomed(by: 2.5, about: fingers, in: view)
+            let after = try #require(zoomed.cardPoint(at: fingers, in: view))
+            #expect(hypot(after.x - held.x, after.y - held.y) < 1e-6)
+            #expect(abs(zoomed.zoom - min(8, pose.zoom * 2.5)) < 1e-12)
+        }
+    }
+
+    @Test("a pan moves the straight card with the fingers")
+    func panFollows() throws {
+        let pose = BoardPose(zoom: 3)
+        let point = Point(x: 20, y: -35)
+        let before = try #require(pose.viewPoint(of: point, in: view))
+        let after = try #require(pose.panned(by: CGSize(width: 40, height: -25), in: view).viewPoint(of: point, in: view))
+        #expect(abs(after.x - before.x - 40) < 1e-6 && abs(after.y - before.y + 25) < 1e-6)
+    }
+
+    @Test("tilt stops at 40 degrees and zoom at 1 and 8; easing gets there")
+    func limits() {
+        let wild = BoardPose(pitch: 2, yaw: -2, zoom: 20, pan: SIMD2(5, -5)).clamped()
+        #expect(wild.pitch == BoardPose.maxTilt && wild.yaw == -BoardPose.maxTilt && wild.zoom == 8)
+        // Slid at most until the card's edge reaches the middle of the view.
+        #expect(abs(wild.pan.x - 0.126) < 1e-12 && abs(wild.pan.y + 0.1295) < 1e-12)
+        #expect(BoardPose(zoom: 0.2).clamped().zoom == 1)
+        let target = BoardPose(pitch: 0.3, yaw: -0.2, zoom: 4, pan: SIMD2(0.01, 0))
+        #expect(BoardPose.straight.eased(toward: target, by: 0) == .straight)
+        let there = BoardPose.straight.eased(toward: target, by: 1)
+        #expect(abs(there.zoom - 4) < 1e-12 && there.pitch == 0.3 && there.yaw == -0.2 && there.pan == target.pan)
+        #expect(!target.isStraight && BoardPose.straight.isStraight)
+    }
+}

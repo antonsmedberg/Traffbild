@@ -44,6 +44,10 @@ public struct BoardAssets: Sendable {
     public let backerRoughness: CGImage
     /// The hardboard tiles' side, mm.
     public let backerTile: Double
+    /// The hardboard's colour on the range photos (measured through the holes), and in the
+    /// shade of the card's wall.
+    public let backerColour: CGColor
+    public let backerShade: CGColor
     /// The hole atlas: marks to draw over the print, the opening to cut, and the torn fibre's normals.
     public let holeAlbedo: CGImage
     public let holeOpening: CGImage
@@ -91,6 +95,12 @@ public struct BoardAssets: Sendable {
         backerNormal = try data(manifest.backer.normal)
         backerRoughness = try data(manifest.backer.roughness)
         backerTile = try tile(manifest.backer.albedo)
+        func colour(_ hex: String) throws -> CGColor {
+            guard hex.hasPrefix("#"), let rgb = UInt32(hex.dropFirst(), radix: 16) else { throw LoadError.missing("a colour in \(hex)") }
+            return CGColor(srgbRed: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255, alpha: 1)
+        }
+        backerColour = try colour(manifest.backer.colourThroughHole)
+        backerShade = try colour(manifest.backer.shadeUnderWall)
         holeAlbedo = try image(atlas.albedo)
         holeOpening = try data(atlas.opening)
         holeNormal = try data(atlas.normal)
@@ -145,6 +155,14 @@ private struct Manifest: Decodable {
         var roughness: String
     }
 
+    struct Backer: Decodable {
+        var albedo: String
+        var normal: String
+        var roughness: String
+        var colourThroughHole: String
+        var shadeUnderWall: String
+    }
+
     struct Environment: Decodable {
         var file: String
         var rakeDirection: [Double]
@@ -153,6 +171,6 @@ private struct Manifest: Decodable {
     var files: [File]
     var holeAtlas: Atlas
     var paper: [String: Maps]
-    var backer: Maps
+    var backer: Backer
     var environment: Environment
 }

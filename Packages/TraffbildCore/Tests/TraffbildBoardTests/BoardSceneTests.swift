@@ -1,0 +1,149 @@
+// The 3D board rendered offscreen on the Mac with RealityKit: a hole shows the dark backer
+// through the card, at the very point the pose maths puts it, straight and tilted.
+
+import CoreGraphics
+import Metal
+import RealityKit
+import Testing
+import TraffbildCore
+@testable import TraffbildBoard
+
+/// The app's ink tokens (Theme.swift `Ink`, `Palette.fire`).
+let testPalette = BoardPalette(live: CGColor(srgbRed: 0xC8 / 255, green: 0x36 / 255, blue: 0x1C / 255, alpha: 1),
+                               region: CGColor(srgbRed: 0x3B / 255, green: 0x82 / 255, blue: 0xC4 / 255, alpha: 1),
+                               centre: CGColor(srgbRed: 0xE8 / 255, green: 0x59 / 255, blue: 0x0C / 255, alpha: 1),
+                               doubt: CGColor(srgbRed: 0xF2 / 255, green: 0xA9 / 255, blue: 0x3B / 255, alpha: 1))
+
+/// Renders the scene from its camera into a `side` x `side` sRGB image.
+@MainActor
+func render(_ scene: BoardScene, side: Int = 640) async throws -> CGImage {
+    let renderer = try RealityRenderer()
+    renderer.entities.append(contentsOf: [scene.root])
+    renderer.activeCamera = scene.camera
+    renderer.cameraSettings.colorBackground = .color(CGColor(gray: 0.05, alpha: 1))
+    renderer.cameraSettings.isToneMappingEnabled = true
+    let device = try #require(MTLCreateSystemDefaultDevice())
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: side, height: side, mipmapped: false)
+    descriptor.usage = [.renderTarget, .shaderRead]
+    descriptor.storageMode = .shared
+    let texture = try #require(device.makeTexture(descriptor: descriptor))
+    let output = try RealityRenderer.CameraOutput(.singleProjection(colorTexture: texture))
+    // A few frames, so the shadow map and the light have settled.
+    for _ in 0..<3 {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            do {
+                try renderer.updateAndRender(deltaTime: 1.0 / 60, cameraOutput: output, onComplete: { _ in done.resume() })
+            } catch {
+                done.resume(throwing: error)
+            }
+        }
+    }
+    renderer.entities.removeAll()
+    var bytes = [UInt8](repeating: 0, count: side * side * 4)
+    texture.getBytes(&bytes, bytesPerRow: side * 4, from: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0)
+    let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    let image = bytes.withUnsafeMutableBytes { buffer in
+        CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info.rawValue)?.makeImage()
+    }
+    return try #require(image)
+}
+
+/// Luminance (0-1, of the sRGB values) of the pixel under a view point.
+func luminance(_ image: CGImage, at point: CGPoint) -> Double {
+    var pixel = [UInt8](repeating: 0, count: 4)
+    pixel.withUnsafeMutableBytes { buffer in
+        let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(image, in: CGRect(x: -point.x.rounded(.down), y: point.y.rounded(.down) - Double(image.height) + 1,
+                                        width: Double(image.width), height: Double(image.height)))
+    }
+    return (0.2126 * Double(pixel[0]) + 0.7152 * Double(pixel[1]) + 0.0722 * Double(pixel[2])) / 255
+}
+
+@Suite("The 3D board, rendered")
+@MainActor
+struct BoardSceneTests {
+    static let holes = [BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0),
+                        BoardHole(centre: Point(x: 95, y: -90), caliber: 9, variant: 3),
+                        BoardHole(centre: Point(x: 30, y: 40), caliber: 5.6, variant: 1)]
+
+    @Test("a hole shows the dark backer at the point the pose maths puts it, straight and tilted", arguments: [
+        BoardPose.straight, BoardPose(pitch: 0.4, yaw: -0.5), BoardPose(pitch: -0.3, yaw: 0.6, zoom: 2.2, pan: SIMD2(0.07, -0.075)),
+    ])
+    func seeThrough(pose: BoardPose) async throws {
+        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let side = 640
+        let size = CGSize(width: side, height: side)
+        scene.viewSize = size
+        scene.show(Self.holes, marks: BoardMarks())
+        await scene.drawn()
+        scene.target = pose
+        scene.settle()
+        let image = try await render(scene, side: side)
+        Attachment.record(image, named: "board-\(Int(pose.pitch * 100))-\(Int(pose.yaw * 100))-\(Int(pose.zoom * 10))", as: .png)
+        #expect(scene.failure == nil)
+
+        /// The lightness under a card point, if it is in view.
+        func lightness(_ point: Point) -> Double? {
+            scene.pose.viewPoint(of: point, in: size).flatMap { p in
+                (0..<Double(side)).contains(p.x) && (0..<Double(side)).contains(p.y) ? luminance(image, at: p) : nil
+            }
+        }
+        // Each hole on the paper against the paper next to it, and the same place mirrored, which has no hole.
+        var checked = 0
+        for hole in Self.holes.prefix(2) {
+            guard let opening = lightness(hole.centre), let paper = lightness(Point(x: hole.centre.x * 0.93, y: hole.centre.y * 0.93))
+            else { continue }
+            checked += 1
+            #expect(opening < 0.45 * paper, "the hole at \(hole.centre) is \(opening), the paper \(paper)")
+            if let mirrored = lightness(Point(x: hole.centre.x, y: -hole.centre.y)) {
+                #expect(mirrored > 0.8 * paper, "the card at the mirrored point is \(mirrored), the paper \(paper)")
+            }
+        }
+        #expect(checked > 0, "no hole in view")
+    }
+
+    @Test("close up, a hole in the black shows its torn white fibre against the ink")
+    func closeUp() async throws {
+        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let side = 900
+        let size = CGSize(width: side, height: side)
+        scene.viewSize = size
+        let hole = Self.holes[2]
+        scene.show(Self.holes, marks: BoardMarks())
+        await scene.drawn()
+        scene.target = BoardPose(pitch: 0.12, yaw: -0.2, zoom: 7, pan: SIMD2(-0.03, -0.04))
+        scene.settle()
+        let image = try await render(scene, side: side)
+        Attachment.record(image, named: "board-close-up", as: .png)
+        func lightness(_ point: Point) throws -> Double { luminance(image, at: try #require(scene.pose.viewPoint(of: point, in: size))) }
+        let r = hole.caliber / 2
+        let ink = try lightness(Point(x: hole.centre.x + 3 * r, y: hole.centre.y - 3 * r))
+        let fibre = try (0..<72).map { k -> Double in
+            let angle = Double(k) * .pi / 36
+            return try (10...14).map { try lightness(Point(x: hole.centre.x + Double($0) / 10 * r * cos(angle), y: hole.centre.y + Double($0) / 10 * r * sin(angle))) }.max() ?? 0
+        }.max() ?? 0
+        #expect(fibre > ink + 0.3, "the brightest fibre is \(fibre), the ink \(ink)")
+        #expect(try lightness(hole.centre) < fibre - 0.3)
+    }
+
+    @Test("the marks sheet draws the group's regions over the card")
+    func marks() async throws {
+        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        scene.viewSize = CGSize(width: 640, height: 640)
+        let region = TargetEllipse(cx: -20, cy: 10, rx: 30, ry: 22, angle: 0.4)
+        let prediction = TargetEllipse(cx: -20, cy: 10, rx: 70, ry: 60, angle: 0.4)
+        let marks = BoardMarks(rings: [.init(centre: Self.holes[2].centre, gauge: 2.8, style: .live),
+                                       .init(centre: Self.holes[0].centre, gauge: 2.8, style: .doubtful),
+                                       .init(centre: Self.holes[1].centre, gauge: 4.825, style: .selected)],
+                               centre: Point(x: -20, y: 10), region: region, prediction: prediction)
+        scene.show(Self.holes, marks: marks)
+        await scene.drawn()
+        scene.target = BoardPose(pitch: 0.25, yaw: 0.35)
+        scene.settle()
+        let image = try await render(scene)
+        Attachment.record(image, named: "board-marks", as: .png)
+        #expect(scene.failure == nil)
+    }
+}
