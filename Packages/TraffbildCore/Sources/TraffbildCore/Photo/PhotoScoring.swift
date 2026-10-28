@@ -5,14 +5,17 @@ import CoreGraphics
 import CoreImage
 import Foundation
 
-/// A photo ready to read: scaled to a workable size, with its pixels.
+/// A photo ready to read: scaled to a workable size, with its pixels and when it was taken.
 public struct PhotoSource: Sendable {
     public let image: CIImage
     public let raw: Bitmap
+    /// From the photo's EXIF; nil when it has none.
+    public let date: Date?
 
     public init(_ data: Data, with context: CIContext) throws {
         image = limited(try loadPhoto(data))
         raw = try pixels(of: image, with: context)
+        date = photoDate(data)
     }
 }
 
