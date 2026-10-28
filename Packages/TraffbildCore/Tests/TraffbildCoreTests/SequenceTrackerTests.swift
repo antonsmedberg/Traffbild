@@ -6,6 +6,7 @@
 //     swift test -c release -Xswiftc -enable-testing --filter "evaluation"
 
 import Foundation
+import ImageIO
 import Testing
 @testable import TraffbildCore
 
@@ -34,6 +35,39 @@ struct SequenceTrackerTests {
         #expect(shots.map(\.number) == [1, 2, 3] && shots.allSatisfy { $0.series == 0 })
         #expect(measures.totals.allSatisfy { $0.labelled == $0.tracked }, "series totals \(measures.totals)")
         #expect((measures.lockErrors.sorted().dropFirst(measures.lockErrors.count / 2).first ?? 9) < 1, "the lock's median error")
+    }
+
+    @Test("through a scope whose field the black fills, the printed rings place the card")
+    func ringLock() throws {
+        // The helper's scope-006 at frame 400: 4.25 px/mm, the eyepiece's field about 82 mm
+        // round, the target's centre 20 mm off its middle, so the black's edge hardly shows.
+        let folder = try #require(Bundle.module.url(forResource: "scope-006-frame-400", withExtension: nil, subdirectory: "Resources/Sequences"))
+        let source = try #require(CGImageSourceCreateWithURL(folder.appendingPathComponent("frame.jpg") as CFURL, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let frame = try Bitmap(image, width: image.width, height: image.height)
+        struct Label: Decodable {
+            let homography: [Double]
+            let pixelsPerMM: Double
+        }
+        let label = try JSONDecoder().decode(Label.self, from: Data(contentsOf: folder.appendingPathComponent("label.json")))
+
+        let found = try ringDisk(in: frame, near: nil)
+        // The label's pixels count the first pixel's centre as (0.5, 0.5).
+        let truth = label.homography.apply(.zero)
+        let miss = hypot(found.ellipse.center.x + 0.5 - truth.x, found.ellipse.center.y + 0.5 - truth.y) / label.pixelsPerMM
+        let scale = (found.ellipse.a * found.ellipse.b).squareRoot() / Target.blackRadius
+        #expect(miss < 0.5, "the centre is \(miss) mm off")
+        #expect(abs(scale / label.pixelsPerMM - 1) < 0.01, "\(scale) px/mm against \(label.pixelsPerMM)")
+
+        // Locked through the rings, levelled on the figures from the photo's up (the camera is
+        // rolled 8 degrees), the card's points land where the label has them.
+        let lock = try lockCard(in: frame, hint: PhotoHint(centre: found.ellipse.center, radius: Target.blackRadius * scale), previous: nil, pixelsPerMM: 4, frameMM: 280).lock
+        let probes = [Point.zero] + (0..<8).map { Point(x: 60 * cos(Double($0) * .pi / 4), y: 60 * sin(Double($0) * .pi / 4)) }
+        let worst = probes.map { p in
+            let (ours, theirs) = (lock.framePoint(of: p), label.homography.apply(p))
+            return hypot(ours.x - theirs.x, ours.y - theirs.y) / label.pixelsPerMM
+        }.max() ?? .infinity
+        #expect(worst < 0.5, "the lock is \(worst) mm off 60 mm out")
     }
 
     @Test("a card too small in the frame for its holes to show is followed, but nothing on it is counted")

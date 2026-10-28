@@ -20,6 +20,9 @@ public struct CardLock: Sendable {
     var rms: Double
     /// How far the black's edge lies off its ellipse in the frame, mm RMS.
     var edgeRMS: Double
+    /// Placed by the printed rings: the black's edge did not show, as when a scope's
+    /// eyepiece hides it.
+    var byRings = false
 
     /// The frame's pixels per mm at the black's edge.
     var sourcePixelsPerMM: Double { (ellipse.a * ellipse.b).squareRoot() / Target.blackRadius }
@@ -67,31 +70,37 @@ public struct CardLock: Sendable {
 /// centred on the target. The disk is fitted again in every frame; after a small move the
 /// `previous` lock's turn, perspective and ring correction carry over (the turn is levelled
 /// again on the figures when `relevel` asks), and otherwise everything is found afresh.
+/// Where the black's edge can't be fitted, the printed rings place the card (`ringLock`).
 func lockCard(in frame: Bitmap, hint: PhotoHint, previous: CardLock?, pixelsPerMM: Double, frameMM: Double, relevel: Bool = true) throws -> (lock: CardLock, card: Bitmap) {
-    let found = try blackEllipse(in: frame, hint: hint)
+    func fromRings() throws -> (lock: CardLock, card: Bitmap) {
+        try ringLock(in: frame, hint: hint, previous: previous, pixelsPerMM: pixelsPerMM, frameMM: frameMM, relevel: relevel)
+    }
     // A good fit lies within a fifth of a millimetre or half a pixel of its edge on every kind
     // of frame; one further off has fitted something else (a disk cut by a scope's field).
-    let edgePixels = found.rmsMM * (found.ellipse.a * found.ellipse.b).squareRoot() / Target.blackRadius
-    guard found.rmsMM < 0.5 || edgePixels < 0.75 else { throw PhotoError("The black disk's edge does not lie on an ellipse") }
+    guard let found = try? blackEllipse(in: frame, hint: hint),
+          found.rmsMM < 0.5 || found.rmsMM * (found.ellipse.a * found.ellipse.b).squareRoot() / Target.blackRadius < 0.75
+    else { return try fromRings() }
     let e = previous?.aligned(found.ellipse) ?? found.ellipse
     let size = Int((frameMM * pixelsPerMM).rounded())
     let radius = (e.a * e.b).squareRoot()
     let (ink, paper) = levels(frame, around: e.center, radius: radius)
-    guard paper - ink > 40 else { throw PhotoError("The black and the card are too alike to tell apart") }
+    // Paper and black too alike just outside the edge: as through an eyepiece, whose field
+    // ends there.
+    guard paper - ink > 40 else { return try fromRings() }
     func straightened(_ turn: Double, _ centre: (dx: Double, dy: Double), _ refine: Refinement) -> Bitmap {
         straighten(frame, size: size, affine: diskFrame(e, turn: turn, pixelsPerMM: pixelsPerMM, size: size), centre: centre,
                    pixelsPerMM: pixelsPerMM, refine: refine)
     }
     if let previous, previous.steady(e) {
         var lock = previous
-        (lock.ellipse, lock.turn, lock.ink, lock.paper, lock.edgeRMS) = (e, previous.turn(for: e), ink, paper, found.rmsMM)
+        (lock.ellipse, lock.turn, lock.ink, lock.paper, lock.edgeRMS, lock.byRings) = (e, previous.turn(for: e), ink, paper, found.rmsMM, false)
         return (lock, straightened(lock.turn, lock.centre, lock.refinement))
     }
     if let previous, hypot(e.center.x - previous.ellipse.center.x, e.center.y - previous.ellipse.center.y) < 0.3 * radius,
        abs(radius / (previous.ellipse.a * previous.ellipse.b).squareRoot() - 1) < 0.05 {
         // A small move: the perspective holds, and the turn is levelled again from where it was.
         var lock = previous
-        (lock.ellipse, lock.turn, lock.ink, lock.paper, lock.edgeRMS) = (e, previous.turn(for: e), ink, paper, found.rmsMM)
+        (lock.ellipse, lock.turn, lock.ink, lock.paper, lock.edgeRMS, lock.byRings) = (e, previous.turn(for: e), ink, paper, found.rmsMM, false)
         let card = straightened(lock.turn, lock.centre, lock.refinement)
         guard relevel else { return (lock, card) }
         lock.turn -= figureTurn(card, pixelsPerMM: pixelsPerMM, threshold: (ink + paper) / 2)
@@ -112,4 +121,30 @@ func lockCard(in frame: Bitmap, hint: PhotoHint, previous: CardLock?, pixelsPerM
     let fit = fitRefinement(sets)
     let lock = CardLock(ellipse: e, turn: turn, centre: centre, refinement: fit.refinement, ink: ink, paper: paper, rms: fit.rms, edgeRMS: found.rmsMM)
     return (lock, straightened(turn, centre, fit.refinement))
+}
+
+/// The card in `frame` placed by its printed rings (RingLock.swift), for a frame whose
+/// black's edge can't be fitted: the affine the rings give, no perspective, and the turn
+/// carried as the camera's roll from `previous` (the photo's up for the first lock),
+/// levelled on the figures as `lockCard` levels it.
+func ringLock(in frame: Bitmap, hint: PhotoHint, previous: CardLock?, pixelsPerMM: Double, frameMM: Double, relevel: Bool) throws -> (lock: CardLock, card: Bitmap) {
+    let rings = try ringDisk(in: frame, near: hint)
+    let e = previous?.aligned(rings.ellipse) ?? rings.ellipse
+    let size = Int((frameMM * pixelsPerMM).rounded())
+    func straightened(_ turn: Double) -> Bitmap {
+        straighten(frame, size: size, affine: diskFrame(e, turn: turn, pixelsPerMM: pixelsPerMM, size: size), centre: (0, 0), pixelsPerMM: pixelsPerMM)
+    }
+    let radius = (e.a * e.b).squareRoot()
+    let small = previous.map {
+        hypot(e.center.x - $0.ellipse.center.x, e.center.y - $0.ellipse.center.y) < 0.3 * radius && abs(radius / ($0.ellipse.a * $0.ellipse.b).squareRoot() - 1) < 0.05
+    } ?? false
+    var turn = previous?.turn(for: e) ?? uprightTurn(e)
+    var card = straightened(turn)
+    for _ in 0..<(small ? (relevel ? 1 : 0) : 3) {
+        turn -= figureTurn(card, pixelsPerMM: pixelsPerMM, threshold: (rings.ink + rings.paper) / 2)
+        card = straightened(turn)
+    }
+    let lock = CardLock(ellipse: e, turn: turn, centre: (0, 0), refinement: .identity, ink: rings.ink, paper: rings.paper, rms: rings.rmsMM, edgeRMS: rings.rmsMM,
+                        byRings: true)
+    return (lock, card)
 }

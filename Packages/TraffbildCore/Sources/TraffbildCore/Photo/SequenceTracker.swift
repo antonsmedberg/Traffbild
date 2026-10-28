@@ -145,7 +145,17 @@ public struct SequenceTracker: Sendable {
         // A hole is millimetres across, the frame's noise a pixel: smoothed over about half a
         // millimetre, and the threshold kept at 3.5 times what is left of the noise.
         let change = boxMean(raw, size: size, radius: max(1, Int((0.5 * pixelsPerMM).rounded())))
-        let sample = stride(from: 0, to: change.count, by: 7).filter { watched[$0] }.map { abs(change[$0]) }.sorted()
+        // Through a scope whose field hides the black's edge (the lock is the rings'), the frame
+        // outside the field is darker than anything printed on the card. Nothing within 8 mm of
+        // that dark (in the frame or in the accepted card) is compared: the field's edge sliding
+        // over the card is no change. A hole's dark opening is too small to count.
+        var outside = [Bool](repeating: false, count: change.count)
+        if lock.byRings {
+            let darkness = Float(lock.ink) / 4
+            outside = boxMean(current.indices.map { min(current[$0], reference[$0]) < darkness ? 1 : 0 }, size: size, radius: Int((10 * pixelsPerMM).rounded()))
+                .map { $0 >= 0.1 }
+        }
+        let sample = stride(from: 0, to: change.count, by: 7).filter { watched[$0] && !outside[$0] }.map { abs(change[$0]) }.sorted()
         let noise = sample.isEmpty ? 0 : 1.4826 * sample[sample.count / 2]
         let threshold = max(settings.threshold, 3.5 * noise)
         // Where the print has an edge, a slip of a fraction of a pixel looks like change: the
@@ -153,7 +163,7 @@ public struct SequenceTracker: Sendable {
         let slope = gradient(reference, size: size).map { $0 / contrast }
         var marked = [Bool](repeating: false, count: change.count)
         var area = 0
-        for i in change.indices where watched[i] && abs(change[i]) > threshold + 1.2 * slope[i] {
+        for i in change.indices where watched[i] && !outside[i] && abs(change[i]) > threshold + 1.2 * slope[i] {
             marked[i] = true
             area += 1
         }
@@ -226,9 +236,11 @@ public struct SequenceTracker: Sendable {
 
     /// The card in this frame on the target plane, or nil when it can't be found.
     private mutating func locked(_ frame: Bitmap) -> (lock: CardLock, card: Bitmap)? {
-        // The last lock, a tap, the finder, or, as through a scope aimed at the target, the
-        // middle of the frame taken for a tap in the black.
+        // The last lock, a tap, the finder, the printed rings (through a scope the black can
+        // fill the eyepiece's field and show no edge) or, as through a scope aimed at the
+        // target, the middle of the frame taken for a tap in the black.
         let start = lock.map { PhotoHint(centre: $0.ellipse.center, radius: ($0.ellipse.a * $0.ellipse.b).squareRoot()) } ?? hint ?? findBlackDisk(in: frame)
+            ?? (try? ringDisk(in: frame, near: nil)).map { PhotoHint(centre: $0.ellipse.center, radius: ($0.ellipse.a * $0.ellipse.b).squareRoot()) }
             ?? TraffbildCore.hint(around: CGPoint(x: Double(frame.width) / 2, y: Double(frame.height) / 2), in: frame)
         guard let start else { return nil }
         if pixelsPerMM == 0 {
