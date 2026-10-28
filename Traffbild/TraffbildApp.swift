@@ -80,6 +80,9 @@ struct RootView: View {
             Tab("Analys", systemImage: "chart.dots.scatter", value: AppTab.analysis) {
                 AnalysisTab()
             }
+            Tab("Simulera", systemImage: "dial.medium", value: AppTab.simulate) {
+                SimulateTab()
+            }
         }
         .tint(Palette.foreground)
         .modifier(ActiveProfileGuard())
