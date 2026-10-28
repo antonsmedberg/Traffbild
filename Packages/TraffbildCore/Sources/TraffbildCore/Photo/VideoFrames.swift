@@ -7,19 +7,33 @@ import CoreImage
 import Foundation
 
 /// A recording's frames about `perSecond` times a second (the first frame at or after each
-/// step), each at most `longestSide` pixels across, with their time in seconds. A frame is
-/// decoded only when the next one is asked for, so a long recording never piles up.
+/// step), each at most `longestSide` pixels across, with their time in seconds, from `start`
+/// on. A frame is decoded only when the next one is asked for, so a long recording never
+/// piles up.
 public struct VideoFrames: AsyncSequence, Sendable {
     public typealias Element = (frame: Bitmap, time: Double)
 
     let url: URL
     let perSecond: Double
     let longestSide: Int
+    let start: Double
 
-    public init(_ url: URL, perSecond: Double, longestSide: Int = 1920) {
+    public init(_ url: URL, perSecond: Double, longestSide: Int = 1920, from start: Double = 0) {
         self.url = url
         self.perSecond = perSecond
         self.longestSide = longestSide
+        self.start = start
+    }
+
+    /// Where a reading that last took the frame at `time` goes on from: the step it would have
+    /// taken next. For going on after the reading was interrupted.
+    public func resuming(after time: Double) -> VideoFrames {
+        VideoFrames(url, perSecond: perSecond, longestSide: longestSide, from: Self.step(after: time, perSecond: perSecond))
+    }
+
+    /// The next frame at or after one step on, give or take half a frame.
+    static func step(after time: Double, perSecond: Double) -> Double {
+        time + 1 / perSecond - 0.5 / Swift.max(perSecond, 30)
     }
 
     public func makeAsyncIterator() -> Iterator {
@@ -35,6 +49,7 @@ public struct VideoFrames: AsyncSequence, Sendable {
 
         init(frames: VideoFrames) {
             self.frames = frames
+            next = frames.start
         }
 
         public mutating func next() async throws -> Element? {
@@ -42,6 +57,11 @@ public struct VideoFrames: AsyncSequence, Sendable {
                 let asset = AVURLAsset(url: frames.url)
                 guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw PhotoError("The recording has no video") }
                 let reader = try AVAssetReader(asset: asset)
+                // From a second early: the reader gives the frame on screen at the range's start
+                // that start as its time, and the frames before `next` are passed over anyway.
+                if frames.start > 1 {
+                    reader.timeRange = CMTimeRange(start: CMTime(seconds: frames.start - 1, preferredTimescale: 600), end: .positiveInfinity)
+                }
                 let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
                 let provider = reader.outputProvider(for: output)
                 try reader.start()
@@ -57,8 +77,7 @@ public struct VideoFrames: AsyncSequence, Sendable {
                     return try VideoFrames.bitmap(pixels, transform: transform, longestSide: longestSide, with: context)
                 }
                 guard let decoded else { continue }
-                // The next frame at or after one step on, give or take half a frame.
-                next = time + 1 / frames.perSecond - 0.5 / Swift.max(frames.perSecond, 30)
+                next = VideoFrames.step(after: time, perSecond: frames.perSecond)
                 return (decoded, time)
             }
             return nil

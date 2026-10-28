@@ -23,7 +23,7 @@ struct TrackingPanel: View {
                 switch tracking.state {
                 case .watching:
                     Button("Pausa", systemImage: "pause.fill", action: tracking.pause)
-                case .paused:
+                case .paused, .interrupted:
                     Button("Fortsätt", systemImage: "play.fill", action: tracking.resume)
                 default:
                     EmptyView()
@@ -49,6 +49,7 @@ struct TrackingPanel: View {
         return switch tracking.state {
         case .idle: ""
         case .starting: "Startar kameran"
+        case .interrupted: "Filmen pausades när du lämnade appen · \(count)"
         case .reading: tracking.tooSmall ? "Läser filmen · tavlan är för liten i bilden" : "Läser filmen · \(count)"
         case .finished:
             tracking.tooSmall && tracking.shots.isEmpty

@@ -70,6 +70,22 @@ struct SequenceTrackerTests {
         #expect(worst < 0.5, "the lock is \(worst) mm off 60 mm out")
     }
 
+    @Test("a reading that stopped after a frame goes on from the next step, with the frames it would have read")
+    func resumedReading() async throws {
+        let video = try #require(Bundle.module.url(forResource: "range-001-start", withExtension: nil, subdirectory: "Resources/Sequences"))
+            .appendingPathComponent("video.mp4")
+        func frames(_ sequence: VideoFrames) async throws -> [(frame: Bitmap, time: Double)] {
+            var out: [(frame: Bitmap, time: Double)] = []
+            for try await frame in sequence { out.append(frame) }
+            return out
+        }
+        let whole = try await frames(VideoFrames(video, perSecond: 2.5))
+        let stop = whole.count / 2
+        let rest = try await frames(VideoFrames(video, perSecond: 2.5).resuming(after: whole[stop - 1].time))
+        #expect(rest.map(\.time) == whole[stop...].map(\.time))
+        #expect(rest.first?.frame.data == whole[stop].frame.data)
+    }
+
     @Test("a card too small in the frame for its holes to show is followed, but nothing on it is counted")
     func tooSmall() async throws {
         let folder = try #require(Bundle.module.url(forResource: "range-001-start", withExtension: nil, subdirectory: "Resources/Sequences"))

@@ -155,11 +155,17 @@ final class Tracking {
         case starting
         /// A recording being read, how far (0-1).
         case reading(Double)
+        /// A recording whose reading the system broke off when the app left the screen: it
+        /// goes on from where it was (`resume`).
+        case interrupted
         case finished
         case watching
         case paused
         case failed(String)
     }
+
+    /// Frames a second read from a recording.
+    static let framesPerSecond = 4.0
 
     private(set) var state = State.idle
     private(set) var source: Source?
@@ -185,6 +191,8 @@ final class Tracking {
     @ObservationIgnored private var feed: FrameFeed?
     /// The copy of a recording made for reading it, removed when it is done with.
     @ObservationIgnored private var copy: URL?
+    /// A reading's tracker and its frames, kept while it is interrupted, and the last frame read.
+    @ObservationIgnored private var reading: (worker: TrackingWorker, frames: VideoFrames, last: Double?)?
 
     var isActive: Bool { state != .idle }
 
@@ -200,6 +208,7 @@ final class Tracking {
         let session = session
         copy = url
         state = .reading(0)
+        let worker = TrackingWorker(caliber: caliber)
         tasks.append(Task {
             let asset = AVURLAsset(url: url)
             // Without a length the progress bar stays empty; without a date the series are dated today.
@@ -209,24 +218,36 @@ final class Tracking {
             guard isCurrent(session) else { return }
             self.duration = duration
             if let date { start = date }
-            let worker = TrackingWorker(caliber: caliber)
-            do {
-                for try await (frame, time) in VideoFrames(url, perSecond: 4) {
-                    let seen = await worker.process(frame, at: time)
-                    guard isCurrent(session) else { return }
-                    shots += seen.shots
-                    tooSmall = seen.tooSmall
-                    if let duration, duration > 0 { state = .reading(min(1, time / duration)) }
-                }
-                guard isCurrent(session) else { return }
-                state = .finished
-            } catch {
-                guard isCurrent(session) else { return }
-                state = .failed("Kunde inte läsa filmen. Välj en annan.")
-            }
-            // Ended by `stop` the copy is gone already.
-            remove(url)
+            await readFrames(VideoFrames(url, perSecond: Self.framesPerSecond), with: worker, for: session)
         })
+    }
+
+    /// Reads `frames` through `worker` for `session` until the recording ends, it fails, or
+    /// the system breaks the reading off as the app leaves the screen: then the worker and
+    /// how far it got are kept for `resume`.
+    private func readFrames(_ frames: VideoFrames, with worker: TrackingWorker, for session: Int) async {
+        reading = (worker, frames, reading?.last)
+        do {
+            for try await (frame, time) in frames {
+                let seen = await worker.process(frame, at: time)
+                guard isCurrent(session) else { return }
+                reading?.last = time
+                shots += seen.shots
+                tooSmall = seen.tooSmall
+                if let duration, duration > 0 { state = .reading(min(1, time / duration)) }
+            }
+            guard isCurrent(session) else { return }
+            state = .finished
+        } catch {
+            guard isCurrent(session) else { return }
+            if (error as? AVError)?.code == .operationInterrupted {
+                state = .interrupted
+                return
+            }
+            state = .failed("Kunde inte läsa filmen. Välj en annan.")
+        }
+        reading = nil
+        if let copy { remove(copy) }
     }
 
     /// Follows the card through the back camera.
@@ -287,10 +308,22 @@ final class Tracking {
         state = .paused
     }
 
+    /// Goes on watching after a pause, or reading an interrupted recording from the frame
+    /// after the last one read, with the same tracker.
     func resume() {
-        guard state == .paused else { return }
-        feed?.pause(false)
-        state = .watching
+        switch state {
+        case .paused:
+            feed?.pause(false)
+            state = .watching
+        case .interrupted:
+            guard let reading else { return }
+            let session = session
+            let frames = reading.last.map { reading.frames.resuming(after: $0) } ?? reading.frames
+            state = .reading(duration.map { $0 > 0 ? min(1, (reading.last ?? 0) / $0) : 0 } ?? 0)
+            tasks.append(Task { await readFrames(frames, with: reading.worker, for: session) })
+        default:
+            return
+        }
     }
 
     /// Stops reading or watching; the shots found stay on the card.
@@ -302,7 +335,7 @@ final class Tracking {
         feed?.finish()
         let camera = camera
         Task { await camera.stop(for: ended) }
-        (feed, preview, disk, tooSmall) = (nil, nil, nil, false)
+        (feed, preview, disk, tooSmall, reading) = (nil, nil, nil, false, nil)
         if let copy { remove(copy) }
         state = .idle
     }
