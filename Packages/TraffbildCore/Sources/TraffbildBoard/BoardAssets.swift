@@ -35,6 +35,8 @@ public struct BoardAssets: Sendable {
     static let sheet = "centre-sportec"
 
     public let paperAlbedo: CGImage
+    /// The sheet's flat colour, the paper albedo's mean.
+    public let paperColour: CGColor
     public let paperNormal: CGImage
     public let paperRoughness: CGImage
     /// The paper tiles' side, mm.
@@ -105,6 +107,7 @@ public struct BoardAssets: Sendable {
             guard hex.hasPrefix("#"), let rgb = UInt32(hex.dropFirst(), radix: 16) else { throw LoadError.missing("a colour in \(hex)") }
             return CGColor(srgbRed: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255, alpha: 1)
         }
+        paperColour = try colour(paper.colour)
         backerColour = try colour(manifest.backer.colourThroughHole)
         backerShade = try colour(manifest.backer.shadeUnderWall)
         holeAlbedo = try image(atlas.albedo)
@@ -159,6 +162,7 @@ private struct Manifest: Decodable {
         var albedo: String
         var normal: String
         var roughness: String
+        var colour: String
     }
 
     struct Backer: Decodable {

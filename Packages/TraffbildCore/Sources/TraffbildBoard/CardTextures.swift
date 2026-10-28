@@ -47,8 +47,9 @@ final class CardTextures {
         let tile = CGRect(x: 0, y: 0, width: assets.paperTile, height: assets.paperTile)
 
         colour = try Self.context(pixelsPerMM: colourPixelsPerMM, space: CGColorSpace(name: CGColorSpace.sRGB)!, alpha: .premultipliedLast)
+        let calm = try Self.calmed(assets.paperAlbedo, toward: assets.paperColour)
         Self.paint(colour, ink: ink, paperInBlack: paperInBlack,
-                   paper: { $0.draw(assets.paperAlbedo, in: tile, byTiling: true) },
+                   paper: { $0.draw(calm, in: tile, byTiling: true) },
                    inkFill: CGColor(srgbRed: 0x1C / 255, green: 0x1B / 255, blue: 0x1B / 255, alpha: 1))
         colourBase = try Self.image(colour)
 
@@ -107,6 +108,19 @@ final class CardTextures {
         normal.restoreGState()
 
         return Images(colour: try Self.image(colour), normal: try Self.image(normal))
+    }
+
+    /// The paper tile with half its mottle: the sheet's flat colour laid over it at half
+    /// opacity, so the card reads closer to the clean print. The normals keep the fibre.
+    static func calmed(_ tile: CGImage, toward colour: CGColor) throws -> CGImage {
+        guard let context = CGContext(data: nil, width: tile.width, height: tile.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { throw BoardAssets.LoadError.unreadable("a \(tile.width) x \(tile.height) bitmap") }
+        let rect = CGRect(x: 0, y: 0, width: tile.width, height: tile.height)
+        context.draw(tile, in: rect)
+        context.setFillColor(colour.copy(alpha: 0.5) ?? colour)
+        context.fill(rect)
+        return try image(context)
     }
 
     /// A bitmap the card's size, its user space in mm from the target centre, y up.
