@@ -8,14 +8,22 @@ import TraffbildCore
 @testable import TraffbildBoard
 
 /// The app's copy of the board assets (Traffbild/Resources/Board), read in place.
+let boardDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Traffbild/Resources/Board")
+    .standardizedFileURL
+
+/// The board assets for the default card, GESAB.
 let boardAssets: BoardAssets = {
-    let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../..").standardizedFileURL
     do {
-        return try BoardAssets(directory: repository.appendingPathComponent("Traffbild/Resources/Board"))
+        return try BoardAssets(directory: boardDirectory, sheet: .gesab)
     } catch {
         fatalError("Could not read the board assets: \(error)")
     }
 }()
+
+/// The board assets for any card.
+func assets(for sheet: BoardSheet) throws -> BoardAssets {
+    sheet == .gesab ? boardAssets : try BoardAssets(directory: boardDirectory, sheet: sheet)
+}
 
 /// An image's pixels as premultiplied RGBA, read at a point in mm from the target centre (y up),
 /// for an image drawn over `region`.
@@ -61,18 +69,41 @@ extension CardTextures {
 
 @Suite("The card's textures")
 struct CardTexturesTests {
-    @Test("the black is ink, the card shows through its lines, and the paper is the buff card")
-    func printLands() throws {
-        let textures = try CardTextures(assets: boardAssets)
-        let colour = Pixels(try textures.card([]).colour)
+    @Test("the black is ink, the card shows through its lines, and the paper is the card's own colour", arguments: BoardSheet.allCases)
+    func printLands(sheet: BoardSheet) throws {
+        let assets = try assets(for: sheet)
+        let textures = try CardTextures(assets: assets)
+        let colour = Pixels(try textures.draw([], over: sheet.rect, colourPixelsPerMM: 12, normalPixelsPerMM: 8).colour, region: sheet.rect)
         let black = colour[Point(x: 0, y: 80)]
         let eightLine = colour[Point(x: 0, y: ringRadius(8) - Target.whiteLine / 2)]
         let card = colour[Point(x: 0, y: 115)]
+        // The paper averages the colour SPEC gives the card (GESAB #F1E6D2, SPORTEC #EED3A2, ...),
+        // and the lines in the black are that paper showing through.
+        let paper = try #require(assets.paperColour.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components)
         #expect(black.prefix(3).allSatisfy { $0 < 40 }, "the black at 80 mm is \(black)")
-        #expect(eightLine.prefix(3).allSatisfy { $0 > 150 }, "the 8-line is \(eightLine)")
-        // The SPORTEC paper averages #EED3A2.
-        #expect(abs(Int(card[0]) - 0xEE) < 24 && abs(Int(card[1]) - 0xD3) < 24 && abs(Int(card[2]) - 0xA2) < 24, "the card is \(card)")
+        #expect((0..<3).allSatisfy { abs(Double(eightLine[$0]) - paper[$0] * 255) < 40 }, "the 8-line is \(eightLine), the paper \(paper)")
+        #expect((0..<3).allSatisfy { abs(Double(card[$0]) - paper[$0] * 255) < 24 }, "the \(sheet.name) card is \(card), its paper \(paper)")
         #expect([black, eightLine, card].allSatisfy { $0[3] == 255 })
+    }
+
+    @Test("the print stops at each card's cut corners, and beyond them the card is see-through", arguments: BoardSheet.allCases)
+    func cutCorners(sheet: BoardSheet) throws {
+        let colour = Pixels(try CardTextures(assets: try assets(for: sheet)).draw([], over: sheet.rect, colourPixelsPerMM: 12, normalPixelsPerMM: 8).colour,
+                            region: sheet.rect)
+        // Along each corner's diagonal, inward from the corner: the cut lies chamfer / sqrt 2 in,
+        // and SPORTEC's tab stands 7.5 mm out of it toward the corner.
+        let cut = sheet.chamfer / 2.0.squareRoot()
+        for (sx, sy) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
+            func alpha(_ inward: Double) -> UInt8 {
+                let d = inward / 2.0.squareRoot()
+                return colour[Point(x: sx * (sheet.size.width / 2 - d), y: sy * (sheet.size.height / 2 - d))][3]
+            }
+            #expect(alpha(cut + 3) == 255, "\(sheet.name): the card is not whole just inside the cut")
+            if sheet.chamfer > 0 {
+                #expect(alpha(cut - 10) == 0, "\(sheet.name): the card shows 10 mm out of its cut")
+                #expect(alpha(cut - 4) == (sheet.tab > 0 ? 255 : 0), "\(sheet.name): the tab is \(sheet.tab > 0 ? "missing" : "there")")
+            }
+        }
     }
 
     @Test("every torn hole is open at its centre and whole at 1.5 radii", arguments: [5.6, 9.0, 7.9])

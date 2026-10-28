@@ -204,7 +204,7 @@ public final class BoardScene {
     public init(assets: BoardAssets, highlightColour: CGColor) async throws {
         self.assets = assets
         painter = BoardPainter(assets: assets)
-        grid = TileGrid(card: BoardPrint.cardRect)
+        grid = TileGrid(card: assets.sheet.rect)
         for index in grid.indices {
             let region = grid.region(index)
             let images = try await painter.drawTile(region, holes: [])
@@ -239,9 +239,9 @@ public final class BoardScene {
         var shaded = board
         shaded.baseColor = .init(tint: .white, texture: .init(try await TextureResource(image: backerImages.shade, options: Self.options(.color)),
                                                                sampler: Self.sampler(repeating: true)))
-        shaded.textureCoordinateTransform = .init(scale: SIMD2(Float(BoardPrint.cardWidth), Float(BoardPrint.cardHeight)) / 1000 / tile)
-        let shade = ModelEntity(mesh: .generatePlane(width: Float(BoardPrint.cardWidth / 1000), height: Float(BoardPrint.cardHeight / 1000)),
-                                materials: [shaded])
+        let card = assets.sheet.size
+        shaded.textureCoordinateTransform = .init(scale: SIMD2(Float(card.width), Float(card.height)) / 1000 / tile)
+        let shade = ModelEntity(mesh: .generatePlane(width: Float(card.width / 1000), height: Float(card.height / 1000)), materials: [shaded])
         shade.position.z = -0.0029
 
         let light = Entity()

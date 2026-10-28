@@ -24,9 +24,9 @@ final class BoardModel {
         scene?.stop()
     }
 
-    /// Makes the scene and adds it once its card shows `holes`, or whatever was asked for
-    /// since: until then the view keeps its placeholder.
-    func load(into content: inout RealityViewCameraContent, showing holes: [BoardHole], highlight: BoardHighlight?) async {
+    /// Makes the scene for `sheet` and adds it once its card shows `holes`, or whatever was
+    /// asked for since: until then the view keeps its placeholder.
+    func load(into content: inout RealityViewCameraContent, sheet: BoardSheet, showing holes: [BoardHole], highlight: BoardHighlight?) async {
         if wanted == nil {
             wanted = holes
             self.highlight = highlight
@@ -35,7 +35,7 @@ final class BoardModel {
             guard let directory = Bundle.main.url(forResource: "Board", withExtension: nil) else {
                 throw BoardAssets.LoadError.missing("the Board folder")
             }
-            let assets = try await BoardAssets.load(from: directory)
+            let assets = try await BoardAssets.load(from: directory, sheet: sheet)
             let scene = try await BoardScene(assets: assets, highlightColour: UIColor(Ink.region).cgColor)
             scene.viewSize = viewSize
             // From here on `show` reaches the scene, and `drawn` waits for that too.
@@ -64,7 +64,9 @@ final class BoardModel {
 /// with two and zoomed with a pinch; a double tap sets it straight again. Tap the card to
 /// add a hole or to check one, drag a hole to move it, hold a finger on it to remove it.
 /// The hole being checked is ringed. With VoiceOver each hole has an action that checks it.
+/// A new `sheet` needs a new view (`.id(sheet)`): the scene is made for one card.
 struct BoardView: View {
+    let sheet: BoardSheet
     let holes: [BoardHole]
     /// Each hole's id, in the order of `holes`: a drag follows its hole by it.
     let ids: [Int]
@@ -91,7 +93,7 @@ struct BoardView: View {
     var body: some View {
         RealityView { content in
             content.camera = .virtual
-            await model.load(into: &content, showing: holes, highlight: highlight)
+            await model.load(into: &content, sheet: sheet, showing: holes, highlight: highlight)
         } update: { _ in
             model.show(holes, highlight: highlight)
         } placeholder: {
@@ -143,11 +145,9 @@ struct BoardView: View {
         }
     }
 
-    /// The card point under a point in the view, if it is on the card.
+    /// The card point under a point in the view, if it is on the card (not in a cut corner).
     private func cardPoint(_ location: CGPoint) -> Point? {
-        guard let point = model.scene?.pose.cardPoint(at: location, in: model.viewSize),
-              BoardPrint.cardRect.contains(CGPoint(x: point.x, y: point.y))
-        else { return nil }
+        guard let point = model.scene?.pose.cardPoint(at: location, in: model.viewSize), sheet.contains(point) else { return nil }
         return point
     }
 
@@ -176,7 +176,7 @@ struct BoardView: View {
 }
 
 #Preview("Tavla med hål") {
-    BoardView(holes: [BoardHole(centre: Point(x: -20.1, y: 18.56), caliber: 5.6, variant: 0),
+    BoardView(sheet: .gesab, holes: [BoardHole(centre: Point(x: -20.1, y: 18.56), caliber: 5.6, variant: 0),
                       BoardHole(centre: Point(x: 0.33, y: 16.17), caliber: 5.6, variant: 1),
                       BoardHole(centre: Point(x: -60.26, y: -16.48), caliber: 5.6, variant: 2)],
               ids: [0, 1, 2], highlight: BoardHighlight(centre: Point(x: -60.26, y: -16.48), gauge: 2.8),

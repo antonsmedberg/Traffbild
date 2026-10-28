@@ -101,6 +101,32 @@ struct BoardSceneTests {
         #expect(checked > 0, "no hole in view")
     }
 
+    @Test("each card shows its own outline: the board through its cut corners, its paper inside", arguments: BoardSheet.allCases)
+    func sheets(sheet: BoardSheet) async throws {
+        let scene = try await BoardScene(assets: try assets(for: sheet), highlightColour: testHighlight)
+        let side = 640
+        let size = CGSize(width: side, height: side)
+        scene.viewSize = size
+        scene.show(Self.holes)
+        await scene.drawn()
+        scene.target = BoardPose(pitch: 0.12, yaw: -0.18)
+        scene.settle()
+        let image = try await render(scene, side: side)
+        Attachment.record(image, named: "board-\(sheet.rawValue)", as: .png)
+        #expect(scene.failure == nil)
+        func lightness(_ point: Point) throws -> Double { luminance(image, at: try #require(scene.pose.viewPoint(of: point, in: size))) }
+        let paper = try lightness(Point(x: 0, y: 115))
+        // 4 mm in from each corner along its diagonal: in the cut on every card but GESAB.
+        for (sx, sy) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
+            let corner = try lightness(Point(x: sx * (sheet.size.width / 2 - 2.8), y: sy * (sheet.size.height / 2 - 2.8)))
+            if sheet.chamfer > 0 {
+                #expect(corner < 0.6 * paper, "\(sheet.name): the cut corner is \(corner), the paper \(paper)")
+            } else {
+                #expect(corner > 0.8 * paper, "\(sheet.name): the square corner is \(corner), the paper \(paper)")
+            }
+        }
+    }
+
     @Test("of three changes asked at once, the last is drawn, at most twice, and it is what shows")
     func latestWins() async throws {
         let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)

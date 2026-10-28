@@ -21,8 +21,8 @@ public struct BoardHole: Sendable, Hashable {
     }
 }
 
-/// Draws any region of the card: its colour (alpha 0 in every opening, so the backer shows
-/// through), its normals and its roughness. Each region is drawn whole from the paper, the
+/// Draws any region of the card: its colour (alpha 0 in every opening and off the card, so
+/// the backer shows through), its normals and its roughness. Each region is drawn whole from the paper, the
 /// print and the holes that reach into it, so regions drawn apart match where they meet.
 /// Not thread-safe: one owner draws at a time.
 final class CardTextures {
@@ -32,7 +32,8 @@ final class CardTextures {
     }
 
     private let assets: BoardAssets
-    private let card: CGRect
+    /// The card's outline: the print stops at it, and outside it the texture is see-through.
+    private let outline: CGPath
     /// The paper tile with half its mottle, as `calmed` makes it.
     private let paper: CGImage
     private let ink: [CGPath]
@@ -54,9 +55,9 @@ final class CardTextures {
         var height: Int
     }
 
-    init(assets: BoardAssets, card: CGRect = BoardPrint.cardRect) throws {
+    init(assets: BoardAssets) throws {
         self.assets = assets
-        self.card = card
+        outline = assets.sheet.path
         let figures = BoardPrint.figures()
         ink = BoardPrint.ink(figures: figures)
         paperInBlack = BoardPrint.paperInBlack(figures: figures)
@@ -72,7 +73,8 @@ final class CardTextures {
         colour.saveGState()
         Self.place(colour, region)
         colour.clear(region)
-        colour.clip(to: card)
+        colour.addPath(outline)
+        colour.clip()
         Self.paint(colour, ink: ink, paperInBlack: paperInBlack, paper: { $0.draw(paper, in: tile, byTiling: true) },
                    inkFill: CGColor(srgbRed: 0x1C / 255, green: 0x1B / 255, blue: 0x1B / 255, alpha: 1))
         for stamp in stamps {

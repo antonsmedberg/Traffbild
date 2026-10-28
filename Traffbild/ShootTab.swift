@@ -25,6 +25,7 @@ struct ShootTab: View {
     @Query(sort: \Profile.created) private var profiles: [Profile]
     @AppStorage(SettingKey.activeProfile) private var activeProfileID = ""
     @AppStorage(SettingKey.distance) private var distance = 25
+    @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
     @State private var card: [CardShot]
     @State private var nextID: Int
     /// Where this card starts in the atlas's torn shapes, so cards differ.
@@ -56,9 +57,10 @@ struct ShootTab: View {
                     if boardFailed {
                         ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
                     } else {
-                        BoardView(holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
+                        BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
                                   holeAt: { point in shots.index(near: point, caliber: caliber).map { card[$0].id } },
                                   onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
+                            .id(sheet)
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         ScoreStrip(cells: shots.cells(caliber: caliber))
@@ -80,7 +82,7 @@ struct ShootTab: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    CaliberMenu(caliber: chosenCaliber) { caliberChoice = $0 }
+                    CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     ProfileMenu(profiles: profiles, activeID: $activeProfileID, distance: distance)
@@ -310,6 +312,34 @@ struct NextSeries: View {
     }
 }
 
+/// The card on the board and the calibre its holes are scored with, in one menu: both are
+/// set for a range and seldom changed.
+struct CardMenu: View {
+    @Binding var sheet: BoardSheet
+    @Binding var caliber: Caliber
+
+    var body: some View {
+        Menu {
+            Section("Tavla") {
+                Picker("Tavla", selection: $sheet) {
+                    ForEach(BoardSheet.allCases) { Text($0.name).tag($0) }
+                }
+            }
+            Section("Kaliber") {
+                Picker("Kaliber", selection: $caliber) {
+                    ForEach(Caliber.allCases) { Text($0.name).tag($0) }
+                }
+            }
+        } label: {
+            Label("\(sheet.shortName) · \(caliber.name)", systemImage: "chevron.up.chevron.down")
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44)
+        }
+        .accessibilityLabel("Tavla och kaliber")
+        .accessibilityValue("\(sheet.name), \(caliber.name)")
+    }
+}
+
 /// The active profile and distance, for simulated shots.
 struct ProfileMenu: View {
     let profiles: [Profile]
@@ -358,6 +388,13 @@ struct ProfileMenu: View {
 
 #Preview("Nästa serie") {
     NextSeries(points: DemoData.laneNineteen.map(\.point), caliber: 5.6)
+        .padding()
+}
+
+#Preview("Tavla och kaliber") {
+    @Previewable @State var sheet = BoardSheet.sportec
+    @Previewable @State var caliber = Caliber.twentyTwo
+    CardMenu(sheet: $sheet, caliber: $caliber)
         .padding()
 }
 

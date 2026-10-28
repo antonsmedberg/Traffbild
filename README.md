@@ -9,14 +9,16 @@ The interface is Swedish.
 
 ## What is in it
 
-- **Skjut**: a fresh card on a 3D board (RealityKit) that sits straight like a
-  print. One finger tilts it (up to 40 degrees), two fingers move it, a pinch
-  zooms and a double tap sets it straight. Tap the card to add a hole, drag a
-  hole to move it, hold a finger on it to take it away, or fire simulated shots
-  one at a time with the active gun and shooter profile. The holes are torn
-  through to the hardboard behind, and the score strip keeps score with "?"
-  where a value is in doubt. If the board can't load, the tab falls back to
-  the drawn target.
+- **Skjut**: a fresh centre card on a 3D board (RealityKit) that sits straight
+  like a print: GESAB by default, or SPORTEC, Krüger orange or GES grey, each with
+  its own size, corner cuts and paper (SPEC.md), picked with the calibre in the
+  menu at the top. One finger tilts the card (up to 40 degrees), two fingers move
+  it, a pinch zooms and a double tap sets it straight. Tap the card to add a hole,
+  drag a hole to move it, hold a finger on it to take it away, or fire simulated
+  shots one at a time with the active gun and shooter profile. The holes are torn
+  through to the hardboard behind; the only mark on the card is a thin ring round
+  the hole being checked. The score strip keeps score with "?" where a value is
+  in doubt. If the board can't load, the tab falls back to the drawn target.
 - **Foto**: a photo of the card (camera or library) is straightened on the
   black disk and the printed rings, the holes are found and fitted, and shown as
   thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a
@@ -43,14 +45,15 @@ The interface is Swedish.
   It also has the SPEC v5 score check: each hole's margin to its line and to
   the next one in.
 - `Packages/TraffbildCore/Sources/TraffbildBoard`: the 3D board. The card's
-  textures are drawn with Core Graphics in millimetres: the tiled paper, the
-  print from SPEC.md, and each hole stamped from a decal atlas with its opening
-  cut to alpha 0, so the backer shows through.
+  textures are drawn with Core Graphics in millimetres, in 4 x 4 tiles at 16 px/mm
+  so that a change redraws only the tiles it touches: the tiled paper, the print
+  from SPEC.md cut to the card's outline, and each hole stamped from a decal atlas
+  with its opening cut to alpha 0, so the backer shows through.
 - `Traffbild/Resources/Board/`: the board's assets, rendered in Blender by the
   web project (`swift scripts/target.swift ios`, `Exports/ios/`) and copied
-  unchanged: the SPORTEC paper, the hardboard backer, the hole atlas (.22 and
-  9 mm, eight shapes each) and the studio environment. `manifest.json` gives
-  each file's scale and colour space.
+  unchanged: the four centre cards' papers, the hardboard backer, the hole atlas
+  (.22 and 9 mm, eight shapes each) and the studio environment.
+  `manifest.json` gives each file's scale and colour space.
 - `Traffbild/`: the SwiftUI app (SwiftData for profiles and saved series). The
   target is drawn with `Canvas` from the geometry in SPEC.md, not from bitmaps.
   The icon is rendered in Blender by the web project's

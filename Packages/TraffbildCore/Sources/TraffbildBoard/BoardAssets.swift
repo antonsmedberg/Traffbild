@@ -31,9 +31,9 @@ public struct BoardAssets: Sendable {
 
     /// Torn shapes per calibre: holes take them in turn, so a card shows no shape twice.
     public static let variants = 8
-    /// The sheet the app draws: buff, the SPORTEC card (the app's `Ink.card`, #EED3A2).
-    static let sheet = "centre-sportec"
 
+    /// The card these assets draw: its outline, and the paper below.
+    public let sheet: BoardSheet
     public let paperAlbedo: CGImage
     /// The sheet's flat colour, the paper albedo's mean.
     public let paperColour: CGColor
@@ -62,21 +62,23 @@ public struct BoardAssets: Sendable {
     /// Unit vector from the card toward the raking strip (the card faces +z, y up).
     public let rake: SIMD3<Float>
 
-    /// Reads and decodes the assets away from the caller's actor: about 12 MB of images.
+    /// Reads and decodes the assets for `sheet` away from the caller's actor: about 12 MB
+    /// of images.
     @concurrent
-    public static func load(from directory: URL) async throws -> BoardAssets {
-        try BoardAssets(directory: directory)
+    public static func load(from directory: URL, sheet: BoardSheet) async throws -> BoardAssets {
+        try BoardAssets(directory: directory, sheet: sheet)
     }
 
-    /// Reads the manifest and the images it names from `directory`.
-    public init(directory: URL) throws {
+    /// Reads the manifest and the images it names for `sheet` from `directory`.
+    public init(directory: URL, sheet: BoardSheet) throws {
+        self.sheet = sheet
         let manifest: Manifest
         do {
             manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: directory.appendingPathComponent("manifest.json")))
         } catch {
             throw LoadError.unreadable("manifest.json: \(error)")
         }
-        guard let paper = manifest.paper[Self.sheet] else { throw LoadError.missing("paper \(Self.sheet)") }
+        guard let paper = manifest.paper[sheet.rawValue] else { throw LoadError.missing("paper \(sheet.rawValue)") }
         func tile(_ file: String) throws -> Double {
             guard let side = manifest.files.first(where: { $0.file == file })?.tileMM else { throw LoadError.missing("tile size of \(file)") }
             return side

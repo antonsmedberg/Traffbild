@@ -99,6 +99,8 @@ final class Profile {
 enum SettingKey {
     static let activeProfile = "activeProfile"
     static let distance = "distance"
+    /// The centre card on the board (`BoardSheet`).
+    static let sheet = "sheet"
 }
 
 extension [Profile] {
