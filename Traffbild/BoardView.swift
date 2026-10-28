@@ -52,6 +52,7 @@ extension BoardPalette {
 /// The target as a card you can hold: straight like a print, tilted with one finger, moved
 /// with two and zoomed with a pinch; a double tap sets it straight again. Tap the card to
 /// add a hole or to check one, drag a hole to move it, hold a finger on it to remove it.
+/// With VoiceOver each hole has an action that checks it.
 struct BoardView: View {
     let holes: [BoardHole]
     let marks: BoardMarks
@@ -110,6 +111,11 @@ struct BoardView: View {
         .accessibilityHint("Tryck där ett hål sitter för att lägga till det. Dra med ett finger för att luta tavlan.")
         .accessibilityAddTraits(.allowsDirectInteraction)
         .accessibilityAction(named: "Räta upp tavlan") { model.scene?.target = .straight }
+        .accessibilityActions {
+            ForEach(holes.indices, id: \.self) { index in
+                Button("Kontrollera skott \(index + 1)") { onTap(holes[index].centre) }
+            }
+        }
     }
 
     /// The card point under a point in the view, if it is on the card.

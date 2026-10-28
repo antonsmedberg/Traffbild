@@ -85,6 +85,14 @@ struct ShootTab: View {
                     ProfileMenu(profiles: profiles, activeID: $activeProfileID, distance: distance)
                 }
             }
+            .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+                if let selected, card.indices.contains(selected) {
+                    HoleCheck(number: selected + 1, shot: card[selected].shot, caliber: caliber) { remove(selected) }
+                        .presentationDetents([.medium, .large])
+                        // The board stays in reach above: drag the hole and watch the check change.
+                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                }
+            }
             .onChange(of: activeProfileID) { caliberChoice = nil }
             .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
             .sensoryFeedback(.selection, trigger: valueChanges)

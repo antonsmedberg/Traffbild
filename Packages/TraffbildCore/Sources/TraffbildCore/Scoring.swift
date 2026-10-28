@@ -103,7 +103,7 @@ public struct EdgeMargins: Sendable, Hashable {
 
 /// A short distance the Swedish way: "0,1 mm", and to a hundredth where a tenth would read
 /// "0,0" ("0,04 mm").
-func millimetres(_ distance: Double) -> String {
+public func millimetres(_ distance: Double) -> String {
     let digits = distance < 0.05 ? 2 : 1
     return distance.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "sv_SE"))) + " mm"
 }

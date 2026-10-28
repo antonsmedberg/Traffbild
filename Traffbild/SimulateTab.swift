@@ -124,7 +124,8 @@ private struct OddsSheet: View {
     }
 }
 
-private struct Figure: View {
+/// A number with a small label under it.
+struct Figure: View {
     let value: String
     let label: LocalizedStringKey
 

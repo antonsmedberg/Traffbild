@@ -15,6 +15,7 @@
 		21257DA07DEA41E7380D13E7 /* SimulateTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BA409545F835886C10904C /* SimulateTab.swift */; };
 		29443C1C5D1877FA5E7712D6 /* TraffbildBoard in Frameworks */ = {isa = PBXBuildFile; productRef = 8EF5358F504EB533BD90120F /* TraffbildBoard */; };
 		31C3C66264D0A5DF213503AB /* Board in Resources */ = {isa = PBXBuildFile; fileRef = E55985CD6C0231C20CB2478B /* Board */; };
+		322CDF8F2F06956C9B6D19C2 /* HoleCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = F621864480E94873F456A302 /* HoleCheck.swift */; };
 		394834D489AD688C85E8401C /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B774C256CD0B91B83693E9D6 /* BoardView.swift */; };
 		6A677397861E1D795B4E6ED8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B504FCCAE39478252ACC90B0 /* Assets.xcassets */; };
 		7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */; };
@@ -57,6 +58,7 @@
 		E55985CD6C0231C20CB2478B /* Board */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Board; path = Traffbild/Resources/Board; sourceTree = SOURCE_ROOT; };
 		E84ACEF79E79B9997C95A963 /* LearnTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnTab.swift; sourceTree = "<group>"; };
 		F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Exempeltavla.jpg; sourceTree = "<group>"; };
+		F621864480E94873F456A302 /* HoleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleCheck.swift; sourceTree = "<group>"; };
 		F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraffbildApp.swift; sourceTree = "<group>"; };
 		FD13D47656EC4A0541896803 /* PhotoTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoTab.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -91,6 +93,7 @@
 				B504FCCAE39478252ACC90B0 /* Assets.xcassets */,
 				7517ABACFD93E1375CB6C9A3 /* BoardGestures.swift */,
 				B774C256CD0B91B83693E9D6 /* BoardView.swift */,
+				F621864480E94873F456A302 /* HoleCheck.swift */,
 				E84ACEF79E79B9997C95A963 /* LearnTab.swift */,
 				7360551A781835D33920266F /* Models.swift */,
 				48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */,
@@ -244,6 +247,7 @@
 				BCDFB92C15D3DDE1B60D9B34 /* AnalysisTab.swift in Sources */,
 				1613A8470ACC97DDBAFC2CC5 /* BoardGestures.swift in Sources */,
 				394834D489AD688C85E8401C /* BoardView.swift in Sources */,
+				322CDF8F2F06956C9B6D19C2 /* HoleCheck.swift in Sources */,
 				9106B1BBBC1BF01ED15B2DBB /* LearnTab.swift in Sources */,
 				D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */,
 				0C0D33DDA2A45C3BB607534F /* PhotoSession.swift in Sources */,
