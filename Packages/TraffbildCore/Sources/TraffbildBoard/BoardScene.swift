@@ -74,7 +74,12 @@ actor BoardPainter {
         guard let tint = CGColor(colorSpace: linear, components: factors) else { throw BoardAssets.LoadError.unreadable("the shade") }
         full.setFillColor(tint)
         full.fill(rect)
-        return try CardTextures.image(full)
+        // Floats only for the sums: back to 8-bit sRGB, a quarter of the memory.
+        guard let out = CGContext(data: nil, width: albedo.width, height: albedo.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { throw BoardAssets.LoadError.unreadable("an sRGB bitmap") }
+        out.draw(try CardTextures.image(full), in: rect)
+        return try CardTextures.image(out)
     }
 
     /// What changed since the last call, drawn; nil for what is unchanged.
