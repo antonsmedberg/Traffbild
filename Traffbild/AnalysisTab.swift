@@ -33,7 +33,7 @@ struct AnalysisTab: View {
                                                description: Text("Spara en serie under Skjut eller Foto, så läser den här sidan den."))
                     } else {
                         AnalysisPickers(scope: $scope, centreFire: $centreFire, showsClass: hasBothClasses)
-                        let reading = GroupReading(chosen.map(\.points), caliber: chosen.last?.caliber ?? 5.6)
+                        let reading = GroupReading(chosen.map(\.shots), caliber: chosen.last?.caliber ?? 5.6)
                         TargetCanvas(holes: reading.marks, group: reading.groupMarks, heat: heat, half: 115)
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -77,32 +77,52 @@ struct AnalysisTab: View {
 struct GroupReading {
     let series: [[Point]]
     let caliber: Double
+    /// The holes with their measured sd, so doubtful values are marked as on the strip.
+    let holes: [Shot]
     let points: [Point]
     let stats: GroupStats
+    /// The spread round each series' own centre: moving the sight between series is not spread.
+    let model: FittedModel?
     /// On series centres when several series are pooled, else on the shots.
     let centre: CentreTest
     /// Flyers only make sense within one series.
     let flyers: [Flyer]
     let flyerP: Double?
-    /// Shots scoring 8 or lower, and whether they lean one way (only when the centre is not off).
+    /// Shots scoring 8 or lower, and whether they lean one way: only when the centre was
+    /// tested and is not off, since an offset centre also pulls the low shots one way.
     let lowShots: [Point]
     let lean: Rayleigh?
 
-    init(_ series: [[Point]], caliber: Double) {
-        self.series = series
+    init(_ series: [[Shot]], caliber: Double) {
+        self.series = series.map { $0.map(\.point) }
         self.caliber = caliber
-        points = series.flatMap { $0 }
+        holes = series.flatMap { $0 }
+        points = holes.map(\.point)
         stats = groupStats(points, caliber: caliber)
-        centre = series.count > 1 ? pooledCentreTest(series) : centreTest(points)
+        model = fitModel(self.series)
+        centre = series.count > 1 ? pooledCentreTest(self.series) : centreTest(points)
         flyers = series.count == 1 ? flyerTest(points) : []
         flyerP = series.count == 1 ? TraffbildCore.flyerP(points) : nil
         lowShots = points.filter { scoreShot($0, caliber: caliber).value <= 8 }
-        lean = centre.significant || lowShots.count < 5 ? nil : rayleighTest(lowShots)
+        lean = centre.kind == .tooFew || centre.significant || lowShots.count < 5 ? nil : rayleighTest(lowShots)
     }
 
     /// Numbered only for one series; more holes than that would bury the target in numbers.
     var marks: [HoleMark] {
-        points.map { Shot($0) }.marks(caliber: caliber, numbered: series.count == 1)
+        holes.marks(caliber: caliber, numbered: series.count == 1)
+    }
+
+    var spread: SpreadInterval? { model?.sigmaInterval ?? stats.sigmaInterval }
+
+    /// Half the shots of a round normal group lie within sqrt(2 ln 2) sigma of its centre.
+    var halfWithin: Double? { spread.map { (2 * log(2.0)).squareRoot() * $0.sigma } }
+
+    var doubtfulCount: Int { holes.filter { $0.score(caliber: caliber).doubtful }.count }
+
+    /// Why the low shots get no verdict.
+    var leanMissing: LocalizedStringKey {
+        if centre.kind == .tooFew { return series.count > 1 ? "Behöver 3 serier" : "Behöver 3 skott" }
+        return centre.significant ? "Mitten är förskjuten" : "Behöver 5 skott på 8 eller lägre"
     }
 
     var groupMarks: GroupMarks? {
@@ -156,7 +176,7 @@ private struct VerdictSheet: View {
             }
             VerdictRow(title: "Låga skott åt ett håll", p: reading.lean?.p,
                        detail: reading.lean.flatMap { $0.p < 0.05 ? $0.direction.map { "mot kl \(clockReading($0))" } : nil },
-                       missing: reading.centre.significant ? "Mitten är förskjuten" : "Behöver 5 skott på 8 eller lägre")
+                       missing: reading.leanMissing)
             if let found = reading.causes {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Tavlans sektor kl \(sectors[found.sector].clock)")
@@ -214,8 +234,9 @@ private struct DetailsDrawer: View {
             List {
                 Section("Gruppen") {
                     DetailRow(label: "Skott", value: "\(reading.points.count)")
-                    if let sigma = reading.stats.sigmaInterval {
-                        DetailRow(label: "Spridning σ", value: "\(mm(sigma.sigma)) (95 %: \(mm(sigma.low, digits: 0))–\(mm(sigma.high, digits: 0)))")
+                    DetailRow(label: "Osäkra valörer", value: "\(reading.doubtfulCount)")
+                    if let sigma = reading.spread {
+                        DetailRow(label: "Spridning", value: "\(mm(sigma.sigma)) (95 %: \(mm(sigma.low, digits: 0))–\(mm(sigma.high, digits: 0)))")
                     }
                     if let offset = reading.stats.offset, let direction = reading.stats.direction {
                         DetailRow(label: "Mitten", value: "\(mm(offset)) mot kl \(clockReading(direction))")
@@ -223,8 +244,8 @@ private struct DetailsDrawer: View {
                     if let spread = reading.stats.extremeSpread {
                         DetailRow(label: "Största avstånd", value: mm(spread))
                     }
-                    if let cep = reading.stats.cep50 {
-                        DetailRow(label: "Halva skotten inom", value: mm(cep))
+                    if let half = reading.halfWithin {
+                        DetailRow(label: "Halva skotten inom", value: mm(half))
                     }
                 }
                 Section("Prövningar") {
@@ -325,7 +346,8 @@ private struct SeriesTotals: View {
     }
 }
 
-/// The trend of the spread over time, carried 4, 8 and 12 weeks ahead with its 80 % band.
+/// The trend of the spread over time, carried up to 12 weeks ahead with its 80 % band,
+/// never further ahead than the series reach back.
 private struct ProgressSheet: View {
     let series: [SavedSeries]
 
@@ -334,8 +356,8 @@ private struct ProgressSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             SheetHeading(title: "Prognos")
             switch progressForecast(series.map { DatedSeries(date: $0.date, shots: $0.points) }, caliber: caliber) {
-            case .needsMore(let more, let days):
-                Text(needsText(more: more, days: days))
+            case .needsMore(let more, let days, let weeks):
+                Text(needsText(more: more, days: days, weeks: weeks))
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
             case .trend(let trend):
@@ -363,10 +385,11 @@ private struct ProgressSheet: View {
         value.formatted(.number.precision(.fractionLength(1)))
     }
 
-    private func needsText(more: Int, days: Int) -> String {
+    private func needsText(more: Int, days: Int, weeks: Int) -> String {
         var parts: [String] = []
         if more > 0 { parts.append(more == 1 ? "1 serie till" : "\(more) serier till") }
         if days > 0 { parts.append(days == 1 ? "skott en dag till" : "skott \(days) dagar till") }
+        if weeks > 0 { parts.append("serier över minst två veckor (\(weeks == 1 ? "en vecka" : "\(weeks) veckor") till)") }
         return "Prognosen behöver \(parts.joined(separator: " och ")), med minst tre skott i varje serie."
     }
 }
@@ -400,7 +423,7 @@ private struct ForecastChart: View {
             }
         }
         .chartXAxisLabel { Text("Veckor").foregroundStyle(Palette.muted) }
-        .chartYAxisLabel { Text("σ, mm").foregroundStyle(Palette.muted) }
+        .chartYAxisLabel { Text("Spridning, mm").foregroundStyle(Palette.muted) }
         .frame(height: 140)
         .accessibilityLabel("Spridning över tid med prognos")
         .accessibilityValue("Spridningen ändras \(Int((trend.weeklyChange * 100).rounded())) procent per vecka")
@@ -445,7 +468,7 @@ struct SeriesExport: Transferable {
 }
 
 #Preview("Besked och detaljer") {
-    let reading = GroupReading([DemoData.laneNineteen.map(\.point)], caliber: 5.6)
+    let reading = GroupReading([DemoData.laneNineteen], caliber: 5.6)
     ScrollView {
         VStack(spacing: 12) {
             VerdictSheet(reading: reading, showDetails: {})
@@ -458,7 +481,7 @@ struct SeriesExport: Transferable {
 }
 
 #Preview("Detaljlåda") {
-    DetailsDrawer(reading: GroupReading(DemoData.series().map(\.points), caliber: 5.6))
+    DetailsDrawer(reading: GroupReading(DemoData.series().map(\.shots), caliber: 5.6))
 }
 
 #Preview("Summor och prognos") {

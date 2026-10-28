@@ -18,7 +18,9 @@ The interface is Swedish.
   loupe). A bundled sample photo shows the flow.
 - **Analys**: each test as one plain word (Säker, Trolig, Inget säkert), the
   numbers in a drawer, the heat map from 10 shots, series totals and, from four
-  series on two days, a progress forecast with its 80 % band. CSV export.
+  series on two days spread over at least two weeks, a progress forecast with
+  its 80 % band that looks no further ahead than the series reach back. CSV
+  export.
 - **Simulera**: gun and shooter profiles at 25 or 50 m, the exact odds per
   series and what gains the most points.
 - **Lär dig**: five short lessons and a cause quiz.

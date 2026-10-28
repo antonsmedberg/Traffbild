@@ -88,25 +88,79 @@ struct V4Tests {
     func forecastNeeds() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
-        if case .needsMore(let more, let days) = progressForecast([series(sigma: 20, day: 0), series(sigma: 19, day: 1)], caliber: 5.6, calendar: calendar) {
+        if case .needsMore(let more, let days, let weeks) = progressForecast([series(sigma: 20, day: 0), series(sigma: 19, day: 1)], caliber: 5.6, calendar: calendar) {
             #expect(more == 2)
             #expect(days == 0)
+            #expect(weeks == 0)
         } else {
             Issue.record("two series made a forecast")
         }
         let sameDay = (0..<5).map { series(sigma: 20, day: Double($0) * 0.01) }
-        if case .needsMore(let more, let days) = progressForecast(sameDay, caliber: 5.6, calendar: calendar) {
+        if case .needsMore(let more, let days, _) = progressForecast(sameDay, caliber: 5.6, calendar: calendar) {
             #expect(more == 0)
             #expect(days == 1)
         } else {
             Issue.record("one day made a forecast")
         }
         let tooFewShots = DatedSeries(date: .now, shots: [Point(x: 1, y: 1), Point(x: -1, y: -1)])
-        if case .needsMore(let more, _) = progressForecast([tooFewShots], caliber: 5.6, calendar: calendar) {
+        if case .needsMore(let more, _, _) = progressForecast([tooFewShots], caliber: 5.6, calendar: calendar) {
             #expect(more == 4)
         } else {
             Issue.record("a two-shot series counted")
         }
+        // Enough series on two days, but a day apart: no span to carry a trend 12 weeks.
+        let twoDays = [series(sigma: 30, day: 0), series(sigma: 30, day: 0), series(sigma: 20, day: 1), series(sigma: 20, day: 1)]
+        if case .needsMore(let more, let days, let weeks) = progressForecast(twoDays, caliber: 5.6, calendar: calendar) {
+            #expect(more == 0)
+            #expect(days == 0)
+            #expect(weeks == 2)
+        } else {
+            Issue.record("a day's span made a forecast")
+        }
+    }
+
+    @Test("Student t matches the table, and the forecast follows a real trend (core.test.mjs)")
+    func forecastGolden() throws {
+        close(Special.studentTQuantile(0.9, 3), 1.6377, 1e-3)
+        close(Special.studentTQuantile(0.9, 10), 1.3722, 1e-3)
+        close(Special.studentTQuantile(0.1, 10), -1.3722, 1e-3)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        var random = SeededRandom(seed: 13)
+        let start = try Date("2026-09-01T10:00:00Z", strategy: .iso8601)
+        let day = 86400.0
+        // Twenty series of ten shots, spread shrinking 8 % a week: a trend the fit must find.
+        let list = (0..<20).map { i in
+            DatedSeries(date: start.addingTimeInterval(Double(i) * 7 * day), shots: roundGroup(&random, 10, 60 * pow(0.92, Double(i))))
+        }
+        guard case .trend(let result) = progressForecast(list, caliber: 5.6, calendar: calendar) else {
+            Issue.record("no trend from twenty weekly series")
+            return
+        }
+        #expect(result.weeklyChange < 0, "a shrinking spread is found")
+        let four = try #require(result.steps.first { $0.weeksAhead == 4 })
+        let truth = 60 * pow(0.92, 23.0)
+        #expect(four.sigmaLow < truth && truth < four.sigmaHigh * 1.5, "\(truth) near \(four.sigmaLow)-\(four.sigmaHigh)")
+        #expect(four.pointsLow <= four.points && four.points <= four.pointsHigh)
+        // The same draws through web/core.js give these numbers.
+        close(result.weeklyChange, -0.0730076512379497, 1e-9)
+        close(four.sigma, 9.29642604368937, 1e-9)
+        close(four.sigmaLow, 7.22183397041115, 1e-9)
+        close(four.sigmaHigh, 11.9669792382205, 1e-9)
+        close(four.points, 49.9428336315631, 1e-6)
+        if case .needsMore(let more, let days, let weeks) = progressForecast(Array(list.prefix(3)), caliber: 5.6, calendar: calendar) {
+            #expect(more == 1 && days == 0 && weeks == 0)
+        } else {
+            Issue.record("three series made a forecast")
+        }
+        // Ten days of data: too short a span for any forecast.
+        let daily = list.prefix(5).enumerated().map { i, entry in
+            DatedSeries(date: start.addingTimeInterval(Double(i) * 2 * day), shots: entry.shots)
+        }
+        if case .trend = progressForecast(daily, caliber: 5.6, calendar: calendar) {
+            Issue.record("ten days made a forecast")
+        }
+        #expect(result.steps.map(\.weeksAhead) == [2, 4, 8, 12])
     }
 
     @Test("a steady trend is found, carried forward with a band, and turned into points")
@@ -126,7 +180,8 @@ struct V4Tests {
         #expect(trend.dof == 4)
         close(trend.weeklyChange, -0.05, 0.02)
         close(trend.observations[0].sigma, 30 * 1.03, 1e-9)
-        #expect(trend.steps.map(\.weeksAhead) == [4, 8, 12])
+        // Five weeks of data: only the horizons it reaches back to.
+        #expect(trend.steps.map(\.weeksAhead) == [2, 4])
         for step in trend.steps {
             #expect(step.sigmaLow < step.sigma && step.sigma < step.sigmaHigh)
             #expect(step.pointsLow < step.points && step.points < step.pointsHigh)

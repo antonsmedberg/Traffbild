@@ -117,9 +117,11 @@ public enum Special {
         return t >= 0 ? 1 - tail : tail
     }
 
-    /// The t value below which a share `p` (0.5 or more) of Student's t lies.
+    /// The t value below which a share `p` of Student's t lies; `invert` searches only
+    /// upwards from 0, so the lower half comes from the symmetry.
     public static func studentTQuantile(_ p: Double, _ dof: Double) -> Double {
-        invert({ studentTCdf($0, dof) }, p)
+        if p == 0.5 { return 0 }
+        return p > 0.5 ? invert({ studentTCdf($0, dof) }, p) : -invert({ studentTCdf($0, dof) }, 1 - p)
     }
 
     /// Complementary error function, relative error below 1.2e-7 (Numerical Recipes erfcc).

@@ -15,8 +15,9 @@ public struct DatedSeries: Sendable, Hashable {
 }
 
 public enum ProgressForecast: Sendable {
-    /// Not enough data yet: how many more series, and series on how many more days.
-    case needsMore(series: Int, days: Int)
+    /// Not enough data yet: how many more series, series on how many more days, and how
+    /// many more weeks the series must span.
+    case needsMore(series: Int, days: Int, weeks: Int)
     case trend(ProgressTrend)
 }
 
@@ -61,13 +62,17 @@ public enum Forecast {
     public static let minimumSeries = 4
     public static let minimumDays = 2
     public static let minimumShots = 3
-    public static let weeksAhead: [Double] = [4, 8, 12]
+    /// Weeks from the first series to the last before any forecast.
+    public static let minimumSpan = 2.0
+    /// Kept only up to the data's span: beyond that a trend line says nothing.
+    public static let weeksAhead: [Double] = [2, 4, 8, 12]
     public static let band = 0.8
 }
 
 /// Per series s_i = sqrt(sum of squares round its own centre / (2 (n_i - 1))), t_i in weeks
 /// since the first series; log s_i = a + b t_i by least squares, and the 80 % prediction
-/// interval from Student's t with n - 2 degrees of freedom. Needs 4 series on 2 days.
+/// interval from Student's t with n - 2 degrees of freedom. Needs 4 series on 2 days spread
+/// over at least two weeks, and looks no further ahead than the data reaches back.
 public func progressForecast(_ series: [DatedSeries], caliber: Double, calendar: Calendar = .current) -> ProgressForecast {
     let usable = series.filter { $0.shots.count >= Forecast.minimumShots }.sorted { $0.date < $1.date }
     let spreads: [(date: Date, sigma: Double)] = usable.compactMap { entry in
@@ -79,10 +84,14 @@ public func progressForecast(_ series: [DatedSeries], caliber: Double, calendar:
     }
     let days = Set(spreads.map { calendar.startOfDay(for: $0.date) }).count
     guard spreads.count >= Forecast.minimumSeries, days >= Forecast.minimumDays, let first = spreads.first?.date else {
-        return .needsMore(series: max(0, Forecast.minimumSeries - spreads.count), days: max(0, Forecast.minimumDays - days))
+        return .needsMore(series: max(0, Forecast.minimumSeries - spreads.count), days: max(0, Forecast.minimumDays - days), weeks: 0)
     }
     let week = 7.0 * 24 * 3600
     let observations = spreads.map { ProgressTrend.Observation(weeks: $0.date.timeIntervalSince(first) / week, sigma: $0.sigma) }
+    let span = observations.last?.weeks ?? 0
+    guard span >= Forecast.minimumSpan else {
+        return .needsMore(series: 0, days: 0, weeks: Int((Forecast.minimumSpan - span).rounded(.up)))
+    }
     let n = Double(observations.count)
     let ts = observations.map(\.weeks)
     let ys = observations.map { log($0.sigma) }
@@ -98,7 +107,7 @@ public func progressForecast(_ series: [DatedSeries], caliber: Double, calendar:
     let t = Special.studentTQuantile(1 - (1 - Forecast.band) / 2, Double(dof))
     let last = ts.last ?? 0
     func points(_ sigma: Double) -> Double { scoreDistribution(ShooterModel(sigma: sigma), caliber: caliber).mean }
-    let steps = Forecast.weeksAhead.map { ahead in
+    let steps = Forecast.weeksAhead.filter { $0 <= span }.map { ahead in
         let at = last + ahead
         let fitted = intercept + slope * at
         let half = t * residualSD * (1 + 1 / n + (at - tMean) * (at - tMean) / sxx).squareRoot()
