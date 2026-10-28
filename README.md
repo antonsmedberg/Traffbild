@@ -9,9 +9,14 @@ The interface is Swedish.
 
 ## What is in it
 
-- **Skjut**: tap the holes in on the drawn target, or fire simulated shots one at
-  a time with the active gun and shooter profile; the score strip keeps score
-  with "?" where a value is in doubt.
+- **Skjut**: a fresh card on a 3D board (RealityKit) that sits straight like a
+  print. One finger tilts it (up to 40 degrees), two fingers move it, a pinch
+  zooms and a double tap sets it straight. Tap the card to add a hole, drag a
+  hole to move it, hold a finger on it to take it away, or fire simulated shots
+  one at a time with the active gun and shooter profile. The holes are torn
+  through to the hardboard behind, and the score strip keeps score with "?"
+  where a value is in doubt. If the board can't load, the tab falls back to
+  the drawn target.
 - **Foto**: a photo of the card (camera or library) is straightened on the
   black disk and the printed rings, the holes are found and fitted, and shown as
   thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a

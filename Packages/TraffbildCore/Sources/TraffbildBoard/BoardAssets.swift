@@ -60,6 +60,12 @@ public struct BoardAssets: Sendable {
     /// Unit vector from the card toward the raking strip (the card faces +z, y up).
     public let rake: SIMD3<Float>
 
+    /// Reads and decodes the assets away from the caller's actor: about 12 MB of images.
+    @concurrent
+    public static func load(from directory: URL) async throws -> BoardAssets {
+        try BoardAssets(directory: directory)
+    }
+
     /// Reads the manifest and the images it names from `directory`.
     public init(directory: URL) throws {
         let manifest: Manifest

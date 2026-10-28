@@ -192,6 +192,7 @@ private struct PhotoResult: View {
                 selected = nil
                 Task { await session.change(to: caliber) }
             }
+            .accessibilityHint("Läser fotot igen med en annan kaliber.")
             ScoreStrip(cells: numbered.map { hole in
                 let score = hole.fit.shot.score(caliber: session.caliber.diameter)
                 return StripCell(value: score.value, innerTen: score.innerTen, doubtful: score.doubtful, pending: !hole.confirmed)
@@ -211,8 +212,8 @@ private struct PhotoResult: View {
     }
 }
 
-/// The calibre the holes are fitted and scored with; another one reads the photo again.
-private struct CaliberMenu: View {
+/// The calibre the holes are scored with; on a photo, another one reads it again.
+struct CaliberMenu: View {
     let caliber: Caliber
     let change: (Caliber) -> Void
 
@@ -226,7 +227,6 @@ private struct CaliberMenu: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
         }
-        .accessibilityHint("Läser fotot igen med en annan kaliber.")
     }
 }
 

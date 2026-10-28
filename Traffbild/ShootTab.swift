@@ -1,43 +1,68 @@
 import SwiftData
 import SwiftUI
+import TraffbildBoard
 import TraffbildCore
 
-/// A hole on the card, and how it got there.
-struct CardShot: Hashable {
+/// A hole on the card, and how it got there. Its id stays while it is on the card, so it
+/// keeps its torn shape when other holes come and go.
+struct CardShot: Hashable, Identifiable {
+    var id: Int
     var shot: Shot
     var origin: SavedSeries.Source
 }
 
-/// Skjut: tap the holes in on the drawn target, or fire simulated shots one at a time
-/// with the active profile; the strip keeps score.
+extension [Shot] {
+    /// The hole a touch at `point` lands on: within the gauge's radius and 1.5 mm.
+    func index(near point: Point, caliber: Double) -> Int? {
+        firstIndex { hypot($0.x - point.x, $0.y - point.y) <= gauge(for: caliber) / 2 + 1.5 }
+    }
+}
+
+/// Skjut: a fresh card on the 3D board. Tap the holes in, move them, take them away, or
+/// fire simulated shots one at a time with the active profile; the strip keeps score.
 struct ShootTab: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Profile.created) private var profiles: [Profile]
     @AppStorage(SettingKey.activeProfile) private var activeProfileID = ""
     @AppStorage(SettingKey.distance) private var distance = 25
     @State private var card: [CardShot]
+    @State private var nextID: Int
+    /// Where this card starts in the atlas's torn shapes, so cards differ.
+    @State private var firstShape = Int.random(in: 0..<BoardAssets.variants)
+    /// A calibre picked for this card; nil follows the active profile.
+    @State private var caliberChoice: Caliber?
     @State private var selected: Int?
     @State private var live: Int?
     @State private var random = SeededRandom(seed: UInt32(truncatingIfNeeded: Int(Date.now.timeIntervalSince1970 * 1000)))
     @State private var savedAt: Date?
+    @State private var boardFailed = false
+    /// Counts the times a moved hole changed value, for a tick under the finger.
+    @State private var valueChanges = 0
 
     init(startShots: [Shot] = []) {
-        card = startShots.map { CardShot(shot: $0, origin: .photo) }
+        card = startShots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
+        nextID = startShots.count
     }
 
     private var profile: Profile? { profiles.active(activeProfileID) }
-    private var caliber: Double { profile?.caliber.diameter ?? Caliber.twentyTwo.diameter }
+    private var chosenCaliber: Caliber { caliberChoice ?? profile?.caliber ?? .twentyTwo }
+    private var caliber: Double { chosenCaliber.diameter }
     private var shots: [Shot] { card.map(\.shot) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected),
-                                group: groupMarks, caliber: caliber, onTap: tap)
+                    if boardFailed {
+                        ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected),
+                                    group: groupMarks, caliber: caliber, onTap: tap)
+                    } else {
+                        BoardView(holes: boardHoles, marks: boardMarks, spoken: spokenBoard, holeAt: { shots.index(near: $0, caliber: caliber) },
+                                  onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
+                    }
                     VStack(alignment: .leading, spacing: 12) {
                         ScoreStrip(cells: shots.cells(caliber: caliber))
-                        ShootButtons(count: card.count, selected: selected, fire: fire, undo: undo, newSeries: newSeries, save: save)
+                        ShootButtons(count: card.count, fire: fire, undo: undo, newBoard: newBoard, save: save)
                         QuickVerdict(points: shots.map(\.point), caliber: caliber)
                         if let savedAt {
                             Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
@@ -53,10 +78,16 @@ struct ShootTab: View {
             .navigationTitle("Skjut")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    CaliberMenu(caliber: chosenCaliber) { caliberChoice = $0 }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     ProfileMenu(profiles: profiles, activeID: $activeProfileID, distance: distance)
                 }
             }
+            .onChange(of: activeProfileID) { caliberChoice = nil }
+            .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
+            .sensoryFeedback(.selection, trigger: valueChanges)
         }
     }
 
@@ -65,40 +96,89 @@ struct ShootTab: View {
         return GroupMarks(centre: mpi, test: card.count >= 3 ? centreTest(shots.map(\.point)) : nil)
     }
 
+    private var boardHoles: [BoardHole] {
+        card.map { BoardHole(centre: $0.shot.point, caliber: caliber, variant: ($0.id + firstShape) % BoardAssets.variants) }
+    }
+
+    /// On the board: the shot just fired, the hole being checked, the holes in doubt, and
+    /// the group's centre with its 95 % regions.
+    private var boardMarks: BoardMarks {
+        let radius = gauge(for: caliber) / 2
+        let rings = shots.enumerated().flatMap { index, shot -> [BoardMarks.Ring] in
+            var rings: [BoardMarks.Ring] = []
+            if shot.score(caliber: caliber).doubtful { rings.append(.init(centre: shot.point, gauge: radius, style: .doubtful)) }
+            if index == selected {
+                rings.append(.init(centre: shot.point, gauge: radius, style: .selected))
+            } else if index == live {
+                rings.append(.init(centre: shot.point, gauge: radius, style: .live))
+            }
+            return rings
+        }
+        let group = groupMarks
+        return BoardMarks(rings: rings, centre: group?.centre, region: group?.region, prediction: group?.prediction)
+    }
+
+    /// "3 skott. 1: 9 kl 2. 2: 10? kl 11.30. …"
+    private var spokenBoard: String {
+        guard !shots.isEmpty else { return "Inga skott" }
+        let holes = shots.enumerated().map { index, shot in
+            let score = shot.score(caliber: caliber)
+            return "\(index + 1): \(score.value)\(score.doubtful ? ", osäker" : "") kl \(clockReading(clockAngle(shot.point)))"
+        }
+        return "\(shots.count) skott. " + holes.joined(separator: ". ")
+    }
+
     private func tap(_ point: Point) {
-        let near = shots.firstIndex { hypot($0.x - point.x, $0.y - point.y) <= gauge(for: caliber) / 2 + 1.5 }
-        if let near {
+        if let near = shots.index(near: point, caliber: caliber) {
             selected = near == selected ? nil : near
             return
         }
-        add(CardShot(shot: Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), origin: .tapped))
+        add(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), origin: .tapped)
     }
 
     private func fire() {
-        if card.count >= Target.shotsPerSeries { newSeries() }
+        if card.count >= Target.shotsPerSeries { newBoard() }
         let model = profile?.shooter.model(distance: Double(distance)) ?? ShooterModel(sigma: 30)
         let p = simulateShot(model, &random)
-        add(CardShot(shot: Shot(x: (p.x * 10).rounded() / 10, y: (p.y * 10).rounded() / 10), origin: .simulated))
+        add(Shot(x: (p.x * 10).rounded() / 10, y: (p.y * 10).rounded() / 10), origin: .simulated)
     }
 
-    private func add(_ shot: CardShot) {
+    private func add(_ shot: Shot, origin: SavedSeries.Source) {
         guard card.count < Target.shotsPerSeries else { return }
-        card.append(shot)
+        card.append(CardShot(id: nextID, shot: shot, origin: origin))
+        nextID += 1
         live = card.count - 1
         selected = nil
         savedAt = nil
     }
 
-    private func undo() {
-        if let selected { card.remove(at: selected) } else if !card.isEmpty { card.removeLast() }
-        selected = nil
-        live = nil
+    /// A hole dragged to `point`: placed by hand now, so its position is exact.
+    private func move(_ index: Int, to point: Point) {
+        guard card.indices.contains(index) else { return }
+        let before = card[index].shot.score(caliber: caliber).value
+        card[index].shot = Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10)
+        card[index].origin = .tapped
+        if card[index].shot.score(caliber: caliber).value != before { valueChanges += 1 }
+        savedAt = nil
     }
 
-    private func newSeries() {
+    private func remove(_ index: Int) {
+        guard card.indices.contains(index) else { return }
+        card.remove(at: index)
+        selected = nil
+        live = nil
+        savedAt = nil
+    }
+
+    private func undo() {
+        if !card.isEmpty { remove(card.count - 1) }
+    }
+
+    private func newBoard() {
         card = []
         selected = nil
         live = nil
+        firstShape = Int.random(in: 0..<BoardAssets.variants)
     }
 
     private func save() {
@@ -106,7 +186,7 @@ struct ShootTab: View {
         let source = origins.count == 1 ? origins.first ?? .tapped : .mixed
         context.insert(SavedSeries(date: .now, caliber: caliber, source: source, shots: shots))
         savedAt = .now
-        newSeries()
+        newBoard()
     }
 }
 
@@ -164,10 +244,9 @@ struct ShootTarget: View {
 
 private struct ShootButtons: View {
     let count: Int
-    let selected: Int?
     let fire: () -> Void
     let undo: () -> Void
-    let newSeries: () -> Void
+    let newBoard: () -> Void
     let save: () -> Void
 
     var body: some View {
@@ -175,9 +254,9 @@ private struct ShootButtons: View {
             Button(count >= Target.shotsPerSeries ? "Skjut nästa serie" : "Skjut", action: fire)
                 .buttonStyle(PrimaryButtonStyle())
             HStack(spacing: 8) {
-                Button(selected.map { "Ta bort \($0 + 1)" } ?? "Ångra", action: undo)
+                Button("Ångra", action: undo)
                     .disabled(count == 0)
-                Button("Ny serie", action: newSeries)
+                Button("Ny tavla", action: newBoard)
                     .disabled(count == 0)
                 if count == Target.shotsPerSeries {
                     Button("Spara", action: save)
@@ -248,9 +327,10 @@ struct ProfileMenu: View {
 }
 
 #Preview("Knappar") {
-    ShootButtons(count: 5, selected: nil, fire: {}, undo: {}, newSeries: {}, save: {})
+    ShootButtons(count: 5, fire: {}, undo: {}, newBoard: {}, save: {})
         .padding()
 }
+
 
 #Preview("Snabbt besked") {
     VStack(alignment: .leading, spacing: 12) {
