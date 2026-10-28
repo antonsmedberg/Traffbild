@@ -1,0 +1,13 @@
+.DS_Store
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.build/
+.swiftpm/
+
+# xcode-build-server (machine-specific, feeds sourcekit-lsp)
+buildServer.json
+
+# Simulator captures (large; kept locally)
+Screenshots/
