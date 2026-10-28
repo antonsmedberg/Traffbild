@@ -17,7 +17,10 @@ final class BoardModel {
     @ObservationIgnored private var wanted: (holes: [BoardHole], marks: BoardMarks)?
     @ObservationIgnored private var frames: EventSubscription?
 
-    func load(into content: inout RealityViewCameraContent) async {
+    /// Makes the scene and adds it once its card shows `holes` and `marks`, or whatever was
+    /// asked for since: until then the view keeps its placeholder.
+    func load(into content: inout RealityViewCameraContent, showing holes: [BoardHole], marks: BoardMarks) async {
+        if wanted == nil { wanted = (holes, marks) }
         do {
             guard let directory = Bundle.main.url(forResource: "Board", withExtension: nil) else {
                 throw BoardAssets.LoadError.missing("the Board folder")
@@ -25,12 +28,14 @@ final class BoardModel {
             let assets = try await BoardAssets.load(from: directory)
             let scene = try await BoardScene(assets: assets, palette: .app)
             scene.viewSize = viewSize
+            // From here on `show` reaches the scene, and `drawn` waits for that too.
+            self.scene = scene
+            if let wanted { scene.show(wanted.holes, marks: wanted.marks) }
+            await scene.drawn()
             content.add(scene.root)
             frames = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { event in
                 scene.advance(by: event.deltaTime)
             }
-            if let wanted { scene.show(wanted.holes, marks: wanted.marks) }
-            self.scene = scene
         } catch {
             failed = true
         }
@@ -73,7 +78,7 @@ struct BoardView: View {
     var body: some View {
         RealityView { content in
             content.camera = .virtual
-            await model.load(into: &content)
+            await model.load(into: &content, showing: holes, marks: marks)
         } update: { _ in
             model.show(holes, marks: marks)
         } placeholder: {
