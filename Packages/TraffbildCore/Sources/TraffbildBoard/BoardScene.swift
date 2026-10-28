@@ -300,7 +300,7 @@ public final class BoardScene {
     /// Takes the latest wish, no sooner than `swapInterval` after the last swap, fills the
     /// hidden set with it and swaps; until no wish is left.
     private func drawWanted() async {
-        while true {
+        while wanted != nil {
             let ready = lastSwap + Self.swapInterval
             if ContinuousClock.now < ready {
                 do {
