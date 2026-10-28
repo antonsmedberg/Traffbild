@@ -1,0 +1,71 @@
+{
+  "photo": "reference/range-f-lane19.jpg",
+  "hint": {
+    "centre": [
+      762,
+      1520
+    ],
+    "radius": 162
+  },
+  "title": "Bana 19, serie 1",
+  "lane": 19,
+  "caliber": 5.6,
+  "kind": "series",
+  "card": {
+    "shape": "octagon",
+    "colour": "orange",
+    "printer": "Krüger"
+  },
+  "shots": [
+    {
+      "x": -20.7,
+      "y": 19.1,
+      "source": "manual",
+      "note": "hole edge 0.4 mm short of the 10 line"
+    },
+    {
+      "x": 0.6,
+      "y": 16.4,
+      "source": "manual"
+    },
+    {
+      "x": -61.0,
+      "y": -16.7,
+      "source": "auto"
+    },
+    {
+      "x": -61.9,
+      "y": -26.0,
+      "source": "auto"
+    },
+    {
+      "x": -100.4,
+      "y": 23.9,
+      "source": "manual",
+      "note": "hole edge 0.4 mm short of the black"
+    }
+  ],
+  "notes": "Orange centre card on a GES 111110 full target.",
+  "corners": [
+    [
+      246,
+      1015
+    ],
+    [
+      1262,
+      1014
+    ],
+    [
+      1267,
+      2023
+    ],
+    [
+      255,
+      2029
+    ]
+  ],
+  "paper": [
+    610,
+    610
+  ]
+}

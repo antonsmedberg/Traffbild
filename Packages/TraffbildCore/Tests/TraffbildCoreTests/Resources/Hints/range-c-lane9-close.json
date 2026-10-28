@@ -1,0 +1,49 @@
+{
+  "photo": "reference/range-c-lane9-close.jpg",
+  "hint": {
+    "centre": [
+      765,
+      1350
+    ],
+    "radius": 239
+  },
+  "title": "Bana 9, närbild",
+  "lane": 9,
+  "caliber": 9.0,
+  "kind": "series",
+  "card": {
+    "shape": "notched",
+    "colour": "cream",
+    "printer": "SPORTEC"
+  },
+  "shots": [
+    {
+      "x": -25.4,
+      "y": 65.5,
+      "source": "auto"
+    },
+    {
+      "x": 14.9,
+      "y": 19.5,
+      "source": "manual"
+    },
+    {
+      "x": 23.8,
+      "y": 17.5,
+      "source": "manual",
+      "note": "hole edge 0.04 mm short of the 10 line: scores 9, a plug gauge could call it 10"
+    },
+    {
+      "x": -1.2,
+      "y": -39.5,
+      "source": "manual",
+      "note": "on the lower 9 figure"
+    },
+    {
+      "x": -13.1,
+      "y": -57.4,
+      "source": "auto"
+    }
+  ],
+  "notes": "The two holes right of centre touch each other; positions read off the gridded review."
+}

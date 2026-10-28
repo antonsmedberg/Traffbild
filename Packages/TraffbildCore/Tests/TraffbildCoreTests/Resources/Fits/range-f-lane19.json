@@ -1,0 +1,74 @@
+{
+  "caliber" : 5.6,
+  "photo" : "reference\/range-f-lane19.jpg",
+  "pixelsPerMM" : 8,
+  "ringRMS" : 0.04,
+  "shots" : [
+    {
+      "correction" : -0.05,
+      "fitted" : [
+        -20.13,
+        18.6
+      ],
+      "method" : "fit",
+      "moved" : 0.76,
+      "n" : 1,
+      "sd" : 0.39,
+      "x" : -20.1,
+      "y" : 18.56
+    },
+    {
+      "correction" : -0.04,
+      "fitted" : [
+        0.33,
+        16.21
+      ],
+      "method" : "fit",
+      "moved" : 0.33,
+      "n" : 2,
+      "sd" : 0.44,
+      "x" : 0.33,
+      "y" : 16.17
+    },
+    {
+      "correction" : -0.14,
+      "fitted" : [
+        -60.39,
+        -16.51
+      ],
+      "method" : "fit",
+      "moved" : 0.64,
+      "n" : 3,
+      "sd" : 0.43,
+      "x" : -60.26,
+      "y" : -16.48
+    },
+    {
+      "correction" : -0.13,
+      "fitted" : [
+        -61.87,
+        -26.17
+      ],
+      "method" : "fit",
+      "moved" : 0.17,
+      "n" : 4,
+      "sd" : 0.37,
+      "x" : -61.75,
+      "y" : -26.12
+    },
+    {
+      "correction" : -0.03,
+      "fitted" : [
+        -100.75,
+        23.38
+      ],
+      "method" : "fit",
+      "moved" : 0.62,
+      "n" : 5,
+      "sd" : 0.38,
+      "x" : -100.72,
+      "y" : 23.38
+    }
+  ],
+  "sourcePixelsPerMM" : 1.66
+}

@@ -1,0 +1,74 @@
+{
+  "caliber" : 9,
+  "photo" : "reference\/range-c-lane9-close.jpg",
+  "pixelsPerMM" : 8,
+  "ringRMS" : 0.051,
+  "shots" : [
+    {
+      "correction" : 0.03,
+      "fitted" : [
+        -25.18,
+        64.36
+      ],
+      "method" : "fit",
+      "moved" : 1.16,
+      "n" : 1,
+      "sd" : 0.7,
+      "x" : -25.19,
+      "y" : 64.39
+    },
+    {
+      "correction" : 0.06,
+      "fitted" : [
+        14.95,
+        18.37
+      ],
+      "method" : "fit",
+      "moved" : 1.13,
+      "n" : 2,
+      "sd" : 0.56,
+      "x" : 14.99,
+      "y" : 18.42
+    },
+    {
+      "correction" : -0.01,
+      "fitted" : [
+        24.39,
+        16.23
+      ],
+      "method" : "fit",
+      "moved" : 1.4,
+      "n" : 3,
+      "sd" : 0.68,
+      "x" : 24.37,
+      "y" : 16.22
+    },
+    {
+      "correction" : -0.09,
+      "fitted" : [
+        -1.2,
+        -39.5
+      ],
+      "method" : "manual",
+      "moved" : 0,
+      "n" : 4,
+      "sd" : 0.6,
+      "x" : -1.2,
+      "y" : -39.41
+    },
+    {
+      "correction" : -0.21,
+      "fitted" : [
+        -12.45,
+        -57.63
+      ],
+      "method" : "fit",
+      "moved" : 0.69,
+      "n" : 5,
+      "sd" : 0.55,
+      "x" : -12.41,
+      "y" : -57.43
+    }
+  ],
+  "sourcePixelsPerMM" : 2.36
+}
