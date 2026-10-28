@@ -1,7 +1,7 @@
-// The 3D board: the card with its torn holes, the hardboard backer 3 mm behind it that
-// shows through them, a thin ring round the hole being checked, the studio's image-based
-// light and a raking light that casts shadows. The card's textures are drawn in tiles off
-// the main actor and handed to RealityKit with `TextureResource.replace(using:options:)`.
+// The 3D board: the card, slightly waved, with its cut edge and its torn holes, the
+// hardboard backer 3 mm behind it that shows through them and takes the card's soft shadow,
+// a thin ring round the hole being checked, the studio's image-based light and a raking
+// light that casts shadows. The card's textures are drawn in tiles off the main actor.
 
 import CoreGraphics
 import Foundation
@@ -22,10 +22,23 @@ actor BoardPainter {
         self.assets = assets
     }
 
-    /// The hardboard in the range photos' colour, round the card and, darker, in its shade
-    /// behind it.
-    func backer() throws -> (board: CGImage, shade: CGImage) {
-        (try Self.shaded(assets.backerAlbedo, to: assets.backerColour), try Self.shaded(assets.backerAlbedo, to: assets.backerShade))
+    /// The hardboard in the colour the range photos show through the holes.
+    func board() throws -> CGImage {
+        try Self.shaded(assets.backerAlbedo, to: assets.backerColour)
+    }
+
+    /// The card's soft shadow on the hardboard: under the card as dark as the range photos
+    /// show the board in its shade, against the board round it, in linear light.
+    func shadow() throws -> CGImage {
+        let linear = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
+        func luminance(_ colour: CGColor) throws -> Double {
+            guard let c = colour.converted(to: linear, intent: .defaultIntent, options: nil)?.components, c.count >= 3
+            else { throw BoardAssets.LoadError.unreadable("the hardboard's colour") }
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        }
+        let strength = 1 - (try luminance(assets.backerShade)) / max(1e-6, try luminance(assets.backerColour))
+        return try assets.sheet.shadow(strength: strength, softness: BoardSheet.shadowSoftness, offset: BoardSheet.shadowOffset,
+                                          margin: BoardSheet.shadowMargin, pixelsPerMM: 2)
     }
 
     /// The colour and normals of the card over `region` (a tile), with these holes.
@@ -40,7 +53,7 @@ actor BoardPainter {
     }
 
     /// The hardboard texture at another mean colour, multiplied in linear light so its grain
-    /// stays. Behind the card it is the card's shade, which image-based light can't cast.
+    /// stays.
     static func shaded(_ albedo: CGImage, to colour: CGColor) throws -> CGImage {
         let linear = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
         let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
@@ -210,10 +223,9 @@ public final class BoardScene {
             let images = try await painter.drawTile(region, holes: [])
             let textures = TileTextures(colour: try await TextureResource(image: images.colour, options: Self.options(.color)),
                                         normal: try await TextureResource(image: images.normal, options: Self.options(.normal)))
-            tiles.append(CardTile(region: region, mesh: try grid.mesh(index, segments: 1) { _ in 0 }, textures: textures,
+            tiles.append(CardTile(region: region, mesh: try grid.mesh(index, segments: 12, height: CardSurface.height), textures: textures,
                                   roughness: try await TextureResource(image: try await painter.roughness(region), options: Self.options(.scalar))))
         }
-        let backerImages = try await painter.backer()
         let studio = try await EnvironmentResource(equirectangular: assets.environment, options: .init(samplingQuality: .normal, compression: .none))
         let hardboard = (normal: try await TextureResource(image: assets.backerNormal, options: Self.options(.normal)),
                          roughness: try await TextureResource(image: assets.backerRoughness, options: Self.options(.scalar)))
@@ -226,7 +238,7 @@ public final class BoardScene {
         highlightEntity.components.set(DynamicLightShadowComponent(castsShadow: false))
 
         var board = PhysicallyBasedMaterial()
-        board.baseColor = .init(tint: .white, texture: .init(try await TextureResource(image: backerImages.board, options: Self.options(.color)),
+        board.baseColor = .init(tint: .white, texture: .init(try await TextureResource(image: try await painter.board(), options: Self.options(.color)),
                                                              sampler: Self.sampler(repeating: true)))
         board.normal = .init(texture: .init(hardboard.normal, sampler: Self.sampler(repeating: true)))
         board.roughness = .init(scale: 1, texture: .init(hardboard.roughness, sampler: Self.sampler(repeating: true)))
@@ -235,18 +247,31 @@ public final class BoardScene {
         board.textureCoordinateTransform = .init(scale: SIMD2(repeating: Self.backerSide / tile))
         let backer = ModelEntity(mesh: .generatePlane(width: Self.backerSide, height: Self.backerSide), materials: [board])
         backer.position.z = -0.003
-        // Behind the card the hardboard is in its shade: what the holes show.
-        var shaded = board
-        shaded.baseColor = .init(tint: .white, texture: .init(try await TextureResource(image: backerImages.shade, options: Self.options(.color)),
-                                                               sampler: Self.sampler(repeating: true)))
-        let card = assets.sheet.size
-        shaded.textureCoordinateTransform = .init(scale: SIMD2(Float(card.width), Float(card.height)) / 1000 / tile)
-        let shade = ModelEntity(mesh: .generatePlane(width: Float(card.width / 1000), height: Float(card.height / 1000)), materials: [shaded])
-        shade.position.z = -0.0029
+        // The card's soft shadow just over the hardboard, which image-based light can't cast:
+        // what the holes show, and a dark seam round the card.
+        var shadowMaterial = UnlitMaterial()
+        shadowMaterial.color = .init(tint: .white, texture: .init(try await TextureResource(image: try await painter.shadow(), options: Self.options(.color)),
+                                                                   sampler: Self.sampler(repeating: false)))
+        shadowMaterial.blending = .transparent(opacity: 1.0)
+        let shadowSize = assets.sheet.rect.insetBy(dx: -BoardSheet.shadowMargin, dy: -BoardSheet.shadowMargin).size
+        let shadow = ModelEntity(mesh: .generatePlane(width: Float(shadowSize.width / 1000), height: Float(shadowSize.height / 1000)), materials: [shadowMaterial])
+        shadow.position.z = -0.0029
+        shadow.components.set(DynamicLightShadowComponent(castsShadow: false))
+
+        // The card's cut edge: its stock, a little darker than the paper's face.
+        var stock = PhysicallyBasedMaterial()
+        let edgeColour = assets.paperColour.copy(alpha: 1).flatMap { colour -> CGColor? in
+            guard let c = colour.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components else { return nil }
+            return CGColor(srgbRed: c[0] * 0.82, green: c[1] * 0.82, blue: c[2] * 0.82, alpha: 1)
+        } ?? assets.paperColour
+        stock.baseColor = .init(tint: .white, texture: .init(try await TextureResource(image: try Self.swatch(edgeColour), options: Self.options(.color))))
+        stock.roughness = 0.95
+        stock.metallic = 0.0
+        let edge = ModelEntity(mesh: try assets.sheet.edge(thickness: BoardSheet.thickness, height: CardSurface.height), materials: [stock])
 
         let light = Entity()
         light.components.set(ImageBasedLightComponent(source: .single(studio), intensityExponent: Self.studioExposure))
-        for model in tiles.map(\.entity) + [backer, shade] {
+        for model in tiles.map(\.entity) + [backer, edge] {
             model.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light))
         }
         let rake = DirectionalLight()
@@ -259,8 +284,9 @@ public final class BoardScene {
         camera.position = [0, 0, Float(BoardPose.distance)]
 
         pivot.addChild(backer)
-        pivot.addChild(shade)
+        pivot.addChild(shadow)
         tiles.forEach { pivot.addChild($0.entity) }
+        pivot.addChild(edge)
         pivot.addChild(highlightEntity)
         root.addChild(pivot)
         root.addChild(light)
@@ -363,7 +389,12 @@ public final class BoardScene {
                 return
             }
         }
-        highlightEntity.position = SIMD3(Float(highlight.centre.x / 1000), Float(highlight.centre.y / 1000), 0.0003)
+        // On the waved face, a third of a millimetre out, turned to lie along it.
+        let p = highlight.centre, step = 0.5
+        let slope = SIMD2((CardSurface.height(at: Point(x: p.x + step, y: p.y)) - CardSurface.height(at: Point(x: p.x - step, y: p.y))) / (2 * step),
+                          (CardSurface.height(at: Point(x: p.x, y: p.y + step)) - CardSurface.height(at: Point(x: p.x, y: p.y - step))) / (2 * step))
+        highlightEntity.orientation = simd_quatf(from: [0, 0, 1], to: simd_normalize(SIMD3(Float(-slope.x), Float(-slope.y), 1)))
+        highlightEntity.position = SIMD3(Float(p.x / 1000), Float(p.y / 1000), Float((CardSurface.height(at: p) + 0.3) / 1000))
         highlightEntity.isEnabled = true
     }
 

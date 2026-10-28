@@ -1,6 +1,7 @@
 // The card's pose in front of the board's camera, and how a point in the view maps onto
 // the card and back. The camera never moves: it sits `distance` in front of the card's
-// centre looking down -z, so the raking light stays where it is while the card turns.
+// centre looking down -z, so the raking light stays where it is while the card turns. The
+// card is not quite flat: points map onto its slightly waved face.
 
 import CoreGraphics
 import simd
@@ -68,6 +69,8 @@ public struct BoardPose: Sendable, Hashable {
 
     /// The point on the card, mm from the target centre (y up), under `location` in a view of
     /// `size` (points, y down); nil where the ray runs along the card or the card is behind it.
+    /// The ray meets the card's plane, then, step by step, its waved face: each step moves
+    /// the point by the wave's slope times the last move, so four make it exact.
     public func cardPoint(at location: CGPoint, in size: CGSize) -> Point? {
         guard size.width > 0, size.height > 0 else { return nil }
         let aspect = size.width / size.height
@@ -77,7 +80,11 @@ public struct BoardPose: Sendable, Hashable {
         let origin = inverse * SIMD4(0, 0, Self.distance, 1)
         let along = inverse * SIMD4(direction, 0)
         guard abs(along.z) > 1e-12 else { return nil }
-        let s = -origin.z / along.z
+        var s = -origin.z / along.z
+        for _ in 0..<4 {
+            let height = CardSurface.height(at: Point(x: (origin.x + s * along.x) * 1000, y: (origin.y + s * along.y) * 1000)) / 1000
+            s = (height - origin.z) / along.z
+        }
         guard s > 0 else { return nil }
         return Point(x: (origin.x + s * along.x) * 1000, y: (origin.y + s * along.y) * 1000)
     }
@@ -87,7 +94,7 @@ public struct BoardPose: Sendable, Hashable {
         guard size.width > 0, size.height > 0 else { return nil }
         let aspect = size.width / size.height
         let t = tan(fieldOfView(aspect: aspect) / 2)
-        let world = transform * SIMD4(point.x / 1000, point.y / 1000, 0, 1)
+        let world = transform * SIMD4(point.x / 1000, point.y / 1000, CardSurface.height(at: point) / 1000, 1)
         let depth = Self.distance - world.z
         guard depth > 1e-9 else { return nil }
         let x = world.x / depth / (t * aspect)
@@ -100,7 +107,7 @@ public struct BoardPose: Sendable, Hashable {
         var pose = self
         pose.zoom = min(Self.zoomRange.upperBound, max(Self.zoomRange.lowerBound, zoom * factor))
         guard let anchor = cardPoint(at: location, in: size) else { return pose }
-        let held = transform * SIMD4(anchor.x / 1000, anchor.y / 1000, 0, 1)
+        let held = transform * SIMD4(anchor.x / 1000, anchor.y / 1000, CardSurface.height(at: anchor) / 1000, 1)
         let aspect = size.width / size.height
         let t = tan(pose.fieldOfView(aspect: aspect) / 2)
         let depth = Self.distance - held.z
@@ -126,6 +133,17 @@ public struct BoardPose: Sendable, Hashable {
         let metresPerPoint = 2 * tan(fieldOfView(aspect: size.width / size.height) / 2) * Self.distance / size.height
         pose.pan += SIMD2(translation.width, -translation.height) * metresPerPoint
         return pose
+    }
+}
+
+/// The card's slight wave: a card pinned to the board bows a little, its corners lifted about
+/// a millimetre toward you and a soft ripple across it.
+public enum CardSurface {
+    /// How far the card's face stands in front of its plane at `point` (mm, y up), in mm:
+    /// from -0.3 to 1.2 over a card, about a degree at its steepest.
+    public static func height(at point: Point) -> Double {
+        let (u, v) = (point.x / 130, point.y / 130)
+        return 0.75 * (u * u + 0.8 * v * v) + 0.3 * sin(2.3 * u + 0.6) * cos(1.8 * v - 0.4) - 0.35
     }
 }
 

@@ -259,6 +259,35 @@ struct BoardSceneTests {
         #expect(beside.allSatisfy { abs($0 - onJoin) < 0.02 }, "the join is \(onJoin), beside it \(beside)")
     }
 
+    @Test("turned and close, the card shows its cut edge, and it shades the board round it")
+    func edgeAndShadow() async throws {
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
+        let side = 800
+        let size = CGSize(width: side, height: side)
+        scene.viewSize = size
+        // The right edge turned toward the camera, in the middle of the view.
+        let edge = BoardPrint.cardWidth / 2
+        scene.target = BoardPose(pitch: 0.15, yaw: -0.55, zoom: 6, pan: SIMD2(-0.126, -0.01))
+        scene.settle()
+        let image = try await render(scene, side: side)
+        Attachment.record(image, named: "board-edge", as: .png)
+        #expect(scene.failure == nil)
+        /// The lightness under a point of the board's plane, 3 mm behind the card's.
+        func board(_ x: Double, _ y: Double) throws -> Double {
+            let world = scene.pose.transform * SIMD4(x / 1000, y / 1000, -0.003, 1)
+            let depth = BoardPose.distance - world.z
+            let t = tan(scene.pose.fieldOfView(aspect: 1) / 2)
+            let p = CGPoint(x: (world.x / depth / t + 1) / 2 * Double(side), y: (1 - world.y / depth / t) / 2 * Double(side))
+            try #require((0..<Double(side)).contains(p.x) && (0..<Double(side)).contains(p.y))
+            return luminance(image, at: p)
+        }
+        // Beside the card the board lies in its shadow; 18 mm out, six times the shadow's
+        // softness, it is lit.
+        let near = try (0..<5).map { try board(edge + 2.5, Double($0) * 4) }.reduce(0, +) / 5
+        let far = try (0..<5).map { try board(edge + 18, Double($0) * 4) }.reduce(0, +) / 5
+        #expect(near < 0.85 * far, "the board beside the card is \(near), 18 mm out \(far)")
+    }
+
     @Test("close up, a hole in the black shows its torn white fibre against the ink")
     func closeUp() async throws {
         let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)

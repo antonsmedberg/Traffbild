@@ -14,8 +14,12 @@ struct BoardPoseTests {
     func straight() throws {
         let centre = try #require(BoardPose.straight.cardPoint(at: CGPoint(x: 195, y: 195), in: view))
         #expect(abs(centre.x) < 1e-9 && abs(centre.y) < 1e-9)
+        // The card's plane fills the height with 5 % to spare; its waved edge, at most 1.2 mm
+        // nearer the camera, shows a tenth of a point further out at most.
+        let reach = tan(BoardPose.straight.fieldOfView(aspect: 1) / 2) * BoardPose.distance * 1000
+        #expect(abs(reach - BoardPrint.cardHeight / 2 * 1.05) < 1e-9)
         let top = try #require(BoardPose.straight.viewPoint(of: Point(x: 0, y: BoardPrint.cardHeight / 2), in: view))
-        #expect(abs(top.y - 195 * (1 - 1 / 1.05)) < 1e-6)
+        #expect(abs(top.y - 195 * (1 - 1 / 1.05)) < 0.1)
     }
 
     @Test("view points and card points map onto each other at any tilt, zoom and pan (seeded)")
@@ -49,7 +53,9 @@ struct BoardPoseTests {
         let point = Point(x: 20, y: -35)
         let before = try #require(pose.viewPoint(of: point, in: view))
         let after = try #require(pose.panned(by: CGSize(width: 40, height: -25), in: view).viewPoint(of: point, in: view))
-        #expect(abs(after.x - before.x - 40) < 1e-6 && abs(after.y - before.y + 25) < 1e-6)
+        // Measured on the card's plane: a point the wave lifts toward the camera moves a
+        // fraction of a percent further.
+        #expect(abs(after.x - before.x - 40) < 40 * 0.002 && abs(after.y - before.y + 25) < 25 * 0.002)
     }
 
     @Test("tilt stops at 40 degrees and zoom at 1 and 8; easing gets there")
