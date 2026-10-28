@@ -64,6 +64,7 @@ struct ShootTab: View {
                         ScoreStrip(cells: shots.cells(caliber: caliber))
                         ShootButtons(count: card.count, fire: fire, undo: undo, newBoard: newBoard, save: save)
                         QuickVerdict(points: shots.map(\.point), caliber: caliber)
+                        NextSeries(points: shots.map(\.point), caliber: caliber)
                         if let savedAt {
                             Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
                                 .font(.footnote)
@@ -302,6 +303,29 @@ struct QuickVerdict: View {
     }
 }
 
+/// "Nästa serie": the total the next five shots most likely make if they spread round the
+/// same centre as these, and the band 8 series in 10 land in (exact, from the fitted spread).
+struct NextSeries: View {
+    let points: [Point]
+    let caliber: Double
+
+    var body: some View {
+        if points.count >= 3, let fit = fitModel([points]) {
+            let next = scoreDistribution(ShooterModel(sigma: fit.sigma, aspect: fit.aspect, bias: fit.bias), caliber: caliber)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Nästa serie")
+                    .font(.subheadline.weight(.semibold))
+                Text("\(next.median)")
+                    .font(.display(.title3))
+                Text("8 av 10 mellan \(next.p10) och \(next.p90)")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.muted)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 /// The active profile and distance, for simulated shots.
 struct ProfileMenu: View {
     let profiles: [Profile]
@@ -346,6 +370,11 @@ struct ProfileMenu: View {
         QuickVerdict(points: DemoData.laneNineteen.map(\.point), caliber: 5.6)
     }
     .padding()
+}
+
+#Preview("Nästa serie") {
+    NextSeries(points: DemoData.laneNineteen.map(\.point), caliber: 5.6)
+        .padding()
 }
 
 #Preview("Profilmeny") {
