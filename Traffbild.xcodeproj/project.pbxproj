@@ -1,0 +1,504 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04ABB9257B420FE8427F9867 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D09ABC2F6B760A5BA906DCCC /* Theme.swift */; };
+		0C0D33DDA2A45C3BB607534F /* PhotoSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */; };
+		19D86880B9CF9246302300A4 /* TargetCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */; };
+		1B0B935EA862E11157806E3D /* ShootTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */; };
+		21257DA07DEA41E7380D13E7 /* SimulateTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BA409545F835886C10904C /* SimulateTab.swift */; };
+		7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */; };
+		88513EE26AD46EEFDDD2E0CF /* TraffbildCore in Frameworks */ = {isa = PBXBuildFile; productRef = 729BA86066839F06A18CCFEE /* TraffbildCore */; };
+		88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD13D47656EC4A0541896803 /* PhotoTab.swift */; };
+		9106B1BBBC1BF01ED15B2DBB /* LearnTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84ACEF79E79B9997C95A963 /* LearnTab.swift */; };
+		A7E538762154AC0A315D9479 /* TraffbildApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */; };
+		BCDFB92C15D3DDE1B60D9B34 /* AnalysisTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927A08DB6EAD4C41C0E64C1E /* AnalysisTab.swift */; };
+		D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7360551A781835D33920266F /* Models.swift */; };
+		D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */; };
+		E49BD48A6422ED7157F1E034 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DDB4A10987B9BB9ABC455540 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B312BB434FE7CF31E4712CA8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 826359AEDDB0F4FDFA1296C4;
+			remoteInfo = Traffbild;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		09BEBA12CC9664732F6DC2B5 /* TraffbildCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TraffbildCore; path = Packages/TraffbildCore; sourceTree = SOURCE_ROOT; };
+		1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetCanvas.swift; sourceTree = "<group>"; };
+		437E5D3E2F4BA3EE489B3861 /* TraffbildUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TraffbildUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShootTab.swift; sourceTree = "<group>"; };
+		48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoSession.swift; sourceTree = "<group>"; };
+		64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAuditTests.swift; sourceTree = "<group>"; };
+		6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreStrip.swift; sourceTree = "<group>"; };
+		7360551A781835D33920266F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		869E8F809D4558C7605E5B8C /* Traffbild.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Traffbild.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		927A08DB6EAD4C41C0E64C1E /* AnalysisTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisTab.swift; sourceTree = "<group>"; };
+		96BA409545F835886C10904C /* SimulateTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulateTab.swift; sourceTree = "<group>"; };
+		D09ABC2F6B760A5BA906DCCC /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		E84ACEF79E79B9997C95A963 /* LearnTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnTab.swift; sourceTree = "<group>"; };
+		F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Exempeltavla.jpg; sourceTree = "<group>"; };
+		F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraffbildApp.swift; sourceTree = "<group>"; };
+		FD13D47656EC4A0541896803 /* PhotoTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoTab.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C9E201529BEA65BDD723E617 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				88513EE26AD46EEFDDD2E0CF /* TraffbildCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0F26FE13511C294A1D497DF2 = {
+			isa = PBXGroup;
+			children = (
+				ED9A6D576F696616FD0CBC4C /* Packages */,
+				3449C9FD0811F277B4A9001A /* Traffbild */,
+				8D536DFD7D1E13D8A41AD309 /* TraffbildUITests */,
+				58DC8279424BA969267D18DB /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		3449C9FD0811F277B4A9001A /* Traffbild */ = {
+			isa = PBXGroup;
+			children = (
+				927A08DB6EAD4C41C0E64C1E /* AnalysisTab.swift */,
+				E84ACEF79E79B9997C95A963 /* LearnTab.swift */,
+				7360551A781835D33920266F /* Models.swift */,
+				48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */,
+				FD13D47656EC4A0541896803 /* PhotoTab.swift */,
+				6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */,
+				43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */,
+				96BA409545F835886C10904C /* SimulateTab.swift */,
+				1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */,
+				D09ABC2F6B760A5BA906DCCC /* Theme.swift */,
+				F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */,
+				B7C5A8D1FFD807F620EE6CAB /* Resources */,
+			);
+			path = Traffbild;
+			sourceTree = "<group>";
+		};
+		58DC8279424BA969267D18DB /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				869E8F809D4558C7605E5B8C /* Traffbild.app */,
+				437E5D3E2F4BA3EE489B3861 /* TraffbildUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		8D536DFD7D1E13D8A41AD309 /* TraffbildUITests */ = {
+			isa = PBXGroup;
+			children = (
+				64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */,
+			);
+			path = TraffbildUITests;
+			sourceTree = "<group>";
+		};
+		B7C5A8D1FFD807F620EE6CAB /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		ED9A6D576F696616FD0CBC4C /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				09BEBA12CC9664732F6DC2B5 /* TraffbildCore */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		826359AEDDB0F4FDFA1296C4 /* Traffbild */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8EA092EB12BB37FFCBE22A22 /* Build configuration list for PBXNativeTarget "Traffbild" */;
+			buildPhases = (
+				47999377882DA1A01A8598B3 /* Sources */,
+				1597C7745422683C4C4A5C5A /* Resources */,
+				C9E201529BEA65BDD723E617 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Traffbild;
+			packageProductDependencies = (
+				729BA86066839F06A18CCFEE /* TraffbildCore */,
+			);
+			productName = Traffbild;
+			productReference = 869E8F809D4558C7605E5B8C /* Traffbild.app */;
+			productType = "com.apple.product-type.application";
+		};
+		92714B662FF5C4E01E630328 /* TraffbildUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3DE3534F85FDB3542392B174 /* Build configuration list for PBXNativeTarget "TraffbildUITests" */;
+			buildPhases = (
+				F6A9A104EC88D9363DD0A00B /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				03B6E369E69B64229B12C9FB /* PBXTargetDependency */,
+			);
+			name = TraffbildUITests;
+			packageProductDependencies = (
+			);
+			productName = TraffbildUITests;
+			productReference = 437E5D3E2F4BA3EE489B3861 /* TraffbildUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B312BB434FE7CF31E4712CA8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					826359AEDDB0F4FDFA1296C4 = {
+						DevelopmentTeam = D54W2V5C5T;
+					};
+					92714B662FF5C4E01E630328 = {
+						DevelopmentTeam = D54W2V5C5T;
+						TestTargetID = 826359AEDDB0F4FDFA1296C4;
+					};
+				};
+			};
+			buildConfigurationList = D10CCF0DCE893118B962EB75 /* Build configuration list for PBXProject "Traffbild" */;
+			developmentRegion = sv;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				sv,
+			);
+			mainGroup = 0F26FE13511C294A1D497DF2;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				13E7508ADFBDB636E4441518 /* XCLocalSwiftPackageReference "Packages/TraffbildCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 58DC8279424BA969267D18DB /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				826359AEDDB0F4FDFA1296C4 /* Traffbild */,
+				92714B662FF5C4E01E630328 /* TraffbildUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1597C7745422683C4C4A5C5A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		47999377882DA1A01A8598B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCDFB92C15D3DDE1B60D9B34 /* AnalysisTab.swift in Sources */,
+				9106B1BBBC1BF01ED15B2DBB /* LearnTab.swift in Sources */,
+				D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */,
+				0C0D33DDA2A45C3BB607534F /* PhotoSession.swift in Sources */,
+				88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */,
+				D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */,
+				1B0B935EA862E11157806E3D /* ShootTab.swift in Sources */,
+				21257DA07DEA41E7380D13E7 /* SimulateTab.swift in Sources */,
+				19D86880B9CF9246302300A4 /* TargetCanvas.swift in Sources */,
+				04ABB9257B420FE8427F9867 /* Theme.swift in Sources */,
+				A7E538762154AC0A315D9479 /* TraffbildApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F6A9A104EC88D9363DD0A00B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E49BD48A6422ED7157F1E034 /* AccessibilityAuditTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		03B6E369E69B64229B12C9FB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 826359AEDDB0F4FDFA1296C4 /* Traffbild */;
+			targetProxy = DDB4A10987B9BB9ABC455540 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2DB66CBD30DE17E01B182763 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.antonsmedberg.traffbild.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Traffbild;
+			};
+			name = Release;
+		};
+		36AB9E0E1772DCF175F0523D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = D54W2V5C5T;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		43EE8D0EF5A86EB2846598ED /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.antonsmedberg.traffbild.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Traffbild;
+			};
+			name = Debug;
+		};
+		89B83D221079657E5D3DCC7A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = D54W2V5C5T;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		97BFE752BE98D7B927C4C796 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.antonsmedberg.traffbild;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B122488A98534AFA1537C0E9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.antonsmedberg.traffbild;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3DE3534F85FDB3542392B174 /* Build configuration list for PBXNativeTarget "TraffbildUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				43EE8D0EF5A86EB2846598ED /* Debug */,
+				2DB66CBD30DE17E01B182763 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8EA092EB12BB37FFCBE22A22 /* Build configuration list for PBXNativeTarget "Traffbild" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				97BFE752BE98D7B927C4C796 /* Debug */,
+				B122488A98534AFA1537C0E9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D10CCF0DCE893118B962EB75 /* Build configuration list for PBXProject "Traffbild" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				89B83D221079657E5D3DCC7A /* Debug */,
+				36AB9E0E1772DCF175F0523D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		13E7508ADFBDB636E4441518 /* XCLocalSwiftPackageReference "Packages/TraffbildCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/TraffbildCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		729BA86066839F06A18CCFEE /* TraffbildCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TraffbildCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B312BB434FE7CF31E4712CA8 /* Project object */;
+}

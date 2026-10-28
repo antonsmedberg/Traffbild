@@ -43,8 +43,24 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.antonsmedberg.traffbild
         TARGETED_DEVICE_FAMILY: "1"
 
+  TraffbildUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TraffbildUITests
+    dependencies:
+      - target: Traffbild
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.antonsmedberg.traffbild.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   Traffbild:
     build:
       targets:
         Traffbild: all
+    test:
+      targets:
+        - TraffbildUITests
