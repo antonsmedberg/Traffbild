@@ -54,9 +54,10 @@ The interface is Swedish.
   touching holes masked, the local ring correction and each hole's sd).
   It also has the SPEC v5 score check: each hole's margin to its line and to
   the next one in, and the sequence tracker for recordings: each frame locked
-  onto the card at a reduced size, lined up with the card as last accepted, a
-  compact change that holds for three frames counted as a hole and placed by its
-  opening's edge. A card so small in the frame that a hole is under 4 pixels
+  onto the card at a reduced size (on the black's edge, or on the printed rings
+  where a scope's eyepiece hides the edge), lined up with the card as last
+  accepted, a compact change that holds for three frames counted as a hole and
+  placed by its opening's edge. A card so small in the frame that a hole is under 4 pixels
   across is followed, but nothing on it is counted (the app asks to zoom in).
 - `Packages/TraffbildCore/Sources/TraffbildBoard`: the 3D board. The card's
   textures are drawn with Core Graphics in millimetres, in 4 x 4 tiles at 16 px/mm
@@ -102,6 +103,15 @@ holes and series totals:
 ```sh
 cd Packages/TraffbildCore && TRAFFBILD_SEQUENCES=~/Developer/Sandbox/skjuttavla/Exports/dataset/sequences/sample \
   swift test -c release -Xswiftc -enable-testing --filter evaluation
+```
+
+App unit tests (Swift Testing, in the app on a simulator): following shots from
+a recording or the camera, stopped or started again while it waits.
+
+```sh
+xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -collect-test-diagnostics never -only-testing:TraffbildTests
 ```
 
 Accessibility audit (UI tests, simulator; one test per tab, and the hole check
