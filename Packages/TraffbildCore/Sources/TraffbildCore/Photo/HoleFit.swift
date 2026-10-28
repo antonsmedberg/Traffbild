@@ -140,50 +140,31 @@ func fitDisc(_ evidence: UnsafeBufferPointer<Double>, width w: Int, start: (x: D
     return (start.x + Double(best.dx) + max(-0.5, min(0.5, ox)), start.y + Double(best.dy) + max(-0.5, min(0.5, oy)), best.score)
 }
 
-/// A straightened photo ready for its holes to be measured: the evidence of change per
-/// pixel, and every printed ring's position along each ray, for the local correction.
-public struct PhotoMeasurement: Sendable {
+/// Where every printed ring lies along each ray of a straightened card, for correcting a
+/// hole's centre through the rings beside it.
+struct PrintedRings: Sendable {
     /// Ring line middles as printed (mm) for each ring the correction reads.
     static let nominal: [(radius: Double, centre: Double)] = [(12.5, 12.375), (25, 24.875), (50, 49.875), (75, 74.875), (100, 100), (125, 124.825)]
-    /// A disc fit scoring under this found too little: the hole keeps its given position.
-    static let weakScore = 0.15
-    /// The sd of a hand-placed position, mm.
-    public static let manualSD = 0.6
 
-    public let rectified: Rectified
-    /// Bullet diameter, mm.
-    public let caliber: Double
-    /// Per pixel, how far it differs from its ring, 0-1 at half the ink-to-card contrast.
-    let evidence: [Double]
     let rays: [[(angle: Double, radius: Double, x: Double, y: Double)]]
     let global: [Double?]
 
-    public init(_ rectified: Rectified, caliber: Double) {
-        self.rectified = rectified
-        self.caliber = caliber
-        let card = rectified.card
-        let contrast = rectified.cardLevel - rectified.ink
-        evidence = deviations(card, pixelsPerMM: rectified.pixelsPerMM, maxRadiusMM: 130, figures: true)
-            .map { min(1, abs($0) / (0.5 * contrast)) }
+    init(_ rectified: Rectified) {
         rays = Self.nominal.map { ring in
-            ringPoints(card, radius: ring.radius, pixelsPerMM: rectified.pixelsPerMM, ink: rectified.ink, paper: rectified.cardLevel)
+            ringPoints(rectified.card, radius: ring.radius, pixelsPerMM: rectified.pixelsPerMM, ink: rectified.ink, paper: rectified.cardLevel)
                 .map { (angle: atan2($0.y, $0.x), radius: hypot($0.x, $0.y), x: $0.x, y: $0.y) }
         }
-        // Each ring's position over the whole photo, to fall back on where holes have torn it locally.
+        // Each ring's position over the whole card, to fall back on where holes have torn it locally.
         global = rays.map { points in
             let sorted = points.map(\.radius).sorted()
             return sorted.count >= 20 ? sorted[sorted.count / 2] : nil
         }
     }
 
-    private var pixelsPerMM: Double { rectified.pixelsPerMM }
-    private var width: Int { rectified.card.width }
-    private var centrePixel: Double { Double(width) / 2 }
-    private var discRadius: Double { caliber / 2 * pixelsPerMM }
-
     /// A hole's centre corrected through the printed rings beside it (mm, y down): the
-    /// rings' local radii map its radius onto the printed one, piecewise linearly.
-    func corrected(_ p: (x: Double, y: Double)) -> (x: Double, y: Double, correction: Double) {
+    /// rings' local radii, read clear of the hole (`holeRadius`), map its radius onto the
+    /// printed one, piecewise linearly.
+    func corrected(_ p: (x: Double, y: Double), holeRadius: Double) -> (x: Double, y: Double, correction: Double) {
         let rh = hypot(p.x, p.y), th = atan2(p.y, p.x)
         guard rh > 1 else { return (p.x, p.y, 0) }
         var pairs: [(measured: Double, nominal: Double)] = [(0, 0)]  // the centre stays the centre
@@ -191,7 +172,7 @@ public struct PhotoMeasurement: Sendable {
             guard let whole = global[k] else { continue }
             var local = whole
             for width in [8.0, 20.0] {
-                let near = rays[k].filter { abs(remainder($0.angle - th, 2 * .pi)) < width * .pi / 180 && hypot($0.x - p.x, $0.y - p.y) > caliber / 2 + 2 }
+                let near = rays[k].filter { abs(remainder($0.angle - th, 2 * .pi)) < width * .pi / 180 && hypot($0.x - p.x, $0.y - p.y) > holeRadius + 2 }
                 if near.count >= 5 {
                     let sorted = near.map(\.radius).sorted()
                     local = sorted[sorted.count / 2]
@@ -207,6 +188,41 @@ public struct PhotoMeasurement: Sendable {
         let (a, b) = upper == 0 ? (pairs[0], pairs[1]) : (pairs[upper - 1], pairs[upper])
         let mapped = a.nominal + (rh - a.measured) * (b.measured == a.measured ? 1 : (b.nominal - a.nominal) / (b.measured - a.measured))
         return (p.x * mapped / rh, p.y * mapped / rh, mapped - rh)
+    }
+}
+
+/// A straightened photo ready for its holes to be measured: the evidence of change per
+/// pixel, and the printed rings, for the local correction.
+public struct PhotoMeasurement: Sendable {
+    /// A disc fit scoring under this found too little: the hole keeps its given position.
+    static let weakScore = 0.15
+    /// The sd of a hand-placed position, mm.
+    public static let manualSD = 0.6
+
+    public let rectified: Rectified
+    /// Bullet diameter, mm.
+    public let caliber: Double
+    /// Per pixel, how far it differs from its ring, 0-1 at half the ink-to-card contrast.
+    let evidence: [Double]
+    let rings: PrintedRings
+
+    public init(_ rectified: Rectified, caliber: Double) {
+        self.rectified = rectified
+        self.caliber = caliber
+        let contrast = rectified.cardLevel - rectified.ink
+        evidence = deviations(rectified.card, pixelsPerMM: rectified.pixelsPerMM, maxRadiusMM: 130, figures: true)
+            .map { min(1, abs($0) / (0.5 * contrast)) }
+        rings = PrintedRings(rectified)
+    }
+
+    private var pixelsPerMM: Double { rectified.pixelsPerMM }
+    private var width: Int { rectified.card.width }
+    private var centrePixel: Double { Double(width) / 2 }
+    private var discRadius: Double { caliber / 2 * pixelsPerMM }
+
+    /// A hole's centre corrected through the printed rings beside it (mm, y down).
+    func corrected(_ p: (x: Double, y: Double)) -> (x: Double, y: Double, correction: Double) {
+        rings.corrected(p, holeRadius: caliber / 2)
     }
 
     /// Fits a hole at each start (mm, y up): two rounds, each hole with the others masked
@@ -264,6 +280,6 @@ public struct PhotoMeasurement: Sendable {
     }
 }
 
-private func round2(_ value: Double) -> Double {
+func round2(_ value: Double) -> Double {
     (value * 100).rounded() / 100
 }

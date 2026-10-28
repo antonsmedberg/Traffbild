@@ -1,0 +1,55 @@
+{
+ "mode": "range",
+ "fps": 10,
+ "caliber": 9,
+ "sheet": "centre-gesab",
+ "cardSize": [
+  252,
+  259
+ ],
+ "name": "range-001-start",
+ "frames": 120,
+ "size": [
+  640,
+  360
+ ],
+ "holes": [
+  {
+   "id": 1,
+   "mm": [
+    9.245,
+    7.659
+   ],
+   "value": 10,
+   "innerTen": true,
+   "kind": "group",
+   "fired": 16,
+   "firstSeen": 16
+  },
+  {
+   "id": 2,
+   "mm": [
+    -2.255,
+    6.588
+   ],
+   "value": 10,
+   "innerTen": true,
+   "kind": "group",
+   "fired": 39,
+   "firstSeen": 39
+  },
+  {
+   "id": 3,
+   "mm": [
+    10.093,
+    4.045
+   ],
+   "value": 10,
+   "innerTen": true,
+   "kind": "group",
+   "fired": 87,
+   "firstSeen": 87
+  }
+ ],
+ "source": "The data helper's Exports/dataset/sequences/sample/range-001 (scripts/blender/sequences.py): its first 12 s, scaled to 640 x 360; homographies and pixelsPerMM halved to match"
+}

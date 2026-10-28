@@ -210,22 +210,34 @@ func fitRefinement(_ sets: [(radius: Double, points: [(x: Double, y: Double)])])
 }
 
 /// Draws the photo through the affine frame, the first-order perspective (`centre`) and
-/// the plane correction (`refine`): every output pixel is a true target position.
+/// the plane correction (`refine`): every output pixel is a true target position. The output
+/// is centred on the target, or on `offset` (mm, y down) for a window round a hole.
 func straighten(_ photo: Bitmap, size: Int, affine: CGAffineTransform, centre: (dx: Double, dy: Double), pixelsPerMM: Double,
-                refine: Refinement = .identity) -> Bitmap {
+                refine: Refinement = .identity, offset: (x: Double, y: Double) = (0, 0)) -> Bitmap {
     var out = Bitmap(width: size, height: size)
     let toPhoto = affine.inverted()
     let half = Double(size) / 2
     let g = (x: centre.dx / 1e4, y: centre.dy / 1e4)
     let (width, height) = (photo.width, photo.height)
+    // `Refinement.inverse` and `CGPoint.applying` written out, in the same order: this loop
+    // runs once per output pixel, and a frame of a recording needs it every time.
+    let r = refine.p
+    let (rg0, rg1) = (r[5] / 1000, r[6] / 1000)
+    let (ta, tb, tc, td, tx, ty) = (toPhoto.a, toPhoto.b, toPhoto.c, toPhoto.d, toPhoto.tx, toPhoto.ty)
     photo.data.withUnsafeBufferPointer { source in
         out.data.withUnsafeMutableBufferPointer { target in
             for row in 0..<size {
+                let oy = (Double(row) + 0.5 - half) / pixelsPerMM + offset.y
                 for col in 0..<size {
-                    let t = refine.inverse((x: (Double(col) + 0.5 - half) / pixelsPerMM, y: (Double(row) + 0.5 - half) / pixelsPerMM))
+                    let ox = (Double(col) + 0.5 - half) / pixelsPerMM + offset.x
+                    let m00 = 1 + r[0] - ox * rg0, m01 = r[1] - ox * rg1
+                    let m10 = r[1] - oy * rg0, m11 = 1 + r[2] - oy * rg1
+                    let rx = ox - r[3], ry = oy - r[4]
+                    let det = m00 * m11 - m01 * m10
+                    let t = (x: (m11 * rx - m01 * ry) / det, y: (m00 * ry - m10 * rx) / det)
                     let d = 1 + g.x * t.x + g.y * t.y
-                    let a = CGPoint(x: half + (t.x + centre.dx) / d * pixelsPerMM - 0.5, y: half + (t.y + centre.dy) / d * pixelsPerMM - 0.5)
-                    let p = a.applying(toPhoto)
+                    let ax = half + (t.x + centre.dx) / d * pixelsPerMM - 0.5, ay = half + (t.y + centre.dy) / d * pixelsPerMM - 0.5
+                    let p = (x: ta * ax + tc * ay + tx, y: tb * ax + td * ay + ty)
                     // Bilinear RGBA, as Bitmap.rgba in the script.
                     let x0 = Int(p.x.rounded(.down)), y0 = Int(p.y.rounded(.down))
                     guard x0 >= 0, y0 >= 0, x0 + 1 < width, y0 + 1 < height else { continue }
@@ -291,6 +303,22 @@ public func pixels(of photo: CIImage, with context: CIContext) throws -> Bitmap 
     try render(photo, photo.extent, with: context)
 }
 
+/// The affine frame that takes the black disk's ellipse in the photo (pixels, y down) back
+/// to the 100 mm circle, turned by `turn`, in a `size`-pixel square at `pixelsPerMM`.
+func diskFrame(_ e: PixelEllipse, turn: Double, pixelsPerMM: Double, size: Int) -> CGAffineTransform {
+    CGAffineTransform(translationX: -e.center.x, y: -e.center.y)
+        .concatenating(CGAffineTransform(rotationAngle: -e.angle))
+        .concatenating(CGAffineTransform(scaleX: Target.blackRadius / e.a * pixelsPerMM, y: Target.blackRadius / e.b * pixelsPerMM))
+        .concatenating(CGAffineTransform(rotationAngle: turn))
+        .concatenating(CGAffineTransform(translationX: Double(size) / 2, y: Double(size) / 2))
+}
+
+/// The turn to start from: the photo's up as the card's up.
+func uprightTurn(_ e: PixelEllipse) -> Double {
+    let up = CGPoint(x: 0, y: -1).applying(CGAffineTransform(rotationAngle: -e.angle).concatenating(CGAffineTransform(scaleX: 1 / e.a, y: 1 / e.b)))
+    return -Double.pi / 2 - atan2(up.y, up.x)
+}
+
 public func rectify(_ photo: CIImage, raw: Bitmap, hint: PhotoHint, pixelsPerMM: Double = 8, frame: Double = 280,
                     with context: CIContext) throws -> Rectified {
     let found = try blackEllipse(in: raw, hint: hint)
@@ -298,14 +326,9 @@ public func rectify(_ photo: CIImage, raw: Bitmap, hint: PhotoHint, pixelsPerMM:
     // The ellipse back to the 100 mm circle; the turn that remains comes from the figures.
     let size = Int(frame * pixelsPerMM)
     func map(_ turn: Double) -> CGAffineTransform {
-        CGAffineTransform(translationX: -e.center.x, y: -e.center.y)
-            .concatenating(CGAffineTransform(rotationAngle: -e.angle))
-            .concatenating(CGAffineTransform(scaleX: Target.blackRadius / e.a * pixelsPerMM, y: Target.blackRadius / e.b * pixelsPerMM))
-            .concatenating(CGAffineTransform(rotationAngle: turn))
-            .concatenating(CGAffineTransform(translationX: Double(size) / 2, y: Double(size) / 2))
+        diskFrame(e, turn: turn, pixelsPerMM: pixelsPerMM, size: size)
     }
-    let up = CGPoint(x: 0, y: -1).applying(CGAffineTransform(rotationAngle: -e.angle).concatenating(CGAffineTransform(scaleX: 1 / e.a, y: 1 / e.b)))
-    var turn = -Double.pi / 2 - atan2(up.y, up.x)  // start with the photo's up as the card's up
+    var turn = uprightTurn(e)
     let (ink, cardLevel) = levels(raw, around: e.center, radius: (e.a * e.b).squareRoot())
     var card = try resample(photo, map(turn), width: size, height: size, with: context)
     for _ in 0..<3 {

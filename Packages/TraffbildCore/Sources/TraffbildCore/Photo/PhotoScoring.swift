@@ -19,6 +19,31 @@ public struct PhotoSource: Sendable {
     }
 }
 
+/// `count` centres for a patch's points (mm) by k-means, seeded with points far apart.
+func clusterCentres(_ points: [Point], count: Int) -> [Point] {
+    guard let first = points.first, count > 1 else { return points.isEmpty ? [] : [mean(points)] }
+    var centres = [first]
+    while centres.count < count {
+        let next = points.max { a, b in
+            centres.map { hypot($0.x - a.x, $0.y - a.y) }.min()! < centres.map { hypot($0.x - b.x, $0.y - b.y) }.min()!
+        }!
+        centres.append(next)
+    }
+    for _ in 0..<15 {
+        var sums = [(x: Double, y: Double, n: Double)](repeating: (0, 0, 0), count: count)
+        for p in points {
+            let k = (0..<count).min { hypot(centres[$0].x - p.x, centres[$0].y - p.y) < hypot(centres[$1].x - p.x, centres[$1].y - p.y) }!
+            sums[k] = (sums[k].x + p.x, sums[k].y + p.y, sums[k].n + 1)
+        }
+        centres = sums.enumerated().map { $0.element.n > 0 ? Point(x: $0.element.x / $0.element.n, y: $0.element.y / $0.element.n) : centres[$0.offset] }
+    }
+    return centres
+}
+
+private func mean(_ points: [Point]) -> Point {
+    Point(x: points.reduce(0) { $0 + $1.x } / Double(points.count), y: points.reduce(0) { $0 + $1.y } / Double(points.count))
+}
+
 /// A photo read: the straightened card and the holes found in it.
 public struct PhotoAnalysis: Sendable {
     public let hint: PhotoHint
@@ -69,22 +94,7 @@ extension PhotoMeasurement {
             let xs = points.map(\.x), ys = points.map(\.y)
             let extent = max(xs.max()! - xs.min()!, ys.max()! - ys.min()!)
             let count = min(6, max(1, Int((area / (0.6 * single)).rounded()), min(Int(area / (0.25 * single)), Int((extent / (1.1 * caliber)).rounded()))))
-            var centres = [points[0]]
-            while centres.count < count {
-                let next = points.max { a, b in
-                    centres.map { hypot($0.x - a.x, $0.y - a.y) }.min()! < centres.map { hypot($0.x - b.x, $0.y - b.y) }.min()!
-                }!
-                centres.append(next)
-            }
-            for _ in 0..<15 {
-                var sums = [(x: Double, y: Double, n: Double)](repeating: (0, 0, 0), count: count)
-                for p in points {
-                    let k = (0..<count).min { hypot(centres[$0].x - p.x, centres[$0].y - p.y) < hypot(centres[$1].x - p.x, centres[$1].y - p.y) }!
-                    sums[k] = (sums[k].x + p.x, sums[k].y + p.y, sums[k].n + 1)
-                }
-                centres = sums.enumerated().map { $0.element.n > 0 ? Point(x: $0.element.x / $0.element.n, y: $0.element.y / $0.element.n) : centres[$0.offset] }
-            }
-            found += centres
+            found += clusterCentres(points, count: count)
         }
         return found
     }
