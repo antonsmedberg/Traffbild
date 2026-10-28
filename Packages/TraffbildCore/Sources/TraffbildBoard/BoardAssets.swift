@@ -135,6 +135,14 @@ public struct BoardAssets: Sendable {
         let cell = family[((variant % family.count) + family.count) % family.count]
         return (cell, caliber / cell.caliber)
     }
+
+    /// The atlas cell a hole is stamped from, and the square it covers on the card (mm):
+    /// everything the hole changes lies inside it.
+    func stamp(for hole: BoardHole) -> (cell: Cell, rect: CGRect) {
+        let (cell, scale) = cell(caliber: hole.caliber, variant: hole.variant)
+        let side = cellSize * scale
+        return (cell, CGRect(x: hole.centre.x - side / 2, y: hole.centre.y - side / 2, width: side, height: side))
+    }
 }
 
 /// The parts of `manifest.json` the app reads.

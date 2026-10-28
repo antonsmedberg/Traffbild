@@ -1,7 +1,7 @@
 // The card's textures, drawn on the CPU with Core Graphics in millimetres (x right, y up,
-// from the target centre): the tiled paper, the print, and each hole stamped from the
-// atlas the way the manifest says (marks source-over, the opening destination-out, the
-// torn fibre's normals source-over on the paper's).
+// from the target centre), one region of the card at a time: the tiled paper, the print,
+// and each hole stamped from the atlas the way the manifest says (marks source-over, the
+// opening destination-out, the torn fibre's normals source-over on the paper's).
 
 import CoreGraphics
 import TraffbildCore
@@ -21,67 +21,60 @@ public struct BoardHole: Sendable, Hashable {
     }
 }
 
-/// The card's colour (alpha 0 in every opening, so the backer shows through), normal and
-/// roughness textures. Paper and print are drawn once; each `draw` starts from them and
-/// stamps the holes. Not thread-safe: one owner draws at a time.
+/// Draws any region of the card: its colour (alpha 0 in every opening, so the backer shows
+/// through), its normals and its roughness. Each region is drawn whole from the paper, the
+/// print and the holes that reach into it, so regions drawn apart match where they meet.
+/// Not thread-safe: one owner draws at a time.
 final class CardTextures {
     struct Images: Sendable {
         var colour: CGImage
         var normal: CGImage
     }
 
-    let roughness: CGImage
     private let assets: BoardAssets
-    private let colour: CGContext
-    private let normal: CGContext
-    private let colourBase: CGImage
-    private let normalBase: CGImage
+    private let card: CGRect
+    /// The paper tile with half its mottle, as `calmed` makes it.
+    private let paper: CGImage
+    private let ink: [CGPath]
+    private let paperInBlack: [CGPath]
+    /// The paper tile's square, mm.
+    private let tile: CGRect
+    /// Bitmaps kept for the next region of the same size: tiles all have one.
+    private var bitmaps: [Bitmap: CGContext] = [:]
 
-    /// Colour at 12 px/mm (the plan's 12-16, kept low because it is redrawn on every change),
-    /// normals at 8 and roughness, which never changes, at 4.
-    init(assets: BoardAssets, colourPixelsPerMM: Double = 12, normalPixelsPerMM: Double = 8, roughnessPixelsPerMM: Double = 4) throws {
-        self.assets = assets
-        let figures = BoardPrint.figures()
-        let ink = BoardPrint.ink(figures: figures)
-        let paperInBlack = BoardPrint.paperInBlack(figures: figures)
-        let tile = CGRect(x: 0, y: 0, width: assets.paperTile, height: assets.paperTile)
-
-        colour = try Self.context(pixelsPerMM: colourPixelsPerMM, space: CGColorSpace(name: CGColorSpace.sRGB)!, alpha: .premultipliedLast)
-        let calm = try Self.calmed(assets.paperAlbedo, toward: assets.paperColour)
-        Self.paint(colour, ink: ink, paperInBlack: paperInBlack,
-                   paper: { $0.draw(calm, in: tile, byTiling: true) },
-                   inkFill: CGColor(srgbRed: 0x1C / 255, green: 0x1B / 255, blue: 0x1B / 255, alpha: 1))
-        colourBase = try Self.image(colour)
-
-        normal = try Self.context(pixelsPerMM: normalPixelsPerMM, space: CGColorSpaceCreateDeviceRGB(), alpha: .premultipliedLast)
-        normal.saveGState()
-        normal.clip(to: BoardPrint.cardRect)
-        normal.draw(assets.paperNormal, in: tile, byTiling: true)
-        normal.restoreGState()
-        normalBase = try Self.image(normal)
-
-        let rough = try Self.context(pixelsPerMM: roughnessPixelsPerMM, space: CGColorSpaceCreateDeviceGray(), alpha: .none)
-        // The print's ink is smoother than the paper: 0.55 under it (the Blender print material).
-        Self.paint(rough, ink: ink, paperInBlack: paperInBlack,
-                   paper: { $0.draw(assets.paperRoughness, in: tile, byTiling: true) },
-                   inkFill: CGColor(gray: 0.55, alpha: 1))
-        roughness = try Self.image(rough)
-    }
-
-    /// The colour and normal textures with these holes.
-    func draw(_ holes: [BoardHole]) throws -> Images {
-        let card = BoardPrint.cardRect
-        let stamps = holes.map { hole in
-            let (cell, scale) = assets.cell(caliber: hole.caliber, variant: hole.variant)
-            let side = assets.cellSize * scale
-            return (cell: cell, rect: CGRect(x: hole.centre.x - side / 2, y: hole.centre.y - side / 2, width: side, height: side))
+    private struct Bitmap: Hashable {
+        enum Kind: Hashable {
+            case colour
+            case normal
+            case roughness
         }
 
+        var kind: Kind
+        var width: Int
+        var height: Int
+    }
+
+    init(assets: BoardAssets, card: CGRect = BoardPrint.cardRect) throws {
+        self.assets = assets
+        self.card = card
+        let figures = BoardPrint.figures()
+        ink = BoardPrint.ink(figures: figures)
+        paperInBlack = BoardPrint.paperInBlack(figures: figures)
+        tile = CGRect(x: 0, y: 0, width: assets.paperTile, height: assets.paperTile)
+        paper = try Self.calmed(assets.paperAlbedo, toward: assets.paperColour)
+    }
+
+    /// The colour and normals over `region` (mm) with these holes, at these pixels per mm.
+    func draw(_ holes: [BoardHole], over region: CGRect, colourPixelsPerMM: Double, normalPixelsPerMM: Double) throws -> Images {
+        let stamps = holes.map { assets.stamp(for: $0) }.filter { $0.rect.intersects(region) }
+
+        let colour = try bitmap(.colour, region, colourPixelsPerMM)
         colour.saveGState()
-        colour.setBlendMode(.copy)
-        colour.draw(colourBase, in: card)
-        colour.setBlendMode(.normal)
+        Self.place(colour, region)
+        colour.clear(region)
         colour.clip(to: card)
+        Self.paint(colour, ink: ink, paperInBlack: paperInBlack, paper: { $0.draw(paper, in: tile, byTiling: true) },
+                   inkFill: CGColor(srgbRed: 0x1C / 255, green: 0x1B / 255, blue: 0x1B / 255, alpha: 1))
         for stamp in stamps {
             if let marks = assets.holeAlbedo.cropping(to: stamp.cell.rect) { colour.draw(marks, in: stamp.rect) }
         }
@@ -97,17 +90,30 @@ final class CardTextures {
         }
         colour.restoreGState()
 
+        let normal = try bitmap(.normal, region, normalPixelsPerMM)
         normal.saveGState()
+        Self.place(normal, region)
         normal.setBlendMode(.copy)
-        normal.draw(normalBase, in: card)
+        normal.draw(assets.paperNormal, in: tile, byTiling: true)
         normal.setBlendMode(.normal)
-        normal.clip(to: card)
         for stamp in stamps {
             if let fibre = assets.holeNormal.cropping(to: stamp.cell.rect) { normal.draw(fibre, in: stamp.rect) }
         }
         normal.restoreGState()
 
         return Images(colour: try Self.image(colour), normal: try Self.image(normal))
+    }
+
+    /// The roughness over `region`, which no hole changes: the paper's, and 0.55 under the
+    /// print's ink, which is smoother (the Blender print material).
+    func roughness(over region: CGRect, pixelsPerMM: Double) throws -> CGImage {
+        let rough = try bitmap(.roughness, region, pixelsPerMM)
+        rough.saveGState()
+        Self.place(rough, region)
+        Self.paint(rough, ink: ink, paperInBlack: paperInBlack, paper: { $0.draw(assets.paperRoughness, in: tile, byTiling: true) },
+                   inkFill: CGColor(gray: 0.55, alpha: 1))
+        rough.restoreGState()
+        return try Self.image(rough)
     }
 
     /// The paper tile with half its mottle: the sheet's flat colour laid over it at half
@@ -123,23 +129,33 @@ final class CardTextures {
         return try image(context)
     }
 
-    /// A bitmap the card's size, its user space in mm from the target centre, y up.
-    static func context(pixelsPerMM: Double, space: CGColorSpace, alpha: CGImageAlphaInfo) throws -> CGContext {
-        let width = Int((BoardPrint.cardWidth * pixelsPerMM).rounded())
-        let height = Int((BoardPrint.cardHeight * pixelsPerMM).rounded())
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+    /// A bitmap for `region` at `pixelsPerMM`, kept for the next region of its size.
+    private func bitmap(_ kind: Bitmap.Kind, _ region: CGRect, _ pixelsPerMM: Double) throws -> CGContext {
+        let key = Bitmap(kind: kind, width: Int((region.width * pixelsPerMM).rounded()), height: Int((region.height * pixelsPerMM).rounded()))
+        if let kept = bitmaps[key] { return kept }
+        let (space, alpha): (CGColorSpace, CGImageAlphaInfo) = switch kind {
+        case .colour: (CGColorSpace(name: CGColorSpace.sRGB)!, .premultipliedLast)
+        case .normal: (CGColorSpaceCreateDeviceRGB(), .premultipliedLast)
+        case .roughness: (CGColorSpaceCreateDeviceGray(), .none)
+        }
+        guard let context = CGContext(data: nil, width: key.width, height: key.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                       bitmapInfo: alpha.rawValue)
-        else { throw BoardAssets.LoadError.unreadable("a \(width) x \(height) bitmap") }
+        else { throw BoardAssets.LoadError.unreadable("a \(key.width) x \(key.height) bitmap") }
         context.interpolationQuality = .high
-        context.translateBy(x: Double(width) / 2, y: Double(height) / 2)
-        context.scaleBy(x: pixelsPerMM, y: pixelsPerMM)
+        bitmaps[key] = context
         return context
     }
 
-    /// The card: paper, then the ink, then the paper again where the card shows through the black.
+    /// Sets the context's user space to mm from the target centre, y up, with `region`
+    /// filling its pixels.
+    private static func place(_ context: CGContext, _ region: CGRect) {
+        context.scaleBy(x: Double(context.width) / region.width, y: Double(context.height) / region.height)
+        context.translateBy(x: -region.minX, y: -region.minY)
+    }
+
+    /// The print: paper, then the ink, then the paper again where the card shows through the black.
     private static func paint(_ context: CGContext, ink: [CGPath], paperInBlack: [CGPath], paper: (CGContext) -> Void, inkFill: CGColor) {
         context.saveGState()
-        context.clip(to: BoardPrint.cardRect)
         paper(context)
         context.setFillColor(inkFill)
         for path in ink {

@@ -17,14 +17,15 @@ let boardAssets: BoardAssets = {
     }
 }()
 
-/// An image's pixels as premultiplied RGBA, read at a point in mm from the target centre (y up).
+/// An image's pixels as premultiplied RGBA, read at a point in mm from the target centre (y up),
+/// for an image drawn over `region`.
 struct Pixels {
     let width: Int
     let height: Int
-    let pixelsPerMM: Double
+    let region: CGRect
     private let bytes: [UInt8]
 
-    init(_ image: CGImage, pixelsPerMM: Double) {
+    init(_ image: CGImage, region: CGRect = BoardPrint.cardRect) {
         let (w, h) = (image.width, image.height)
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         let space = image.colorSpace?.model == .rgb ? image.colorSpace! : CGColorSpaceCreateDeviceRGB()
@@ -36,16 +37,25 @@ struct Pixels {
         }
         width = w
         height = h
-        self.pixelsPerMM = pixelsPerMM
+        self.region = region
         self.bytes = bytes
     }
 
     /// Red, green, blue and alpha, 0-255, of the pixel under `point`.
     subscript(_ point: Point) -> [UInt8] {
-        let column = Int((point.x + BoardPrint.cardWidth / 2) * pixelsPerMM)
-        let row = Int((BoardPrint.cardHeight / 2 - point.y) * pixelsPerMM)
+        self[column: Int((point.x - region.minX) * Double(width) / region.width), row: Int((region.maxY - point.y) * Double(height) / region.height)]
+    }
+
+    subscript(column column: Int, row row: Int) -> [UInt8] {
         let offset = (row * width + column) * 4
         return Array(bytes[offset ..< offset + 4])
+    }
+}
+
+extension CardTextures {
+    /// The whole card's colour and normals at 12 and 8 px/mm.
+    func card(_ holes: [BoardHole]) throws -> Images {
+        try draw(holes, over: BoardPrint.cardRect, colourPixelsPerMM: 12, normalPixelsPerMM: 8)
     }
 }
 
@@ -54,7 +64,7 @@ struct CardTexturesTests {
     @Test("the black is ink, the card shows through its lines, and the paper is the buff card")
     func printLands() throws {
         let textures = try CardTextures(assets: boardAssets)
-        let colour = Pixels(try textures.draw([]).colour, pixelsPerMM: 12)
+        let colour = Pixels(try textures.card([]).colour)
         let black = colour[Point(x: 0, y: 80)]
         let eightLine = colour[Point(x: 0, y: ringRadius(8) - Target.whiteLine / 2)]
         let card = colour[Point(x: 0, y: 115)]
@@ -70,10 +80,10 @@ struct CardTexturesTests {
         let textures = try CardTextures(assets: boardAssets)
         // One hole of each shape, 40 mm apart in a row across the black and the card.
         let holes = (0..<BoardAssets.variants).map { BoardHole(centre: Point(x: -105 + 30 * Double($0), y: -40), caliber: caliber, variant: $0) }
-        let images = try textures.draw(holes)
+        let images = try textures.card(holes)
         Attachment.record(images.colour, named: "card-colour-\(caliber)", as: .png)
         Attachment.record(images.normal, named: "card-normal-\(caliber)", as: .png)
-        let colour = Pixels(images.colour, pixelsPerMM: 12)
+        let colour = Pixels(images.colour)
         let r = caliber / 2
         for hole in holes {
             #expect(colour[hole.centre][3] == 0, "variant \(hole.variant) is not open at its centre")
@@ -90,13 +100,52 @@ struct CardTexturesTests {
     @Test("a redraw starts from the clean card: a removed hole leaves no mark")
     func redraw() throws {
         let textures = try CardTextures(assets: boardAssets)
-        let clean = Pixels(try textures.draw([]).colour, pixelsPerMM: 12)
+        let clean = Pixels(try textures.card([]).colour)
         let hole = BoardHole(centre: Point(x: 20, y: 30), caliber: 9, variant: 2)
-        #expect(Pixels(try textures.draw([hole]).colour, pixelsPerMM: 12)[hole.centre][3] == 0)
-        let after = Pixels(try textures.draw([]).colour, pixelsPerMM: 12)
+        #expect(Pixels(try textures.card([hole]).colour)[hole.centre][3] == 0)
+        let after = Pixels(try textures.card([]).colour)
         for dx in stride(from: -8.0, through: 8, by: 0.5) {
             let p = Point(x: hole.centre.x + dx, y: hole.centre.y + dx / 2)
             #expect(after[p] == clean[p])
         }
+    }
+
+    @Test("tiles drawn apart match the whole card where they meet, holes that straddle them included")
+    func tilesMeet() throws {
+        let textures = try CardTextures(assets: boardAssets)
+        let grid = TileGrid(card: BoardPrint.cardRect)
+        // Holes across the joins between tiles: on a vertical, a horizontal and a corner.
+        let joins = grid.share(5)
+        let holes = [BoardHole(centre: Point(x: joins.minX, y: joins.midY), caliber: 9, variant: 1),
+                     BoardHole(centre: Point(x: joins.midX + 2, y: joins.maxY - 1), caliber: 5.6, variant: 4),
+                     BoardHole(centre: Point(x: joins.maxX, y: joins.minY), caliber: 5.6, variant: 6)]
+        let ppm = TileGrid.colourPixelsPerMM
+        let whole = Pixels(try textures.draw(holes, over: BoardPrint.cardRect, colourPixelsPerMM: ppm, normalPixelsPerMM: 8).colour)
+        var compared = 0, differing = 0, largest = 0
+        for index in [0, 1, 4, 5, 6, 9] {
+            let region = grid.region(index)
+            let tile = Pixels(try textures.draw(holes, over: region, colourPixelsPerMM: ppm, normalPixelsPerMM: 8).colour, region: region)
+            #expect(tile.width == grid.pixels(ppm).width && tile.height == grid.pixels(ppm).height)
+            // Every pixel of the tile's gutter and the two pixels inside it, against the same pixel of the whole card.
+            let edge = Int(TileGrid.gutter * ppm) + 2
+            let offset = (column: Int(((region.minX - BoardPrint.cardRect.minX) * ppm).rounded()),
+                          row: Int(((BoardPrint.cardRect.maxY - region.maxY) * ppm).rounded()))
+            for row in 0..<tile.height {
+                for column in 0..<tile.width where row < edge || column < edge || row >= tile.height - edge || column >= tile.width - edge {
+                    let (wc, wr) = (column + offset.column, row + offset.row)
+                    guard wc >= 0, wr >= 0, wc < whole.width, wr < whole.height else { continue }
+                    let a = tile[column: column, row: row], b = whole[column: wc, row: wr]
+                    let difference = zip(a, b).map { abs(Int($0) - Int($1)) }.max() ?? 0
+                    largest = max(largest, difference)
+                    if difference > 0 { differing += 1 }
+                    compared += 1
+                }
+            }
+        }
+        // Core Graphics rounds a level or two differently here and there when it composites a
+        // region on its own; a seam would differ by far more, and all along the join.
+        #expect(compared > 100_000)
+        #expect(largest <= 2, "a tile differs from the whole card by \(largest) of 255 where they meet")
+        #expect(Double(differing) < 0.005 * Double(compared), "\(differing) of \(compared) pixels differ")
     }
 }

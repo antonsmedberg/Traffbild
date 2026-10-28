@@ -110,13 +110,13 @@ struct BoardSceneTests {
         let a = [BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)]
         let b = [BoardHole(centre: Point(x: 95, y: -90), caliber: 9, variant: 3)]
         let c = [BoardHole(centre: Point(x: 90, y: 95), caliber: 9, variant: 5)]
-        let before = await scene.painter.cardDraws
+        let before = scene.changes
         scene.show(a)
         scene.show(b)
         scene.show(c)
         await scene.drawn()
-        let draws = await scene.painter.cardDraws - before
-        #expect((1...2).contains(draws), "the card was drawn \(draws) times")
+        let changes = scene.changes - before
+        #expect((1...2).contains(changes), "the card was changed \(changes) times")
         let image = try await render(scene)
         func lightness(_ point: Point) throws -> Double { luminance(image, at: try #require(scene.pose.viewPoint(of: point, in: size))) }
         let paper = try lightness(Point(x: 90 * 0.93, y: 95 * 0.93))
@@ -129,14 +129,14 @@ struct BoardSceneTests {
     @Test("once stopped, the board draws nothing more, and waiting for it returns")
     func stop() async throws {
         let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
-        let before = await scene.painter.cardDraws
+        let before = await scene.painter.tileDraws
         scene.show([BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)])
         scene.stop()
         await scene.drawn()
-        #expect(await scene.painter.cardDraws == before)
+        #expect(await scene.painter.tileDraws == before)
     }
 
-    @Test("a failed upload leaves no set claiming its holes: the next try draws them again, and they show")
+    @Test("a failed upload leaves no tile claiming its holes: the next try draws them again, and they show")
     func failedUpload() async throws {
         struct Refused: Error {}
         let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
@@ -144,18 +144,93 @@ struct BoardSceneTests {
         scene.viewSize = size
         scene.settle()
         let holes = [BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)]
-        scene.upload = { _, _, _ in throw Refused() }
+        scene.make = { _, _ in throw Refused() }
         scene.show(holes)
         await scene.drawn()
         #expect(scene.failure != nil)
-        let draws = await scene.painter.cardDraws
-        scene.upload = { try await $0.replace(using: $1, options: $2) }
+        #expect(scene.tiles.allSatisfy { $0.holes.isEmpty }, "a tile claims holes its textures never got")
+        let draws = await scene.painter.tileDraws
+        scene.make = { try await TextureResource(image: $0, options: $1) }
         scene.show(holes)
         await scene.drawn()
-        #expect(await scene.painter.cardDraws == draws + 1, "a set claimed holes its textures never got")
+        #expect(await scene.painter.tileDraws > draws, "the hole was not drawn again")
         let image = try await render(scene)
         let paper = luminance(image, at: try #require(scene.pose.viewPoint(of: Point(x: -90 * 0.93, y: 95 * 0.93), in: size)))
         #expect(luminance(image, at: try #require(scene.pose.viewPoint(of: holes[0].centre, in: size))) < 0.45 * paper)
+    }
+
+    @Test("a change redraws only the tiles the moved hole's torn mark reaches, before and after")
+    func onlyTouchedTiles() async throws {
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
+        scene.show(Self.holes)
+        await scene.drawn()
+        let before = await scene.painter.tileDraws
+        var moved = Self.holes
+        moved[2].centre = Point(x: 33, y: 41)
+        scene.show(moved)
+        await scene.drawn()
+        let touched = scene.grid.indices.filter { index in
+            [Self.holes[2], moved[2]].contains { boardAssets.stamp(for: $0).rect.intersects(scene.grid.region(index)) }
+        }
+        #expect(await scene.painter.tileDraws - before == touched.count)
+        #expect(touched.count < scene.grid.count / 2)
+    }
+
+    @Test("at 16 px/mm the card's textures hold the card once, in tiles")
+    func textureMemory() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        // RealityKit's own start, a few hundred MB the first time in a process, is not the board's.
+        _ = try await TextureResource(image: try BoardScene.swatch(testHighlight), options: BoardScene.options(.color))
+        let start = device.currentAllocatedSize
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
+        let made = device.currentAllocatedSize - start
+        var random = SeededRandom(seed: 6)
+        var holes: [BoardHole] = []
+        for k in 0..<12 {
+            if holes.count == 5 { holes.removeFirst() }
+            holes.append(BoardHole(centre: Point(x: random.next(in: -110, 110), y: random.next(in: -110, 110)), caliber: k % 2 == 0 ? 5.6 : 9, variant: k))
+            scene.show(holes)
+            await scene.drawn()
+        }
+        #expect(scene.failure == nil)
+        // Colour and normals per tile and its fixed roughness, each a third more for its mipmaps.
+        let colour = scene.grid.pixels(TileGrid.colourPixelsPerMM), normal = scene.grid.pixels(TileGrid.normalPixelsPerMM)
+        let rough = scene.grid.pixels(TileGrid.roughnessPixelsPerMM)
+        let bytes = Double(scene.tiles.count * (4 * colour.width * colour.height + 4 * normal.width * normal.height + rough.width * rough.height)) * 4 / 3
+        let report = """
+            The card's tiles: \(Int(bytes / 1_048_576)) MB with mipmaps (colour \(colour.width) x \(colour.height), normals \(normal.width) x \(normal.height), \
+            roughness \(rough.width) x \(rough.height), \(scene.tiles.count) tiles).
+            The device allocated \(made / 1_048_576) MB making the scene (the tiles, the hardboard and the studio light).
+            """
+        // The device's count takes in whatever other tests allocate meanwhile, so it is only
+        // recorded; run this test alone to read it.
+        Attachment.record(report, named: "board-texture-memory.txt")
+        #expect(bytes < 140 * 1_048_576, "\(report)")
+    }
+
+    @Test("zoomed in on the paper, the tiles meet without a crack or a seam", arguments: [
+        (join: Point(x: 63, y: 110), vertical: true), (join: Point(x: 110, y: 64.75), vertical: false),
+    ])
+    func tilesMeet(join: Point, vertical: Bool) async throws {
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
+        let side = 800
+        let size = CGSize(width: side, height: side)
+        scene.viewSize = size
+        scene.target = BoardPose(zoom: 8, pan: SIMD2(-join.x, -join.y) / 1000)
+        scene.settle()
+        let image = try await render(scene, side: side)
+        Attachment.record(image, named: "board-tile-join-\(vertical ? "vertical" : "horizontal")", as: .png)
+        // The mean lightness along 8 mm of the join, and along lines 0.4 and 0.8 mm either side.
+        func mean(offset: Double) throws -> Double {
+            let samples = try stride(from: -4.0, through: 4, by: 0.05).map { along -> Double in
+                let point = vertical ? Point(x: join.x + offset, y: join.y + along) : Point(x: join.x + along, y: join.y + offset)
+                return luminance(image, at: try #require(scene.pose.viewPoint(of: point, in: size)))
+            }
+            return samples.reduce(0, +) / Double(samples.count)
+        }
+        let beside = try [-0.8, -0.4, 0.4, 0.8].map { try mean(offset: $0) }
+        let onJoin = try mean(offset: 0)
+        #expect(beside.allSatisfy { abs($0 - onJoin) < 0.02 }, "the join is \(onJoin), beside it \(beside)")
     }
 
     @Test("close up, a hole in the black shows its torn white fibre against the ink")
