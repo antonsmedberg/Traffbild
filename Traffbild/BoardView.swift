@@ -17,6 +17,12 @@ final class BoardModel {
     @ObservationIgnored private var wanted: (holes: [BoardHole], marks: BoardMarks)?
     @ObservationIgnored private var frames: EventSubscription?
 
+    /// The board went away: no more frames to follow, nothing more to draw.
+    isolated deinit {
+        frames?.cancel()
+        scene?.stop()
+    }
+
     /// Makes the scene and adds it once its card shows `holes` and `marks`, or whatever was
     /// asked for since: until then the view keeps its placeholder.
     func load(into content: inout RealityViewCameraContent, showing holes: [BoardHole], marks: BoardMarks) async {

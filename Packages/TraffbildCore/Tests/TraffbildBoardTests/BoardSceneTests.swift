@@ -129,6 +129,16 @@ struct BoardSceneTests {
         }
     }
 
+    @Test("once stopped, the board draws nothing more, and waiting for it returns")
+    func stop() async throws {
+        let scene = try await BoardScene(assets: boardAssets, palette: testPalette)
+        let before = await scene.painter.cardDraws
+        scene.show([BoardHole(centre: Point(x: -90, y: 95), caliber: 5.6, variant: 0)], marks: BoardMarks())
+        scene.stop()
+        await scene.drawn()
+        #expect(await scene.painter.cardDraws == before)
+    }
+
     @Test("a failed upload leaves no set claiming its holes: the next try draws them again, and they show")
     func failedUpload() async throws {
         struct Refused: Error {}

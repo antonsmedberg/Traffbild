@@ -193,6 +193,7 @@ public final class BoardScene {
     @ObservationIgnored private var lastSwap = ContinuousClock.now
     @ObservationIgnored private var wanted: (holes: [BoardHole], marks: BoardMarks)?
     @ObservationIgnored private var drawing = false
+    @ObservationIgnored private var drawer: Task<Void, Never>?
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
 
     private var aspect: Double { viewSize.height > 0 ? viewSize.width / viewSize.height : 1 }
@@ -281,7 +282,13 @@ public final class BoardScene {
         wanted = (holes, newMarks)
         guard !drawing else { return }
         drawing = true
-        Task { await drawWanted() }
+        drawer = Task { await drawWanted() }
+    }
+
+    /// Drops what is not yet drawn and stops drawing: for when the board goes away.
+    public func stop() {
+        wanted = nil
+        drawer?.cancel()
     }
 
     /// Returns once everything asked of `show` is on the card.
@@ -302,7 +309,7 @@ public final class BoardScene {
                     break
                 }
             }
-            guard let next = wanted else { break }
+            guard !Task.isCancelled, let next = wanted else { break }
             wanted = nil
             guard next.holes != front.holes || next.marks != front.drawnMarks else { continue }
             do {
