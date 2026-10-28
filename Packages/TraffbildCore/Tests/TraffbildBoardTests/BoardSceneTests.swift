@@ -127,6 +127,45 @@ struct BoardSceneTests {
         }
     }
 
+    @Test("under the studio light each card shows its own paper colour, and the print is near black", arguments: [BoardSheet.gesab, .kruegerOrange])
+    func trueColours(sheet: BoardSheet) async throws {
+        let assets = try assets(for: sheet)
+        let scene = try await BoardScene(assets: assets, highlightColour: testHighlight)
+        let side = 640
+        let size = CGSize(width: side, height: side)
+        scene.viewSize = size
+        scene.settle()
+        let image = try await render(scene, side: side)
+        /// The mean sRGB, 0-255, of a 6 mm square round a card point (off the printed figures).
+        func colour(around centre: Point) throws -> [Double] {
+            var sums = [0.0, 0.0, 0.0]
+            var count = 0.0
+            for dx in stride(from: -3.0, through: 3, by: 0.5) {
+                for dy in stride(from: -3.0, through: 3, by: 0.5) {
+                    let p = try #require(scene.pose.viewPoint(of: Point(x: centre.x + dx, y: centre.y + dy), in: size))
+                    var pixel = [UInt8](repeating: 0, count: 4)
+                    pixel.withUnsafeMutableBytes { buffer in
+                        CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                            .draw(image, in: CGRect(x: -p.x.rounded(.down), y: p.y.rounded(.down) - Double(side) + 1, width: Double(side), height: Double(side)))
+                    }
+                    for k in 0..<3 { sums[k] += Double(pixel[k]) }
+                    count += 1
+                }
+            }
+            return sums.map { $0 / count }
+        }
+        let paper = try #require(assets.paperColour.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components)
+        for point in [Point(x: 70, y: 90), Point(x: -90, y: -70)] {
+            let shown = try colour(around: point)
+            #expect((0..<3).allSatisfy { abs(shown[$0] - paper[$0] * 255) < 15 }, "\(sheet.name) paper at \(point) shows \(shown), its colour \(paper.map { $0 * 255 })")
+        }
+        for point in [Point(x: 40, y: 40), Point(x: -45, y: -35)] {
+            let shown = try colour(around: point)
+            #expect(shown.allSatisfy { $0 < 50 }, "the ink at \(point) shows \(shown)")
+        }
+    }
+
     @Test("of three changes asked at once, the last is drawn, at most twice, and it is what shows")
     func latestWins() async throws {
         let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)

@@ -5,7 +5,6 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import simd
 
 /// The board's images, decoded and ready to draw. Colour maps keep their sRGB; data maps
 /// (normals, roughness, the opening mask) are re-tagged as device spaces so that drawing
@@ -59,8 +58,6 @@ public struct BoardAssets: Sendable {
     public let cells: [Cell]
     /// The studio, linear and equirectangular, for image-based light.
     public let environment: CGImage
-    /// Unit vector from the card toward the raking strip (the card faces +z, y up).
-    public let rake: SIMD3<Float>
 
     /// Reads and decodes the assets for `sheet` away from the caller's actor: about 12 MB
     /// of images.
@@ -122,9 +119,6 @@ public struct BoardAssets: Sendable {
             return Cell(caliber: cell.caliber, rect: CGRect(x: r[0], y: r[1], width: r[2], height: r[3]))
         }
         environment = try image(manifest.environment.file)
-        let r = manifest.environment.rakeDirection
-        guard r.count == 3 else { throw LoadError.missing("the rake direction") }
-        rake = simd_normalize(SIMD3(Float(r[0]), Float(r[1]), Float(r[2])))
         for centreFire in [false, true] where cells.filter({ ($0.caliber > 6) == centreFire }).count < Self.variants {
             throw LoadError.missing("\(Self.variants) holes for \(centreFire ? "centre-fire" : ".22")")
         }
@@ -185,7 +179,6 @@ private struct Manifest: Decodable {
 
     struct Environment: Decodable {
         var file: String
-        var rakeDirection: [Double]
     }
 
     var files: [File]

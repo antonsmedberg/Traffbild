@@ -1,7 +1,8 @@
 // The 3D board: the card, slightly waved, with its cut edge and its torn holes, the
 // hardboard backer 3 mm behind it that shows through them and takes the card's soft shadow,
-// a thin ring round the hole being checked, the studio's image-based light and a raking
-// light that casts shadows. The card's textures are drawn in tiles off the main actor.
+// a thin ring round the hole being checked, the studio's image-based light and a key light
+// from the top left that casts shadows. The card's textures are drawn in tiles off the main
+// actor.
 
 import CoreGraphics
 import Foundation
@@ -137,6 +138,9 @@ final class CardTile {
         paper.normal = .init(texture: .init(textures.normal, sampler: BoardScene.sampler(repeating: false)))
         paper.roughness = .init(scale: 1, texture: .init(roughness, sampler: BoardScene.sampler(repeating: false)))
         paper.metallic = 0.0
+        // Matte paper and matte print: at the default the studio's softbox glazed the black
+        // to a charcoal grey (sRGB 54 for ink of 28); at a quarter it renders at 34.
+        paper.specular = 0.25
         // The openings are alpha 0: cut out, so the backer shows through.
         paper.opacityThreshold = 0.5
         return paper
@@ -154,9 +158,13 @@ final class CardTile {
 @MainActor
 @Observable
 public final class BoardScene {
-    /// The light's strength and the studio's: tuned on renders of the card under both.
-    static let rakeIntensity: Float = 5000
-    static let studioExposure: Float = 0.3
+    /// The key light: from the top left, 35 degrees off the card, so it shows the paper's
+    /// fibre without the raking strip's relief. With the studio's softbox from the top right
+    /// it renders GESAB's paper within 4 of its own sRGB colour and the ink at about 40
+    /// (measured on the Mac; the old raking light at 14 degrees gave ink at 54).
+    static let keyDirection = simd_normalize(SIMD3<Float>(-0.6, 0.55, 0.58))
+    static let keyIntensity: Float = 1500
+    static let studioExposure: Float = 0.5
     /// The hardboard round the card, metres: large enough to fill the view at any tilt.
     static let backerSide: Float = 1.2
     /// How fast the card eases toward where it is sent, per second.
@@ -274,11 +282,10 @@ public final class BoardScene {
         for model in tiles.map(\.entity) + [backer, edge] {
             model.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light))
         }
-        let rake = DirectionalLight()
-        rake.light = DirectionalLightComponent(color: .white, intensity: Self.rakeIntensity)
-        rake.shadow = DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: 1.5), depthBias: 1)
-        // The light travels from the raking strip toward the card.
-        rake.look(at: .zero, from: assets.rake, relativeTo: nil)
+        let key = DirectionalLight()
+        key.light = DirectionalLightComponent(color: .white, intensity: Self.keyIntensity)
+        key.shadow = DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: 1.5), depthBias: 1)
+        key.look(at: .zero, from: Self.keyDirection, relativeTo: nil)
 
         camera.components.set(PerspectiveCameraComponent(near: 0.02, far: 10, fieldOfViewInDegrees: 30, fieldOfViewOrientation: .vertical))
         camera.position = [0, 0, Float(BoardPose.distance)]
@@ -290,7 +297,7 @@ public final class BoardScene {
         pivot.addChild(highlightEntity)
         root.addChild(pivot)
         root.addChild(light)
-        root.addChild(rake)
+        root.addChild(key)
         root.addChild(camera)
         lastSwap = .now - Self.swapInterval
         place()
