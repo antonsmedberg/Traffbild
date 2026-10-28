@@ -82,6 +82,41 @@ public func scoreShot(_ shot: Point, caliber: Double) -> ShotScore {
     return ShotScore(value: value, innerTen: edge <= Target.innerTen)
 }
 
+/// How close a hole sits to the scoring lines (SPEC "Score check").
+public struct EdgeMargins: Sendable, Hashable {
+    public var value: Int
+    /// How much further out the hole could sit and keep its value, mm (0: the gauge just
+    /// touches the line); nil for a miss, which has no line to keep.
+    public var margin: Double?
+    /// How far the gauge's edge is from touching the next line in, mm; nil for a ten.
+    public var toNext: Double?
+
+    /// The check in one plain sentence about the nearest scoring line: "Rör 9-linjen" when
+    /// the gauge touches the line its value comes from, "0,1 mm från 10-linjen" when the
+    /// next line in is nearer, otherwise how far inside its own line the hole sits.
+    public var reading: String {
+        if let margin, margin < 0.05 { return "Rör \(value)-linjen" }
+        if let toNext, toNext < margin ?? .infinity { return "\(millimetres(toNext)) från \(value + 1)-linjen" }
+        return "\(millimetres(margin ?? 0)) innanför \(value)-linjen"
+    }
+}
+
+/// A short distance the Swedish way: "0,1 mm", and to a hundredth where a tenth would read
+/// "0,0" ("0,04 mm").
+func millimetres(_ distance: Double) -> String {
+    let digits = distance < 0.05 ? 2 : 1
+    return distance.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "sv_SE"))) + " mm"
+}
+
+/// How close a hole sits to its lines: its value, how much further out it could sit and
+/// keep it, and how far the gauge's edge is from the next line in (SPEC "Score check").
+public func edgeMargins(_ shot: Point, caliber: Double) -> EdgeMargins {
+    let edge = hypot(shot.x, shot.y) - gauge(for: caliber) / 2
+    let value = scoreShot(shot, caliber: caliber).value
+    return EdgeMargins(value: value, margin: value > 0 ? ringRadius(value) - edge : nil,
+                       toNext: value < 10 ? edge - ringRadius(value + 1) : nil)
+}
+
 /// Direction of a point seen from the centre, 0-360 degrees clockwise from 12 o'clock.
 public func clockAngle(_ point: Point) -> Double {
     (atan2(point.x, point.y) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)

@@ -25,6 +25,28 @@ struct CoreGoldenTests {
         #expect(ringRadius(1) == 250)
     }
 
+    @Test("the score check says how close a hole sits to its lines")
+    func scoreCheck() throws {
+        let touching = edgeMargins(Point(x: 52.79, y: 0), caliber: 5.6)
+        #expect(touching.value == 9)
+        close(try #require(touching.margin), 0.01)
+        let ten = edgeMargins(Point(x: 0, y: 27.79), caliber: 5.6)
+        #expect(ten.value == 10)
+        close(try #require(ten.margin), 0.01)
+        #expect(ten.toNext == nil)
+        let short = edgeMargins(Point(x: 0, y: 27.9), caliber: 5.6)
+        #expect(short.value == 9)
+        close(try #require(short.toNext), 0.1)
+        let centreFire = edgeMargins(Point(x: 60, y: 0), caliber: 9.0)
+        #expect(centreFire.value == 8)
+        close(try #require(centreFire.margin), 19.825)
+        close(try #require(centreFire.toNext), 5.175)
+        let miss = edgeMargins(Point(x: 0, y: 260), caliber: 5.6)
+        #expect(miss.value == 0)
+        #expect(miss.margin == nil)
+        close(try #require(miss.toNext), 7.2)
+    }
+
     @Test("a hole that touches the line scores the higher ring")
     func touchingTheLine() {
         #expect(scoreShot(Point(x: 52.79, y: 0), caliber: 5.6).value == 9)

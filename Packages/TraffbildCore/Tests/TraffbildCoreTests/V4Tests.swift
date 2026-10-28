@@ -273,4 +273,17 @@ struct V4Tests {
         decoder.dateDecodingStrategy = .iso8601
         #expect(try decoder.decode([ExportedSeries].self, from: exportJSON(series)) == series)
     }
+
+    @Test("the score check reads as one plain sentence about the nearest line", arguments: [
+        (Point(x: 52.79, y: 0), 5.6, "Rör 9-linjen"),
+        (Point(x: 0, y: 27.79), 5.6, "Rör 10-linjen"),
+        (Point(x: 0, y: 27.9), 5.6, "0,1 mm från 10-linjen"),
+        (Point(x: 52.81, y: 0), 5.6, "0,01 mm från 9-linjen"),
+        (Point(x: 60, y: 0), 9.0, "5,2 mm från 9-linjen"),
+        (Point(x: 0, y: 10), 5.6, "17,8 mm innanför 10-linjen"),
+        (Point(x: 0, y: 260), 5.6, "7,2 mm från 1-linjen"),
+    ])
+    func scoreCheckReading(point: Point, caliber: Double, reading: String) {
+        #expect(edgeMargins(point, caliber: caliber).reading == reading)
+    }
 }
