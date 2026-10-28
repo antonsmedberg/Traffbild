@@ -60,17 +60,24 @@ extension BoardPalette {
 /// With VoiceOver each hole has an action that checks it.
 struct BoardView: View {
     let holes: [BoardHole]
+    /// Each hole's id, in the order of `holes`: a drag follows its hole by it.
+    let ids: [Int]
     let marks: BoardMarks
     /// "3 skott: 1 är en 9 kl 2, …": the holes read aloud.
     let spoken: String
-    /// The hole a touch at this card point lands on, if any.
+    /// The id of the hole a touch at this card point lands on, if any.
     let holeAt: (Point) -> Int?
     let onTap: (Point) -> Void
+    /// A hole, by its id, dragged to a card point.
     let onMove: (Int, Point) -> Void
+    /// A hole, by its id, held down to take it away.
     let onRemove: (Int) -> Void
     let onFailure: () -> Void
     @State private var model = BoardModel()
+    /// The hole being dragged, by its id; nil once it is gone.
     @State private var dragged: Int?
+    /// The drag began on a hole: it moves that hole, and never tilts the card.
+    @State private var draggingHole = false
 
     /// One finger across the whole view tilts the card 80 degrees: from one limit to the other.
     private var tiltPerPoint: Double { 2 * BoardPose.maxTilt / max(1, model.viewSize.width) }
@@ -88,7 +95,10 @@ struct BoardView: View {
         .gesture(BoardTap(action: tap))
         .gesture(BoardTap(taps: 2) { _ in model.scene?.target = .straight })
         .gesture(BoardPress(action: press))
-        .gesture(BoardDrag(began: dragBegan, moved: drag, ended: { dragged = nil }))
+        .gesture(BoardDrag(began: dragBegan, moved: drag, ended: {
+            dragged = nil
+            draggingHole = false
+        }))
         .gesture(BoardDrag(fingers: 2) { _, step in
             guard let scene = model.scene else { return }
             scene.target = scene.target.panned(by: step, in: model.viewSize)
@@ -109,6 +119,10 @@ struct BoardView: View {
         }
         .onChange(of: model.failed || model.scene?.failure != nil) { _, failed in
             if failed { onFailure() }
+        }
+        // The dragged hole was taken away (in the check, by Ångra or a new card): the drag ends.
+        .onChange(of: ids) { _, ids in
+            if let dragged, !ids.contains(dragged) { self.dragged = nil }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tavla")
@@ -136,17 +150,18 @@ struct BoardView: View {
     }
 
     private func press(_ location: CGPoint) {
-        if let point = cardPoint(location), let index = holeAt(point) { onRemove(index) }
+        if let point = cardPoint(location), let id = holeAt(point) { onRemove(id) }
     }
 
     private func dragBegan(_ location: CGPoint) {
         dragged = cardPoint(location).flatMap(holeAt)
+        draggingHole = dragged != nil
     }
 
     private func drag(to location: CGPoint, by step: CGSize) {
         guard let scene = model.scene else { return }
-        if let dragged {
-            if let point = cardPoint(location) { onMove(dragged, point) }
+        if draggingHole {
+            if let dragged, ids.contains(dragged), let point = cardPoint(location) { onMove(dragged, point) }
         } else {
             scene.target.yaw += step.width * tiltPerPoint
             scene.target.pitch += step.height * tiltPerPoint
@@ -158,7 +173,7 @@ struct BoardView: View {
     BoardView(holes: [BoardHole(centre: Point(x: -20.1, y: 18.56), caliber: 5.6, variant: 0),
                       BoardHole(centre: Point(x: 0.33, y: 16.17), caliber: 5.6, variant: 1),
                       BoardHole(centre: Point(x: -60.26, y: -16.48), caliber: 5.6, variant: 2)],
-              marks: BoardMarks(rings: [.init(centre: Point(x: -60.26, y: -16.48), gauge: 2.8, style: .live)]),
+              ids: [0, 1, 2], marks: BoardMarks(rings: [.init(centre: Point(x: -60.26, y: -16.48), gauge: 2.8, style: .live)]),
               spoken: "3 skott", holeAt: { _ in nil }, onTap: { _ in }, onMove: { _, _ in }, onRemove: { _ in }, onFailure: {})
         .padding()
 }

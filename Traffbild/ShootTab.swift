@@ -57,7 +57,8 @@ struct ShootTab: View {
                         ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected),
                                     group: groupMarks, caliber: caliber, onTap: tap)
                     } else {
-                        BoardView(holes: boardHoles, marks: boardMarks, spoken: spokenBoard, holeAt: { shots.index(near: $0, caliber: caliber) },
+                        BoardView(holes: boardHoles, ids: card.map(\.id), marks: boardMarks, spoken: spokenBoard,
+                                  holeAt: { point in shots.index(near: point, caliber: caliber).map { card[$0].id } },
                                   onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
                     }
                     VStack(alignment: .leading, spacing: 12) {
@@ -88,7 +89,7 @@ struct ShootTab: View {
             }
             .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
                 if let selected, card.indices.contains(selected) {
-                    HoleCheck(number: selected + 1, shot: card[selected].shot, caliber: caliber) { remove(selected) }
+                    HoleCheck(number: selected + 1, shot: card[selected].shot, caliber: caliber) { remove(card[selected].id) }
                         .presentationDetents([.medium, .large])
                         // The board stays in reach above: drag the hole and watch the check change.
                         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -162,8 +163,8 @@ struct ShootTab: View {
     }
 
     /// A hole dragged to `point`: placed by hand now, so its position is exact.
-    private func move(_ index: Int, to point: Point) {
-        guard card.indices.contains(index) else { return }
+    private func move(_ id: Int, to point: Point) {
+        guard let index = card.firstIndex(where: { $0.id == id }) else { return }
         let before = card[index].shot.score(caliber: caliber).value
         card[index].shot = Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10)
         card[index].origin = .tapped
@@ -171,8 +172,8 @@ struct ShootTab: View {
         savedAt = nil
     }
 
-    private func remove(_ index: Int) {
-        guard card.indices.contains(index) else { return }
+    private func remove(_ id: Int) {
+        guard let index = card.firstIndex(where: { $0.id == id }) else { return }
         card.remove(at: index)
         selected = nil
         live = nil
@@ -180,7 +181,7 @@ struct ShootTab: View {
     }
 
     private func undo() {
-        if !card.isEmpty { remove(card.count - 1) }
+        if let last = card.last { remove(last.id) }
     }
 
     private func newBoard() {
