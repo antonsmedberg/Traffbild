@@ -1,0 +1,576 @@
+{
+  "backer" : {
+    "albedo" : "backer-hardboard-albedo.png",
+    "colourThroughHole" : "#3D3830",
+    "gapBehindCardMM" : 3,
+    "normal" : "backer-hardboard-normal.png",
+    "roughness" : "backer-hardboard-roughness.png",
+    "shadeUnderWall" : "#1E1A16"
+  },
+  "conventions" : {
+    "colour" : "albedo PNGs are sRGB colour (RealityKit semantic .color). Normal, roughness and opening maps are plain numbers: load them with semantic .normal or .scalar, never decoded as sRGB (the encoder tags the RGB ones sRGB, the grey ones not at all), and composite them in a context with no colour conversion",
+    "decals" : "per hole: draw the cell of holes-atlas-albedo source-over on the print, then holes-atlas-opening destination-out to cut the card's alpha, and holes-atlas-normal source-over on the paper normals; the hole's centre is the cell's centre, at the atlas's 32 px\/mm",
+    "ink" : "roughness 0.55 under the printed ink, the paper map elsewhere (as the Blender print material)",
+    "normalMaps" : "tangent space, +x right, +y up (OpenGL, USD, MaterialX), RGB = n * 0.5 + 0.5; flip green for a +y-down loader",
+    "tiles" : "paper and backer tiles repeat seamlessly; scale a tile to the card texture's pixels per mm"
+  },
+  "environment" : {
+    "file" : "environment-studio-raking.exr",
+    "mapping" : "u = 0.5 + azimuth \/ 360 deg with azimuth from -Z toward +X; v = 0.5 - elevation \/ 180 deg (top row up). Direction (x, y, z) = (sin az cos el, sin el, -cos az cos el). The card faces +Z, Y up; rotate the light's entity if your renderer centres the image elsewhere.",
+    "preview" : "environment-studio-raking-preview.png",
+    "rakeDirection" : [
+      -0.94999999999999996,
+      0.20000000000000001,
+      0.23999999999999999
+    ],
+    "rakeNote" : "unit vector from the card toward the raking strip: left, a little above, 14 deg in front of the card's plane; point a shadow-casting directional light along it",
+    "softboxDirection" : [
+      0.30099999999999999,
+      0.501,
+      0.81200000000000006
+    ]
+  },
+  "files" : [
+    {
+      "colourSpace" : "data",
+      "file" : "paper-normal.png",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 16,
+      "tileable" : true,
+      "tileMM" : 64,
+      "use" : "paper fibre normal map for every sheet, tiled"
+    },
+    {
+      "colourSpace" : "data",
+      "file" : "paper-roughness.png",
+      "mean" : 0.85999999999999999,
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 16,
+      "tileable" : true,
+      "tileMM" : 64,
+      "use" : "paper roughness for every sheet, tiled"
+    },
+    {
+      "colourSpace" : "sRGB",
+      "file" : "paper-centre-gesab-albedo.png",
+      "meanColour" : "#F1E6D2",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 16,
+      "tileable" : true,
+      "tileMM" : 64,
+      "use" : "paper albedo for centre-gesab, tiled; its mean is the sheet colour #F1E6D2"
+    },
+    {
+      "colourSpace" : "sRGB",
+      "file" : "paper-centre-sportec-albedo.png",
+      "meanColour" : "#EED3A2",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 16,
+      "tileable" : true,
+      "tileMM" : 64,
+      "use" : "paper albedo for centre-sportec, full-krueger, tiled; its mean is the sheet colour #EED3A2"
+    },
+    {
+      "colourSpace" : "sRGB",
+      "file" : "paper-centre-krueger-orange-albedo.png",
+      "meanColour" : "#F6CD8F",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 16,
+      "tileable" : true,
+      "tileMM" : 64,
+      "use" : "paper albedo for centre-krueger-orange, tiled; its mean is the sheet colour #F6CD8F"
+    },
+    {
+      "colourSpace" : "sRGB",
+      "file" : "paper-centre-ges-grey-albedo.png",
+      "meanColour" : "#DAD5C6",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 16,
+      "tileable" : true,
+      "tileMM" : 64,
+      "use" : "paper albedo for centre-ges-grey, tiled; its mean is the sheet colour #DAD5C6"
+    },
+    {
+      "colourSpace" : "sRGB",
+      "file" : "paper-full-ges-albedo.png",
+      "meanColour" : "#E8E2D0",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 16,
+      "tileable" : true,
+      "tileMM" : 64,
+      "use" : "paper albedo for full-ges, tiled; its mean is the sheet colour #E8E2D0"
+    },
+    {
+      "colourSpace" : "sRGB",
+      "file" : "backer-hardboard-albedo.png",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 8,
+      "tileable" : true,
+      "tileMM" : 128,
+      "use" : "hardboard backer albedo, tiled; 3 mm behind the card, seen through the holes"
+    },
+    {
+      "colourSpace" : "data",
+      "file" : "backer-hardboard-normal.png",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 8,
+      "tileable" : true,
+      "tileMM" : 128,
+      "use" : "hardboard backer normal, tiled; 3 mm behind the card, seen through the holes"
+    },
+    {
+      "colourSpace" : "data",
+      "file" : "backer-hardboard-roughness.png",
+      "pixels" : [
+        1024,
+        1024
+      ],
+      "pixelsPerMM" : 8,
+      "tileable" : true,
+      "tileMM" : 128,
+      "use" : "hardboard backer roughness, tiled; 3 mm behind the card, seen through the holes"
+    },
+    {
+      "cellMM" : 23,
+      "colourSpace" : "sRGB, premultiplied in use",
+      "columns" : 4,
+      "file" : "holes-atlas-albedo.png",
+      "pixels" : [
+        2944,
+        2944
+      ],
+      "pixelsPerMM" : 32,
+      "rows" : 4,
+      "use" : "hole marks to draw source-over on the print: scuffed grey, lead wipe, torn fibre; the opening is clear"
+    },
+    {
+      "cellMM" : 23,
+      "colourSpace" : "data",
+      "columns" : 4,
+      "file" : "holes-atlas-opening.png",
+      "pixels" : [
+        2944,
+        2944
+      ],
+      "pixelsPerMM" : 32,
+      "rows" : 4,
+      "use" : "the hole's opening: 1 where the bullet removed the card; draw destination-out to cut the card's alpha"
+    },
+    {
+      "cellMM" : 23,
+      "colourSpace" : "data",
+      "columns" : 4,
+      "file" : "holes-atlas-normal.png",
+      "pixels" : [
+        2944,
+        2944
+      ],
+      "pixelsPerMM" : 32,
+      "rows" : 4,
+      "use" : "normals of the torn fibre bent into the hole; alpha is where they apply, draw source-over on the paper normals"
+    },
+    {
+      "colourSpace" : "linear sRGB (Rec. 709 primaries), 32-bit float",
+      "file" : "environment-studio-raking.exr",
+      "pixels" : [
+        2048,
+        1024
+      ],
+      "projection" : "equirectangular",
+      "use" : "image-based light: soft studio with a raking strip on the left"
+    },
+    {
+      "colourSpace" : "sRGB",
+      "file" : "environment-studio-raking-preview.png",
+      "pixels" : [
+        1024,
+        512
+      ],
+      "use" : "a look at the environment, tone-mapped; not for lighting"
+    }
+  ],
+  "generator" : "swift -O scripts\/target.swift ios",
+  "holeAtlas" : {
+    "albedo" : "holes-atlas-albedo.png",
+    "cellMM" : 23,
+    "cells" : [
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          368,
+          368
+        ],
+        "cutRadiusMM" : 3.044,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 0,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          0,
+          0,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 5.3700000000000001,
+        "variant" : 1
+      },
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          1104,
+          368
+        ],
+        "cutRadiusMM" : 3.0830000000000002,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 1,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          736,
+          0,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 4.351,
+        "variant" : 2
+      },
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          1840,
+          368
+        ],
+        "cutRadiusMM" : 3.0720000000000001,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 2,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          1472,
+          0,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 4.8170000000000002,
+        "variant" : 3
+      },
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          2576,
+          368
+        ],
+        "cutRadiusMM" : 3.0059999999999998,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 3,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          2208,
+          0,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 4.6040000000000001,
+        "variant" : 4
+      },
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          368,
+          1104
+        ],
+        "cutRadiusMM" : 3.0089999999999999,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 4,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          0,
+          736,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 4.7759999999999998,
+        "variant" : 5
+      },
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          1104,
+          1104
+        ],
+        "cutRadiusMM" : 3.0070000000000001,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 5,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          736,
+          736,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 4.6799999999999997,
+        "variant" : 6
+      },
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          1840,
+          1104
+        ],
+        "cutRadiusMM" : 3.0270000000000001,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 6,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          1472,
+          736,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 4.3970000000000002,
+        "variant" : 7
+      },
+      {
+        "caliber" : 5.5999999999999996,
+        "centrePixels" : [
+          2576,
+          1104
+        ],
+        "cutRadiusMM" : 2.976,
+        "gaugeMM" : 5.5999999999999996,
+        "index" : 7,
+        "openingMeanRadiusMM" : 2.52,
+        "rectPixels" : [
+          2208,
+          736,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 4.6260000000000003,
+        "variant" : 8
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          368,
+          1840
+        ],
+        "cutRadiusMM" : 4.4420000000000002,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 8,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          0,
+          1472,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 7.2789999999999999,
+        "variant" : 1
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          1104,
+          1840
+        ],
+        "cutRadiusMM" : 4.5049999999999999,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 9,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          736,
+          1472,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 5.9509999999999996,
+        "variant" : 2
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          1840,
+          1840
+        ],
+        "cutRadiusMM" : 4.4880000000000004,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 10,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          1472,
+          1472,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 6.593,
+        "variant" : 3
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          2576,
+          1840
+        ],
+        "cutRadiusMM" : 4.3810000000000002,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 11,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          2208,
+          1472,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 6.173,
+        "variant" : 4
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          368,
+          2576
+        ],
+        "cutRadiusMM" : 4.3849999999999998,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 12,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          0,
+          2208,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 6.5430000000000001,
+        "variant" : 5
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          1104,
+          2576
+        ],
+        "cutRadiusMM" : 4.3819999999999997,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 13,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          736,
+          2208,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 6.3810000000000002,
+        "variant" : 6
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          1840,
+          2576
+        ],
+        "cutRadiusMM" : 4.415,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 14,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          1472,
+          2208,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 5.9059999999999997,
+        "variant" : 7
+      },
+      {
+        "caliber" : 9,
+        "centrePixels" : [
+          2576,
+          2576
+        ],
+        "cutRadiusMM" : 4.3330000000000002,
+        "gaugeMM" : 9.6500000000000004,
+        "index" : 15,
+        "openingMeanRadiusMM" : 3.6000000000000001,
+        "rectPixels" : [
+          2208,
+          2208,
+          736,
+          736
+        ],
+        "rimRadiusMM" : 6.1980000000000004,
+        "variant" : 8
+      }
+    ],
+    "columns" : 4,
+    "normal" : "holes-atlas-normal.png",
+    "opening" : "holes-atlas-opening.png",
+    "pixelsPerMM" : 32,
+    "rows" : 4,
+    "source" : "target.swift Hole: measured on 22 photographed .22 holes and the backer of eight range photos"
+  },
+  "paper" : {
+    "centre-ges-grey" : {
+      "albedo" : "paper-centre-ges-grey-albedo.png",
+      "colour" : "#DAD5C6",
+      "normal" : "paper-normal.png",
+      "roughness" : "paper-roughness.png"
+    },
+    "centre-gesab" : {
+      "albedo" : "paper-centre-gesab-albedo.png",
+      "colour" : "#F1E6D2",
+      "normal" : "paper-normal.png",
+      "roughness" : "paper-roughness.png"
+    },
+    "centre-krueger-orange" : {
+      "albedo" : "paper-centre-krueger-orange-albedo.png",
+      "colour" : "#F6CD8F",
+      "normal" : "paper-normal.png",
+      "roughness" : "paper-roughness.png"
+    },
+    "centre-sportec" : {
+      "albedo" : "paper-centre-sportec-albedo.png",
+      "colour" : "#EED3A2",
+      "normal" : "paper-normal.png",
+      "roughness" : "paper-roughness.png"
+    },
+    "full-ges" : {
+      "albedo" : "paper-full-ges-albedo.png",
+      "colour" : "#E8E2D0",
+      "normal" : "paper-normal.png",
+      "roughness" : "paper-roughness.png"
+    },
+    "full-krueger" : {
+      "albedo" : "paper-centre-sportec-albedo.png",
+      "colour" : "#EED3A2",
+      "normal" : "paper-normal.png",
+      "roughness" : "paper-roughness.png"
+    }
+  },
+  "units" : "millimetres on the card; pixelsPerMM per file",
+  "version" : 1
+}

@@ -28,8 +28,16 @@ targets:
     platform: iOS
     sources:
       - path: Traffbild
+        excludes:
+          - Resources/Board
+      # A folder reference: the board's data maps are copied as they are, never re-encoded.
+      - path: Traffbild/Resources/Board
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: TraffbildCore
+      - package: TraffbildCore
+        product: TraffbildBoard
     info:
       path: Support/Info.plist
       properties:

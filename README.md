@@ -35,6 +35,17 @@ The interface is Swedish.
   `scripts/photo.swift` (black-disk ellipse, rectification with a homography
   fitted to every printed ring, the ring-median deviation map, disc fits with
   touching holes masked, the local ring correction and each hole's sd).
+  It also has the SPEC v5 score check: each hole's margin to its line and to
+  the next one in.
+- `Packages/TraffbildCore/Sources/TraffbildBoard`: the 3D board. The card's
+  textures are drawn with Core Graphics in millimetres: the tiled paper, the
+  print from SPEC.md, and each hole stamped from a decal atlas with its opening
+  cut to alpha 0, so the backer shows through.
+- `Traffbild/Resources/Board/`: the board's assets, rendered in Blender by the
+  web project (`swift scripts/target.swift ios`, `Exports/ios/`) and copied
+  unchanged: the SPORTEC paper, the hardboard backer, the hole atlas (.22 and
+  9 mm, eight shapes each) and the studio environment. `manifest.json` gives
+  each file's scale and colour space.
 - `Traffbild/`: the SwiftUI app (SwiftData for profiles and saved series). The
   target is drawn with `Canvas` from the geometry in SPEC.md, not from bitmaps.
   The icon is rendered in Blender by the web project's
