@@ -74,6 +74,9 @@ struct RootView: View {
             Tab("Skjut", systemImage: "scope", value: AppTab.shoot) {
                 ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [])
             }
+            Tab("Foto", systemImage: "camera.viewfinder", value: AppTab.photo) {
+                PhotoTab(loadSample: launch.samplePhoto)
+            }
         }
         .tint(Palette.foreground)
         .modifier(ActiveProfileGuard())

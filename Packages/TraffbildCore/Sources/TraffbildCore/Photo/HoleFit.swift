@@ -28,6 +28,16 @@ public struct HoleFit: Sendable, Hashable {
     /// How clearly the disc stands out (mean evidence inside minus round it); 0 for a hand-placed hole.
     public var score: Double
 
+    public init(x: Double, y: Double, sd: Double, fitted: Point, correction: Double, method: Method, score: Double) {
+        self.x = x
+        self.y = y
+        self.sd = sd
+        self.fitted = fitted
+        self.correction = correction
+        self.method = method
+        self.score = score
+    }
+
     public var shot: Shot { Shot(x: x, y: y, sd: sd) }
 }
 
