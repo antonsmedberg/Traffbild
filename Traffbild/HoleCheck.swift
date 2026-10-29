@@ -21,9 +21,13 @@ struct HoleCheck: View {
                     Text("Skott \(number)")
                         .font(.headline)
                     Spacer()
-                    Button("Klar") { dismiss() }
-                        .font(.body.weight(.semibold))
-                        .frame(minHeight: 44)
+                    // The frame and shape inside the label: outside it, only the word takes a tap.
+                    Button { dismiss() } label: {
+                        Text("Klar")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .font(.body.weight(.semibold))
                 }
                 LineLoupe(shot: shot, caliber: caliber, margins: margins)
                     .aspectRatio(1.6, contentMode: .fit)
