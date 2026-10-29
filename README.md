@@ -153,15 +153,18 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
   -collect-test-diagnostics never -only-testing:TraffbildTests
 ```
 
-Accessibility audit (UI tests, simulator; one test per tab, and the hole check
-on the board):
+Accessibility audit (UI tests, simulator; one test per tab, the series card, the
+hole check on the board, the photo review and the summary; the summary's runs on
+demo shots, so it needs a debug build):
 
 ```sh
 xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -collect-test-diagnostics never \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testShootTab \
+  -only-testing:TraffbildUITests/AccessibilityAuditTests/testSeriesCard \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testHoleCheck \
+  -only-testing:TraffbildUITests/AccessibilityAuditTests/testSessionSummary \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testImageReview \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSessionsTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSettingsTab

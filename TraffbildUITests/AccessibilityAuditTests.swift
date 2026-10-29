@@ -29,6 +29,18 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all)
     }
 
+    /// The series card open over the scoreboard and the strip, on the demo card.
+    @MainActor
+    func testSeriesCard() throws {
+        let app = launch()
+        open("Skjut", in: app)
+        let pill = app.buttons["Serien"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "no series pill")
+        pill.tap()
+        XCTAssertTrue(app.buttons["Stäng"].waitForExistence(timeout: 5), "the series card did not open")
+        try app.performAccessibilityAudit(for: .all)
+    }
+
     /// The hole check over the board, opened on the demo card's first hole.
     @MainActor
     func testHoleCheck() throws {

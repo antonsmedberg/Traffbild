@@ -120,7 +120,8 @@ struct ShootControls: View {
     }
 }
 
-/// The series card: its shots as rows, newest last, each swiped away to take it off.
+/// The series card: its shots as rows, newest last, each swiped away to take it off, on a
+/// solid sheet inside the glass.
 private struct SeriesCard: View {
     let card: BoardCard
     let caliber: Double
@@ -162,6 +163,11 @@ private struct SeriesCard: View {
             .swipeActionsContainer()
         }
         .padding(Space.two)
+        // A solid sheet in the glass: over the scoreboard and the strip the rows must read at
+        // both ends of the glass slider and with Reduce Transparency. The glass round it keeps
+        // the pill's morph into the card.
+        .background(Palette.surface, in: .rect(cornerRadius: Radius.card * 2 - Space.one))
+        .padding(Space.one)
     }
 
     private func cell(_ hole: CardShot) -> StripCell {
