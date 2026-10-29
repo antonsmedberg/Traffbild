@@ -146,14 +146,6 @@ extension Series {
         stored.edits.append(ShotEdit(date: date, from: nil, to: (stored.x, stored.y)))
         return stored
     }
-
-    /// The holes as they now stand in a photo still being read, found again or changed
-    /// there: no edits are kept for these.
-    func replaceHoles(with holes: [TraffbildCore.Shot], origin: ShotOrigin) {
-        for shot in shots { modelContext?.delete(shot) }
-        shots = []
-        for hole in holes { add(hole, origin: origin) }
-    }
 }
 
 extension [StoredShot] {

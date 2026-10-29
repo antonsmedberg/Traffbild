@@ -139,8 +139,6 @@ public struct CentreTest: Sendable {
     /// The 95 % region where the next shot lands.
     public var prediction: TargetEllipse?
     public var direction: Direction?
-    /// How many series a pooled test ran on.
-    public var series: Int?
 }
 
 /// Under the usual round-spread model the centre of n shots is N(mu, sigma²/n I) and the
@@ -192,23 +190,6 @@ public func centreTest(_ shots: [Point], level: Double = 0.95) -> CentreTest {
                       region: region, prediction: prediction, direction: direction)
 }
 
-/// The centre test for shots pooled from several series: a sight change or a new day
-/// moves a whole series, so the series centres are the independent observations and
-/// the test runs on them (F(2, 2(k - 1)) for k series). No region for single shots.
-public func pooledCentreTest(_ seriesList: [[Point]]) -> CentreTest {
-    let centres = seriesList.filter { $0.count >= 2 }.map(centre(of:))
-    guard centres.count >= 3 else { return CentreTest(kind: .tooFew, n: centres.count) }
-    var result = centreTest(centres)
-    result.prediction = nil
-    result.series = centres.count
-    return result
-}
-
-/// The largest offset of the true centre that the 95 % region still allows, mm.
-public func largestOffset(_ test: CentreTest) -> Double? {
-    test.region.map { region in region.points(count: 180).map { hypot($0.x, $0.y) }.max() ?? 0 }
-}
-
 /// A shot that stands out from the rest of its group.
 public struct Flyer: Sendable, Hashable {
     public var index: Int
@@ -239,13 +220,6 @@ public func flyerTest(_ shots: [Point]) -> [Flyer] {
     return leaveOneOut(shots).enumerated().compactMap { index, test in
         test.p < 0.05 / n ? Flyer(index: index, p: test.p, distance: test.distance) : nil
     }
-}
-
-/// The smallest leave-one-out p-value times the number of shots (Bonferroni): the p-value
-/// to read as a verdict, under 0.05 exactly when `flyerTest` flags a shot.
-public func flyerP(_ shots: [Point]) -> Double? {
-    guard shots.count >= 5 else { return nil }
-    return min(1, (leaveOneOut(shots).map(\.p).min() ?? 1) * Double(shots.count))
 }
 
 /// Do these shots lean one way round the aiming point, or are their directions spread evenly?

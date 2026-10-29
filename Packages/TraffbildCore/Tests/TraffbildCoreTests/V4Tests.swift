@@ -12,19 +12,6 @@ struct V4Tests {
         close(Special.studentTQuantile(p, dof), expected, 1e-3)
     }
 
-    @Test("pooled series are tested on their centres")
-    func pooledCentre() throws {
-        let offset = [Point(x: 30, y: 30), Point(x: 34, y: 27), Point(x: 28, y: 33)]
-        let list = offset.map { c in [Point(x: c.x + 15, y: c.y), Point(x: c.x - 15, y: c.y), Point(x: c.x, y: c.y + 15), Point(x: c.x, y: c.y - 15)] }
-        let pooled = pooledCentreTest(list)
-        #expect(pooled.series == 3)
-        #expect(pooled.significant)
-        #expect(pooled.prediction == nil)
-        #expect(pooledCentreTest(Array(list.prefix(2))).kind == .tooFew)
-        // A one-shot series has no centre to speak of and is left out.
-        #expect(pooledCentreTest(Array(list.prefix(2)) + [[Point(x: 1, y: 1)]]).kind == .tooFew)
-    }
-
     @Test("the score check reads as one plain sentence about the nearest line", arguments: [
         (Point(x: 52.79, y: 0), 5.6, "Rör 9-linjen"),
         (Point(x: 0, y: 27.79), 5.6, "Rör 10-linjen"),

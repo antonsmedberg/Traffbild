@@ -55,8 +55,8 @@ The interface is Swedish.
 
 - `Packages/TraffbildCore`: a Swift package with no UI. The scoring and
   statistics are a port of the web page's `core.js` (scoring with the 9.65 mm
-  centre-fire gauge, exact score odds, the centre, flyer and Rayleigh tests,
-  heat maps), the session statistics and the photo pipeline ported from
+  centre-fire gauge, exact score odds, the centre, flyer and Rayleigh tests),
+  the session statistics and the photo pipeline ported from
   `scripts/photo.swift` (black-disk ellipse, rectification with a homography
   fitted to every printed ring, the ring-median deviation map, disc fits with
   touching holes masked, the local ring correction and each hole's sd).

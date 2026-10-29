@@ -126,18 +126,6 @@ struct CoreGoldenTests {
         }
     }
 
-    @Test("a measured hole on a line is a coin toss, one well inside is certain")
-    func measuredHoles() {
-        let edge = measuredScore(Point(x: ringRadius(9) + 2.8, y: 0), caliber: 5.6, sd: 0.4)
-        close(edge.pmf[9], 0.5, 0.01)
-        close(edge.pmf[8], 0.5, 0.01)
-        #expect(edge.doubtful)
-        let clear = measuredScore(Point(x: 35, y: 10), caliber: 5.6, sd: 0.4)
-        #expect(clear.value == 9)
-        #expect(!clear.doubtful)
-        #expect(clear.alternatives == [9])
-    }
-
     @Test("group statistics of a hand-computed group")
     func handComputedGroup() throws {
         let stats = groupStats([Point(x: 10, y: 0), Point(x: -10, y: 0), Point(x: 0, y: 10), Point(x: 0, y: -10)], caliber: 5.6)
@@ -247,24 +235,6 @@ struct CoreGoldenTests {
         let first = try #require(flyer.flyers.first)
         #expect(first.flyer.index == 4)
         #expect(first.sector == 6)
-    }
-
-    @Test("the heat map is a density, and its contours hold the stated share of the shots")
-    func heatMap() {
-        let grid = heatGrid([Point(x: 0, y: 0)], half: 130, cell: 1, bandwidth: 10)
-        close(grid.values.reduce(0, +), 1, 1e-3)
-        var random = SeededRandom(seed: 31)
-        let shots = roundGroup(&random, 40, 25)
-        let shotGrid = heatGrid(shots, half: 130, cell: 2)
-        let levels = hitLevels(shotGrid, shots)
-        let h2 = 2 * shotGrid.bandwidth * shotGrid.bandwidth
-        func density(_ p: Point) -> Double {
-            shots.reduce(0) { $0 + exp(-((p.x - $1.x) * (p.x - $1.x) + (p.y - $1.y) * (p.y - $1.y)) / h2) } / (.pi * h2 * Double(shots.count))
-        }
-        for (i, share) in [0.5, 0.8, 0.95].enumerated() {
-            let inside = Double(shots.filter { density($0) >= levels[i] }.count) / Double(shots.count)
-            #expect(inside >= share && inside < share + 0.05, "\(inside) of the shots inside the \(share) contour")
-        }
     }
 
     @Test("simulation repeats per seed, and draws follow the model")
