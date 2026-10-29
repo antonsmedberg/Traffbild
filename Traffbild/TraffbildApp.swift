@@ -24,20 +24,17 @@ struct TraffbildApp: App {
         let configuration = ModelConfiguration(isStoredInMemoryOnly: demo)
         let container: ModelContainer
         do {
-            container = try ModelContainer(for: SavedSeries.self, Profile.self, configurations: configuration)
+            container = try ModelContainer(for: SavedSeries.self, configurations: configuration)
         } catch {
             fatalError("Could not open the store: \(error)")
         }
-        let context = container.mainContext
-        let profiles = (try? context.fetchCount(FetchDescriptor<Profile>())) ?? 0
-        if profiles == 0 { Profile.starters().forEach(context.insert) }
-        if demo { DemoData.series().forEach(context.insert) }
+        if demo { DemoData.series().forEach(container.mainContext.insert) }
         return container
     }
 }
 
 /// Launch arguments: `-demo` (an in-memory store with demo data and a series on the
-/// card), `-tab <skjut|foto|analys|simulera|lar>` and `-samplePhoto` (score the bundled photo).
+/// card), `-tab <skjut|foto|analys>` and `-samplePhoto` (score the bundled photo).
 struct LaunchOptions {
     var demo = false
     var tab = AppTab.shoot
@@ -56,8 +53,6 @@ enum AppTab: String, Hashable {
     case shoot = "skjut"
     case photo = "foto"
     case analysis = "analys"
-    case simulate = "simulera"
-    case learn = "lar"
 }
 
 struct RootView: View {
@@ -85,29 +80,8 @@ struct RootView: View {
             Tab("Analys", systemImage: "chart.dots.scatter", value: AppTab.analysis) {
                 AnalysisTab()
             }
-            Tab("Simulera", systemImage: "dial.medium", value: AppTab.simulate) {
-                SimulateTab()
-            }
-            Tab("Lär dig", systemImage: "graduationcap", value: AppTab.learn) {
-                LearnTab()
-            }
         }
         .tint(Palette.foreground)
-        .modifier(ActiveProfileGuard())
-    }
-}
-
-/// Keeps the stored active profile pointing at a profile that exists, so every picker
-/// shows it: the first one when none is chosen or the chosen one is deleted.
-struct ActiveProfileGuard: ViewModifier {
-    @Query(sort: \Profile.created) private var profiles: [Profile]
-    @AppStorage(SettingKey.activeProfile) private var activeProfileID = ""
-
-    func body(content: Content) -> some View {
-        content.onChange(of: profiles.map(\.id), initial: true) {
-            guard !profiles.contains(where: { $0.id.uuidString == activeProfileID }), let first = profiles.first else { return }
-            activeProfileID = first.id.uuidString
-        }
     }
 }
 
@@ -140,13 +114,12 @@ enum DemoData {
         .environment(\.locale, Locale(identifier: "sv_SE"))
 }
 
-/// An in-memory store with the starter profiles and the demo series, for previews.
+/// An in-memory store with the demo series, for previews.
 @MainActor
 enum PreviewData {
     static let container: ModelContainer = {
         do {
-            let container = try ModelContainer(for: SavedSeries.self, Profile.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-            Profile.starters().forEach(container.mainContext.insert)
+            let container = try ModelContainer(for: SavedSeries.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             DemoData.series().forEach(container.mainContext.insert)
             return container
         } catch {

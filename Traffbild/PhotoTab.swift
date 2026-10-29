@@ -14,8 +14,7 @@ struct PhotoTab: View {
     /// Puts holes on the board, on Skjut.
     var showOnBoard: (BoardDelivery) -> Void = { _ in }
     @Environment(\.modelContext) private var context
-    @Query(sort: \Profile.created) private var profiles: [Profile]
-    @AppStorage(SettingKey.activeProfile) private var activeProfileID = ""
+    @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @State private var session = PhotoSession()
     @State private var pickerItem: PhotosPickerItem?
     @State private var showsCamera = false
@@ -82,10 +81,10 @@ struct PhotoTab: View {
                 .ignoresSafeArea()
         }
         .task {
-            // Once: the active profile's calibre to start from, and the sample if asked for.
+            // Once: the calibre setting to start from, and the sample if asked for.
             guard !prepared else { return }
             prepared = true
-            session.caliber = profiles.active(activeProfileID)?.caliber ?? .twentyTwo
+            session.caliber = storedCaliber
             if loadSample { readSample() }
         }
     }

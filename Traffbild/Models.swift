@@ -50,68 +50,10 @@ final class SavedSeries {
     var total: Int { shots.reduce(0) { $0 + scoreShot($1.point, caliber: caliber).value } }
 }
 
-/// A gun and the shooter holding it (SPEC v4), as kept on the phone.
-@Model
-final class Profile {
-    var id: UUID
-    var name: String
-    var caliberRaw: String
-    /// Extreme spread of a 5-shot group from a rest at 25 m, mm.
-    var groupSize: Double
-    /// The shooter's hold spread at 25 m, mm.
-    var holdSigma: Double
-    var aspect: Double
-    var offsetX: Double
-    var offsetY: Double
-    var flyerRate: Double
-    var created: Date
-
-    init(name: String, caliber: Caliber, groupSize: Double, holdSigma: Double, aspect: Double = 1, offset: Point = .zero,
-         flyerRate: Double = 0, created: Date = .now) {
-        id = UUID()
-        self.name = name
-        caliberRaw = caliber.rawValue
-        self.groupSize = groupSize
-        self.holdSigma = holdSigma
-        self.aspect = aspect
-        offsetX = offset.x
-        offsetY = offset.y
-        self.flyerRate = flyerRate
-        self.created = created
-    }
-
-    var caliber: Caliber {
-        get { Caliber(rawValue: caliberRaw) ?? .twentyTwo }
-        set { caliberRaw = newValue.rawValue }
-    }
-
-    var shooter: ShooterProfile {
-        ShooterProfile(name: name, caliber: caliber, groupSize: groupSize, holdSigma: holdSigma, aspect: aspect,
-                       offset: Point(x: offsetX, y: offsetY), flyerRate: flyerRate)
-    }
-
-    /// The two profiles a new install starts with.
-    static func starters() -> [Profile] {
-        [
-            Profile(name: "Min .22", caliber: .twentyTwo, groupSize: 20, holdSigma: 26, aspect: 1.1, flyerRate: 0.03,
-                    created: Date(timeIntervalSince1970: 0)),
-            Profile(name: "Grovpistol 9 mm", caliber: .nineMillimetre, groupSize: 35, holdSigma: 30, aspect: 1.15,
-                    offset: Point(x: 4, y: -6), flyerRate: 0.04, created: Date(timeIntervalSince1970: 1)),
-        ]
-    }
-}
-
 /// Keys for the few settings kept in UserDefaults.
 enum SettingKey {
-    static let activeProfile = "activeProfile"
-    static let distance = "distance"
+    /// The calibre holes are drawn and scored with (`Caliber`).
+    static let caliber = "caliber"
     /// The centre card on the board (`BoardSheet`).
     static let sheet = "sheet"
-}
-
-extension [Profile] {
-    /// The profile the app shoots with: the chosen one, or the first.
-    func active(_ id: String) -> Profile? {
-        first { $0.id.uuidString == id } ?? first
-    }
 }

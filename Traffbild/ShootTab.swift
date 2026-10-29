@@ -32,27 +32,23 @@ extension [Shot] {
     }
 }
 
-/// Skjut: a fresh card on the 3D board. Tap the holes in, move them, take them away, or
-/// fire simulated shots one at a time with the active profile; the strip keeps score. A
-/// photo's holes arrive here from Foto, and shots followed through the camera or a
+/// Skjut: a fresh card on the 3D board. Tap the holes in, move them and take them away; the
+/// strip keeps score. A photo's holes arrive here from Foto, and shots followed through the camera or a
 /// recording arrive one by one, each series of five on a card of its own.
 struct ShootTab: View {
     /// The last card sent from another tab; a new one replaces the card.
     var delivery: BoardDelivery?
     @Environment(\.modelContext) private var context
-    @Query(sort: \Profile.created) private var profiles: [Profile]
-    @AppStorage(SettingKey.activeProfile) private var activeProfileID = ""
-    @AppStorage(SettingKey.distance) private var distance = 25
+    @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
     @State private var card: [CardShot]
     @State private var nextID: Int
     /// Where this card starts in the atlas's torn shapes, so cards differ.
     @State private var firstShape = Int.random(in: 0..<BoardAssets.variants)
-    /// A calibre picked for this card; nil follows the active profile.
+    /// A calibre picked for this card; nil follows the setting.
     @State private var caliberChoice: Caliber?
     @State private var selected: Int?
     @State private var live: Int?
-    @State private var random = SeededRandom(seed: UInt32(truncatingIfNeeded: Int(Date.now.timeIntervalSince1970 * 1000)))
     @State private var savedAt: Date?
     /// The saved series this card is (a delivered photo's): changes here change it too.
     @State private var linked: SavedSeries?
@@ -74,8 +70,7 @@ struct ShootTab: View {
         self.delivery = delivery
     }
 
-    private var profile: Profile? { profiles.active(activeProfileID) }
-    private var chosenCaliber: Caliber { caliberChoice ?? profile?.caliber ?? .twentyTwo }
+    private var chosenCaliber: Caliber { caliberChoice ?? storedCaliber }
     private var caliber: Double { chosenCaliber.diameter }
     private var shots: [Shot] { card.map(\.shot) }
 
@@ -93,11 +88,11 @@ struct ShootTab: View {
         }
     }
 
-    /// The page, kept in step with the profile, a delivered card, the saved series and the
-    /// followed shots.
+    /// The page, kept in step with the calibre setting, a delivered card, the saved series
+    /// and the followed shots.
     private var following: some View {
         page
-            .onChange(of: activeProfileID) { caliberChoice = nil }
+            .onChange(of: storedCaliber) { caliberChoice = nil }
             .onChange(of: delivery?.id, initial: true) { receive() }
             .onChange(of: card) { keepLinked() }
             .onChange(of: caliber) { keepLinked() }
@@ -111,7 +106,7 @@ struct ShootTab: View {
     }
 
     /// The board edge to edge, the score and what it says under it, and the actions on glass
-    /// above the tab bar, with the card and profile menus and the hole check. The page scrolls
+    /// above the tab bar, with the card menu and the hole check. The page scrolls
     /// only when it has to: at large text sizes, or with the camera's picture.
     private var page: some View {
         ScrollView {
@@ -125,7 +120,7 @@ struct ShootTab: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
-            ShootBar(count: card.count, tracking: tracking, hasCamera: Self.hasCamera, fire: fire, undo: undo, watch: watch,
+            ShootBar(count: card.count, tracking: tracking, hasCamera: Self.hasCamera, undo: undo, watch: watch,
                      choosePhoto: { showsMoviePhotos = true }, chooseFile: { showsMovieFiles = true })
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -136,10 +131,6 @@ struct ShootTab: View {
             // Locked while a hole is checked: a menu would open over the check.
             ToolbarItem(placement: .topBarLeading) {
                 CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }), hasHoles: !card.isEmpty, newBoard: newBoard)
-                    .disabled(selected != nil)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                ProfileMenu(profiles: profiles, activeID: $activeProfileID, distance: distance)
                     .disabled(selected != nil)
             }
         }
@@ -164,7 +155,7 @@ struct ShootTab: View {
                 .overlay(alignment: .bottom) {
                     if card.isEmpty {
                         // The board's own hint says the same to VoiceOver.
-                        Text("Tryck där ett hål sitter, eller skjut med din profil.")
+                        Text("Tryck där ett hål sitter.")
                             .font(.footnote.weight(.medium))
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 14)
@@ -264,13 +255,6 @@ struct ShootTab: View {
             return
         }
         add(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), origin: .tapped)
-    }
-
-    private func fire() {
-        if card.count >= Target.shotsPerSeries { newBoard() }
-        let model = profile?.shooter.model(distance: Double(distance)) ?? ShooterModel(sigma: 30)
-        let p = simulateShot(model, &random)
-        add(Shot(x: (p.x * 10).rounded() / 10, y: (p.y * 10).rounded() / 10), origin: .simulated)
     }
 
     private func add(_ shot: Shot, origin: SavedSeries.Source) {
@@ -555,28 +539,6 @@ struct FollowMenu: View {
     }
 }
 
-/// The active profile and distance, for simulated shots.
-struct ProfileMenu: View {
-    let profiles: [Profile]
-    @Binding var activeID: String
-    let distance: Int
-
-    var body: some View {
-        Menu {
-            Picker("Profil", selection: $activeID) {
-                ForEach(profiles) { profile in
-                    Text(profile.name).tag(profile.id.uuidString)
-                }
-            }
-        } label: {
-            Label(profiles.active(activeID).map { "\($0.name) · \(distance) m" } ?? "Profil", systemImage: "person.crop.circle")
-                .labelStyle(.titleAndIcon)
-                .font(.subheadline)
-        }
-        .accessibilityLabel("Profil för simulerade skott")
-    }
-}
-
 #Preview("Skjut") {
     ShootTab(startShots: DemoData.laneNineteen)
         .modelContainer(PreviewData.container)
@@ -610,10 +572,5 @@ struct ProfileMenu: View {
 #Preview("Följ skotten") {
     FollowMenu(hasCamera: true, watch: {}, choosePhoto: {}, chooseFile: {})
         .buttonStyle(.glass)
-        .padding()
-}
-
-#Preview("Profilmeny") {
-    ProfileMenu(profiles: Profile.starters(), activeID: .constant(""), distance: 25)
         .padding()
 }

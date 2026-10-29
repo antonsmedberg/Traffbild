@@ -147,6 +147,24 @@ struct LineLoupe: View {
     }
 }
 
+/// A number with a small label under it.
+struct Figure: View {
+    let value: String
+    let label: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value)
+                .font(.display(.title))
+                .monospacedDigit()
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Palette.muted)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 #Preview("Rör linjen") {
     HoleCheck(number: 2, shot: Shot(x: 52.79, y: 0), caliber: 5.6) {}
 }

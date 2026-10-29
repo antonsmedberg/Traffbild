@@ -1,6 +1,6 @@
 import XCTest
 
-/// Runs Xcode's accessibility audit over each of the five tabs, with the demo data
+/// Runs Xcode's accessibility audit over each tab, with the demo data
 /// (`-demo`: an in-memory store, seeded series and a series on the card).
 final class AccessibilityAuditTests: XCTestCase {
     override func setUp() {
@@ -67,20 +67,4 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all)
     }
 
-    @MainActor
-    func testSimulateTab() throws {
-        let app = launch()
-        open("Simulera", in: app)
-        try app.performAccessibilityAudit(for: .all)
-    }
-
-    @MainActor
-    func testLearnTab() throws {
-        let app = launch()
-        open("Lär dig", in: app)
-        try app.performAccessibilityAudit(for: .all)
-        app.buttons["Vad är felet?"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["Åtta skott på tavlan"].waitForExistence(timeout: 10), "the quiz did not open")
-        try app.performAccessibilityAudit(for: .all)
-    }
 }

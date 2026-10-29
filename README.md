@@ -20,11 +20,10 @@ The interface is Swedish.
   sets it straight and whole. It leans up to 3 degrees as the phone tilts, and
   settles straight when the phone is held still; not with Reduce Motion. Tap the
   card to add a hole or check one, hold a hole a moment to lift it and drag it
-  where it goes, take it away in the check, or fire simulated shots one at a time
-  with the active gun and shooter profile. The holes are torn through to the
+  where it goes, or take it away in the check. The holes are torn through to the
   hardboard behind; the only mark on the card is a thin ring round the hole being
-  checked. The score strip keeps score with "?" where a value is in doubt. Ångra,
-  Följ and Skjut sit on glass above the tab bar, and a fresh card is in the card
+  checked. The score strip keeps score with "?" where a value is in doubt. Ångra
+  and Följ sit on glass above the tab bar, and a fresh card is in the card
   menu. "Följ" follows the card live through the camera (its picture with the
   card's lock drawn, pause and resume, a tap of the phone for each new hole) or
   reads a recording from Photos or Files: each new hole lands on the board as it
@@ -44,17 +43,14 @@ The interface is Swedish.
   series on two days spread over at least two weeks, a progress forecast with
   its 80 % band that looks no further ahead than the series reach back. CSV
   export.
-- **Simulera**: gun and shooter profiles at 25 or 50 m, the exact odds per
-  series and what gains the most points.
-- **Lär dig**: five short lessons and a cause quiz.
 
 ## Layout
 
 - `Packages/TraffbildCore`: a Swift package with no UI. The scoring and
   statistics are a port of the web page's `core.js` (scoring with the 9.65 mm
   centre-fire gauge, exact score odds, the centre, flyer and Rayleigh tests,
-  heat maps), the SPEC v4 additions (plain verdicts, profiles, distance,
-  forecast, quiz, export) and the photo pipeline ported from
+  heat maps), the SPEC v4 additions (plain verdicts,
+  forecast, export) and the photo pipeline ported from
   `scripts/photo.swift` (black-disk ellipse, rectification with a homography
   fitted to every printed ring, the ring-median deviation map, disc fits with
   touching holes masked, the local ring correction and each hole's sd).
@@ -75,7 +71,7 @@ The interface is Swedish.
   unchanged: the four centre cards' papers, the hardboard backer, the hole atlas
   (.22 and 9 mm, eight shapes each) and the studio environment.
   `manifest.json` gives each file's scale and colour space.
-- `Traffbild/`: the SwiftUI app (SwiftData for profiles and saved series). The
+- `Traffbild/`: the SwiftUI app (SwiftData for saved series). The
   target is drawn with `Canvas` from the geometry in SPEC.md, not from bitmaps.
   The icon is rendered in Blender by the web project's
   `scripts/blender/store_renders.py -- icon`.
@@ -136,5 +132,5 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
 ```
 
 Launch arguments: `-demo` (an in-memory store with seeded series and a series on
-the card), `-tab skjut|foto|analys|simulera|lar` and `-samplePhoto` (read the
+the card), `-tab skjut|foto|analys` and `-samplePhoto` (read the
 bundled photo on the Foto tab).
