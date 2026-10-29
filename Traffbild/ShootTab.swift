@@ -506,6 +506,8 @@ struct CardMenu: View {
             .font(.subheadline.weight(.semibold))
             .frame(minHeight: 44)
         }
+        // A toolbar keeps its text from growing past a point: held down, it shows large.
+        .accessibilityShowsLargeContentViewer()
         .accessibilityLabel("Tavla och kaliber")
         .accessibilityValue("\(sheet.name), \(caliber.name)")
     }
