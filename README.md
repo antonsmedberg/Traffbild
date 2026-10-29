@@ -157,6 +157,5 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
 ```
 
 Launch arguments: `-demo` (an in-memory store with seeded sessions and a series on
-the card), `-tab skjut|sessioner|installningar`, `-samplePhoto` (open the photo
-review on Skjut with the bundled photo) and, while the two layouts are tried,
-`-layoutB` (Skjut with the scoreboard on top and the strip in the series card).
+the card), `-tab skjut|sessioner|installningar` and `-samplePhoto` (open the photo
+review on Skjut with the bundled photo).

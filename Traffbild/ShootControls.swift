@@ -3,7 +3,7 @@ import TraffbildCore
 
 /// Skjut's controls on glass at the bottom, four in one container: Ångra, Flagga, the score
 /// pill, and "Starta serie" or "Avsluta serie", the one prominent button. The pill opens into
-/// the series card, each shot a row to swipe away (in layout B with the strip on top). While
+/// the series card, each shot a row to swipe away. While
 /// shots are followed, how that goes and how to stop take their place.
 struct ShootControls: View {
     let card: BoardCard
@@ -12,8 +12,6 @@ struct ShootControls: View {
     let seriesRunning: Bool
     /// The series' number in the session; nil before it has one.
     let seriesNumber: Int?
-    /// Layout B: the strip lives in the series card, not on the page.
-    let stripInCard: Bool
     /// The hole being checked, flagged first; else the last one.
     let selected: Int?
     let undo: () -> Void
@@ -30,7 +28,7 @@ struct ShootControls: View {
             } else {
                 VStack(spacing: Space.one) {
                     if showsCard {
-                        SeriesCard(card: card, caliber: caliber, title: title, showsStrip: stripInCard, remove: remove) {
+                        SeriesCard(card: card, caliber: caliber, title: title, remove: remove) {
                             withAnimation(.snappy) { showsCard = false }
                         }
                         .glassEffect(.regular, in: .rect(cornerRadius: Radius.card * 2))
@@ -122,13 +120,11 @@ struct ShootControls: View {
     }
 }
 
-/// The series card: its shots as rows, newest last, each swiped away to take it off, and in
-/// layout B the strip above them.
+/// The series card: its shots as rows, newest last, each swiped away to take it off.
 private struct SeriesCard: View {
     let card: BoardCard
     let caliber: Double
     let title: String
-    let showsStrip: Bool
     let remove: (Int) -> Void
     let close: () -> Void
 
@@ -145,9 +141,6 @@ private struct SeriesCard: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
                 }
-            }
-            if showsStrip {
-                ScoreStrip(cells: card.holes.map(cell))
             }
             if card.holes.isEmpty {
                 Text("Inga skott än. Tryck där ett hål sitter.")
@@ -265,16 +258,16 @@ struct SourceMenu: View {
     @Previewable @State var tracking = Tracking()
     VStack {
         Spacer()
-        ShootControls(card: card, tracking: tracking, caliber: 5.6, seriesRunning: true, seriesNumber: 2, stripInCard: false, selected: nil,
+        ShootControls(card: card, tracking: tracking, caliber: 5.6, seriesRunning: true, seriesNumber: 2, selected: nil,
                       undo: {}, flag: { _ in }, remove: { _ in }, toggleSeries: {})
             .padding()
     }
     .background(Palette.ground)
 }
 
-#Preview("Seriekortet, med remsan") {
+#Preview("Seriekortet") {
     @Previewable @State var card = BoardCard(DemoData.laneNineteen)
-    SeriesCard(card: card, caliber: 5.6, title: "Serie 2", showsStrip: true, remove: { _ in }, close: {})
+    SeriesCard(card: card, caliber: 5.6, title: "Serie 2", remove: { _ in }, close: {})
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
         .padding()
         .background(Palette.ground)

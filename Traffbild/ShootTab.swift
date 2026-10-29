@@ -26,9 +26,6 @@ struct ShootTab: View {
 
     /// Open the review on the bundled photo at launch (`-samplePhoto`).
     var reviewSample = false
-    /// Layout B, on trial (`-layoutB`): the scoreboard on top like a range display, the board
-    /// under it, and the strip in the series card behind the pill.
-    var layoutB = false
     @Environment(\.modelContext) private var context
     @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
@@ -53,10 +50,9 @@ struct ShootTab: View {
     @State private var review: ReviewRequest?
     @State private var reviewedSample = false
 
-    init(startShots: [Shot] = [], reviewSample: Bool = false, layoutB: Bool = false) {
+    init(startShots: [Shot] = [], reviewSample: Bool = false) {
         recorder = SessionRecorder(startShots)
         self.reviewSample = reviewSample
-        self.layoutB = layoutB
     }
 
     private var card: BoardCard { recorder.card }
@@ -108,28 +104,19 @@ struct ShootTab: View {
         new > old ? .impact(weight: .light) : .impact(weight: .medium)
     }
 
-    /// Layout A: the board edge to edge, the scoreboard and the strip under it. Layout B: the
-    /// scoreboard on top, the board under it, the strip in the series card. The controls on
-    /// glass at the bottom, the source and the session's end in the toolbar, and the hole
-    /// check. The page scrolls when it has to: at large text sizes, or with the camera's picture.
+    /// The board edge to edge, the scoreboard and the strip under it, the controls on glass at
+    /// the bottom, the source and the session's end in the toolbar, and the hole check. The
+    /// page scrolls when it has to: at large text sizes, or with the camera's picture.
     private var page: some View {
         ScrollView {
             VStack(spacing: Space.two) {
-                if layoutB {
+                board
+                VStack(alignment: .leading, spacing: Space.one) {
                     scoreboard
-                        .padding(.horizontal, Space.two)
-                    board
+                    ScoreStrip(cells: cells)
                     extras
-                        .padding(.horizontal, Space.two)
-                } else {
-                    board
-                    VStack(alignment: .leading, spacing: Space.one) {
-                        scoreboard
-                        ScoreStrip(cells: cells)
-                        extras
-                    }
-                    .padding(.horizontal, Space.two)
                 }
+                .padding(.horizontal, Space.two)
             }
             .padding(.bottom, Space.two)
         }
@@ -137,7 +124,7 @@ struct ShootTab: View {
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
             ShootControls(card: card, tracking: tracking, caliber: caliber, seriesRunning: recorder.seriesRunning,
-                          seriesNumber: card.savedIn?.series, stripInCard: layoutB, selected: selected, undo: undo, flag: flag,
+                          seriesNumber: card.savedIn?.series, selected: selected, undo: undo, flag: flag,
                           remove: remove, toggleSeries: toggleSeries)
                 .padding(.horizontal, Space.two)
                 .padding(.bottom, Space.one)
@@ -442,13 +429,8 @@ struct ShootTarget: View {
     }
 }
 
-#Preview("Skjut, A") {
+#Preview("Skjut") {
     ShootTab(startShots: DemoData.laneNineteen)
-        .modelContainer(PreviewData.container)
-}
-
-#Preview("Skjut, B") {
-    ShootTab(startShots: DemoData.laneNineteen, layoutB: true)
         .modelContainer(PreviewData.container)
 }
 
