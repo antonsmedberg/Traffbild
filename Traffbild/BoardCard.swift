@@ -16,8 +16,8 @@ struct CardShot: Hashable, Identifiable {
 /// The card on the board and the series it is saved as. A series tapped in, or followed, is
 /// saved as the next series of the session under way; a reviewed photo comes in already
 /// saved. Holes added, moved and taken away on a found series' card are kept as edits beside
-/// what was found. A series deleted in Sessioner, or a save that fails, lets go of the card
-/// before anything more is written; the card goes on.
+/// what was found. A series deleted in Sessioner lets go of the card before anything more is
+/// written; the card goes on. A save that fails is rolled back and redone with the next change.
 @MainActor
 @Observable
 final class BoardCard {
@@ -38,14 +38,19 @@ final class BoardCard {
     /// The linked series is the shooter's own, tapped in: a hole tapped in is one of its shots,
     /// not one a finder missed.
     @ObservationIgnored private var byHand = false
+    /// The linked series went with a failed save: the next change saves the card as a new one.
+    @ObservationIgnored private var relink = false
 
     init(_ shots: [Shot] = []) {
         holes = shots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
         nextID = shots.count
     }
 
-    /// A save failed and the card let go of its series: for Skjut to say so, once.
+    /// A save failed and was rolled back: for Skjut to say so, once.
     var saveFailed = false
+    /// How the card's changes are saved: rolled back when the store refuses them. A test can
+    /// make a save fail.
+    @ObservationIgnored var saveChanges: @MainActor (ModelContext) -> Bool = { $0.saveOrRollback() }
 
     var shots: [Shot] { holes.map(\.shot) }
     var isFull: Bool { holes.count >= capacity }
@@ -103,6 +108,7 @@ final class BoardCard {
     func clear() {
         holes = []
         unlink()
+        relink = false
     }
 
     /// A fresh card for a series tapped in, saved as the next series of the session under way,
@@ -129,6 +135,7 @@ final class BoardCard {
         followedCard = false
         following = false
         unlink()
+        relink = false
         return ended
     }
 
@@ -224,11 +231,18 @@ final class BoardCard {
     /// where the hole was.
     private func keepLinked(caliber: Double, in context: ModelContext) {
         letGoOfDeleted()
+        if linked == nil, relink {
+            let session = session ?? newSession(at: .now, caliber: caliber, in: context)
+            linked = session.addSeries()
+            relink = false
+        }
         guard let linked else { return }
         let now = Date.now
         for item in holes {
             if let stored = linkedShots[item.id] {
                 stored.move(to: item.shot, at: now)
+                // A flag a rolled-back save took back is set again.
+                if stored.flagged != item.flagged { stored.flagged = item.flagged }
             } else {
                 let stored = item.origin == .tapped && !byHand ? linked.addMissed(item.shot, at: now) : linked.add(item.shot, origin: item.origin)
                 stored.flagged = item.flagged
@@ -236,21 +250,34 @@ final class BoardCard {
             }
         }
         let kept = Set(holes.map(\.id))
+        var removed: [Int: StoredShot] = [:]
         for (id, stored) in linkedShots where !kept.contains(id) {
             stored.remove(at: now)
             linkedShots[id] = nil
+            removed[id] = stored
         }
         linked.session?.caliber = caliber
-        save(in: context)
+        save(in: context, removing: removed)
     }
 
-    /// Saves, or rolled back: the series, or the session it was going into, may be gone with
-    /// the change, so the card lets go of both and says so.
-    private func save(in context: ModelContext) {
-        guard !context.saveOrRollback() else { return }
-        unlink()
-        session = nil
+    /// Saves. A save the store refuses is rolled back: what was saved before stays saved and
+    /// linked, and what the change added is gone, so the holes it held are saved with the next
+    /// change and a removal it held is tried again; a series or session it made is made again.
+    /// Nothing saved before is saved twice. Skjut says so.
+    private func save(in context: ModelContext, removing removed: [Int: StoredShot] = [:]) {
+        guard !saveChanges(context) else { return }
         saveFailed = true
+        linkedShots = linkedShots.filter { Self.exists($0.value) }
+        for (id, stored) in removed where Self.exists(stored) {
+            linkedShots[id] = stored
+        }
+        if let session, !Self.exists(session) {
+            self.session = nil
+        }
+        if let linked, !Self.exists(linked) {
+            unlink()
+            relink = true
+        }
     }
 
     private func unlink() {

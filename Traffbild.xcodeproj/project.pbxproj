@@ -39,6 +39,7 @@
 		D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7360551A781835D33920266F /* Models.swift */; };
 		D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */; };
 		D8094929CEEFBE0D2B2BD257 /* SessionDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72314AF70B30D8E9EFC2D7B0 /* SessionDetail.swift */; };
+		D841BC65719292ACB8FEDFF5 /* SaveFailureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15C825035ED658C2F13415D /* SaveFailureTests.swift */; };
 		D8459CE77A80F0752A0BBDEA /* TrackingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729E7892536C1A0ED70EA754 /* TrackingPanel.swift */; };
 		DD48DB521FDFA4D0118AB2D0 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FD890AC422AF63649ABC17C /* Store.swift */; };
 		DEA36A8906F957D1CC04AD8E /* BoardFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B0D8C061A284556399E9039 /* BoardFlowTests.swift */; };
@@ -98,6 +99,7 @@
 		98B0136B7BDFA883CC398673 /* ShootControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShootControls.swift; sourceTree = "<group>"; };
 		A1258B39100BFCFB02F6BD35 /* FollowingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowingTests.swift; sourceTree = "<group>"; };
 		A280284AB1060B74A908895D /* StoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreTests.swift; sourceTree = "<group>"; };
+		B15C825035ED658C2F13415D /* SaveFailureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveFailureTests.swift; sourceTree = "<group>"; };
 		B504FCCAE39478252ACC90B0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B774C256CD0B91B83693E9D6 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
 		C62D70254DB7A121C9C2D55D /* TraffbildTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TraffbildTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -199,6 +201,7 @@
 				FE8DAA26AD03D4B0946E0D1D /* BoardModelTests.swift */,
 				EEE778D09D19DBFB8E947454 /* clip.mp4 */,
 				A1258B39100BFCFB02F6BD35 /* FollowingTests.swift */,
+				B15C825035ED658C2F13415D /* SaveFailureTests.swift */,
 				FD94DB4790BE5B24D64920A3 /* SessionRecorderTests.swift */,
 				2FB8A0CA211C56D522436238 /* SessionSummaryTests.swift */,
 				DB6CB95BFF7BFF3A71E5B297 /* ShotFeedbackTests.swift */,
@@ -392,6 +395,7 @@
 				DFA98AC687880AA94957BD45 /* BoardCardTests.swift in Sources */,
 				0EBB9FBFA478A643AC753A0B /* BoardModelTests.swift in Sources */,
 				2CA7BF402B7F8A22F850A8A3 /* FollowingTests.swift in Sources */,
+				D841BC65719292ACB8FEDFF5 /* SaveFailureTests.swift in Sources */,
 				400435BE00EE3A4154F203C3 /* SessionRecorderTests.swift in Sources */,
 				E0493C351279C46DBFEFB5F8 /* SessionSummaryTests.swift in Sources */,
 				E281521B82E5EE7D691E5C7E /* ShotFeedbackTests.swift in Sources */,

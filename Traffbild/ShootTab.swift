@@ -173,7 +173,7 @@ struct ShootTab: View {
         .alert("Kunde inte spara kortet", isPresented: Bindable(card).saveFailed) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Det senaste på kortet sparades inte, och kortet sparas inte längre. Du kan skjuta vidare på det.")
+            Text("Det senaste på kortet är inte sparat. Appen försöker igen nästa gång kortet ändras.")
         }
         .sheet(item: $summary) { session in
             SessionSummarySheet(session: session) { summary = nil }
