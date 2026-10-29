@@ -88,28 +88,40 @@ final class FrameFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, S
 /// The back camera's capture session, only ever touched on its own queue, which is this
 /// actor's executor; its frames go to a feed on a second queue. Each start and stop names
 /// the session it is for, and a stop for any other session than the one the camera runs for
-/// does nothing: a session given up while the camera started can't stop a later one's.
+/// does nothing: a session given up while the camera started can't stop a later one's. A
+/// camera for photos also takes stills, at the photo preset; one for following streams at 1080p.
 actor Camera {
     enum Failure: Error {
         case unavailable
+        /// The photo output finished without a photo.
+        case noPhoto
     }
 
     private let queue = DispatchSerialQueue(label: "Träffbild camera")
     private let frameQueue = DispatchQueue(label: "Träffbild camera frames")
     private let capture = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
+    private let photoOutput = AVCapturePhotoOutput()
+    private let takesPhotos: Bool
     private var configured = false
     /// The session the camera runs for, while it runs.
     private var owner: Int?
 
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
+    /// Whether the phone has a back camera, looked up once.
+    static let isAvailable = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
+
+    init(takesPhotos: Bool = false) {
+        self.takesPhotos = takesPhotos
+    }
+
     /// Starts the camera for session `owner`, upright for a phone held up, its frames to `feed`.
     func start(feeding feed: FrameFeed, for owner: Int) throws {
         if !configured {
             capture.beginConfiguration()
             defer { capture.commitConfiguration() }
-            capture.sessionPreset = .hd1920x1080
+            capture.sessionPreset = takesPhotos ? .photo : .hd1920x1080
             guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
                   let input = try? AVCaptureDeviceInput(device: device), capture.canAddInput(input)
             else { throw Failure.unavailable }
@@ -118,7 +130,12 @@ actor Camera {
             output.alwaysDiscardsLateVideoFrames = true
             guard capture.canAddOutput(output) else { throw Failure.unavailable }
             capture.addOutput(output)
-            if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
+            if takesPhotos {
+                guard capture.canAddOutput(photoOutput) else { throw Failure.unavailable }
+                capture.addOutput(photoOutput)
+            }
+            for connection in [output.connection(with: .video), photoOutput.connection(with: .video)].compactMap(\.self)
+            where connection.isVideoRotationAngleSupported(90) {
                 connection.videoRotationAngle = 90
             }
             configured = true
@@ -128,12 +145,68 @@ actor Camera {
         self.owner = owner
     }
 
+    /// A still for session `owner`, as the photo output encodes it (HEIC or JPEG), upright.
+    func takePhoto(for owner: Int) async throws -> Data {
+        guard takesPhotos, self.owner == owner, capture.isRunning else { throw Failure.unavailable }
+        // The output keeps no hold on its delegate: this one lives until the photo comes.
+        let delegate = PhotoDelivery()
+        photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: delegate)
+        return try await delegate.photo()
+    }
+
     /// Stops the camera if it runs for session `owner`.
     func stop(for owner: Int) {
         guard self.owner == owner else { return }
         capture.stopRunning()
         output.setSampleBufferDelegate(nil, queue: nil)
         self.owner = nil
+    }
+}
+
+/// One photo on its way from the photo output to whoever waits for it, whichever comes first:
+/// the photo or the wait.
+final class PhotoDelivery: NSObject, AVCapturePhotoCaptureDelegate, Sendable {
+    private enum Step {
+        case waiting(CheckedContinuation<Data, any Error>?)
+        case done(Result<Data, any Error>)
+    }
+
+    private let step = Mutex(Step.waiting(nil))
+
+    func photo() async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            let result = step.withLock { step -> Result<Data, any Error>? in
+                if case .done(let result) = step { return result }
+                step = .waiting(continuation)
+                return nil
+            }
+            if let result { continuation.resume(with: result) }
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {
+        if let error {
+            deliver(.failure(error))
+        } else if let data = photo.fileDataRepresentation() {
+            deliver(.success(data))
+        } else {
+            deliver(.failure(Camera.Failure.noPhoto))
+        }
+    }
+
+    /// Called last for every request: one that ended without a photo still ends the wait.
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?) {
+        deliver(.failure(error ?? Camera.Failure.noPhoto))
+    }
+
+    /// The first result is the one delivered, now or to the wait still to come; any later one is dropped.
+    private func deliver(_ result: Result<Data, any Error>) {
+        let waiting = step.withLock { step -> CheckedContinuation<Data, any Error>? in
+            guard case .waiting(let continuation) = step else { return nil }
+            step = .done(result)
+            return continuation
+        }
+        waiting?.resume(with: result)
     }
 }
 

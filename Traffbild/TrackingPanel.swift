@@ -90,13 +90,16 @@ struct TrackingDetails: View {
     }
 }
 
-/// The camera's picture, filling a 4:3 box round its middle, with the black disk's edge as
-/// the tracker found it.
+/// The camera's picture, filling a box round its middle (4:3 unless told), with the black
+/// disk's edge as the tracker or the framing check found it.
 struct LivePreview: View {
     let picture: CGImage?
     let disk: PixelEllipse?
-    /// The tracker's frames, in whose pixels `disk` is.
+    /// The frames, in whose pixels `disk` is.
     let frameSize: CGSize
+    var outline = Palette.good
+    /// Width over height.
+    var aspect = 4.0 / 3
 
     var body: some View {
         Canvas { context, size in
@@ -113,9 +116,9 @@ struct LivePreview: View {
             let edge = Path(ellipseIn: CGRect(x: -disk.a * toView, y: -disk.b * toView, width: 2 * disk.a * toView, height: 2 * disk.b * toView))
                 .applying(CGAffineTransform(rotationAngle: disk.angle).concatenating(CGAffineTransform(translationX: centre.x, y: centre.y)))
             context.stroke(edge, with: .color(.black.opacity(0.5)), lineWidth: 4)
-            context.stroke(edge, with: .color(Palette.good), lineWidth: 2)
+            context.stroke(edge, with: .color(outline), lineWidth: 2)
         }
-        .aspectRatio(4 / 3, contentMode: .fit)
+        .aspectRatio(aspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .accessibilityElement()
         .accessibilityLabel("Kamerans bild")

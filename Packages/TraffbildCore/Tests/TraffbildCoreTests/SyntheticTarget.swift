@@ -22,6 +22,8 @@ struct SyntheticTarget: Sendable, CustomTestStringConvertible {
     var offset = CGPoint.zero
     /// How far the card is turned, radians, clockwise in the photo.
     var turn = 0.0
+    /// How much shorter the card looks up and down than across, as tilting it away makes it.
+    var aspect = 1.0
     /// Gaussian blur, sd in pixels.
     var blur = 0.8
     /// Noise on each pixel, sd in 8-bit levels.
@@ -79,7 +81,7 @@ struct SyntheticTarget: Sendable, CustomTestStringConvertible {
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.translateBy(x: centrePixel.x, y: Double(height) - centrePixel.y)
         context.rotate(by: -turn)
-        context.scaleBy(x: 1 / mmPerPixel, y: 1 / mmPerPixel)
+        context.scaleBy(x: 1 / mmPerPixel, y: aspect / mmPerPixel)
         // The print stops at the card's edge.
         context.clip(to: BoardPrint.cardRect)
         let figures = BoardPrint.figures()

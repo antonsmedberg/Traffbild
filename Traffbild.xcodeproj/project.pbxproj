@@ -21,6 +21,7 @@
 		4A76090E00872CFE4690F5FA /* clip.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = EEE778D09D19DBFB8E947454 /* clip.mp4 */; };
 		4B314B8B2DFD0971BF2317BA /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 517B634725CD25A596E4DAC7 /* DesignTokens.swift */; };
 		568F96544F1A43CB08B6A257 /* ViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8393D19672D86D13E46540FA /* ViewTests.swift */; };
+		6148234EEA58F6FEAFBA93B3 /* ImageCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03D64942677C4211D7676EE8 /* ImageCapture.swift */; };
 		62A49709AC4252A19C6734E7 /* SettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F507998BEE25F96B0946F0 /* SettingsTab.swift */; };
 		6A677397861E1D795B4E6ED8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B504FCCAE39478252ACC90B0 /* Assets.xcassets */; };
 		7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */; };
@@ -58,6 +59,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		03D64942677C4211D7676EE8 /* ImageCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCapture.swift; sourceTree = "<group>"; };
 		09BEBA12CC9664732F6DC2B5 /* TraffbildCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TraffbildCore; path = Packages/TraffbildCore; sourceTree = SOURCE_ROOT; };
 		1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetCanvas.swift; sourceTree = "<group>"; };
 		1FD890AC422AF63649ABC17C /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
@@ -125,6 +127,7 @@
 				B774C256CD0B91B83693E9D6 /* BoardView.swift */,
 				517B634725CD25A596E4DAC7 /* DesignTokens.swift */,
 				F621864480E94873F456A302 /* HoleCheck.swift */,
+				03D64942677C4211D7676EE8 /* ImageCapture.swift */,
 				7360551A781835D33920266F /* Models.swift */,
 				48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */,
 				FD13D47656EC4A0541896803 /* PhotoTab.swift */,
@@ -329,6 +332,7 @@
 				394834D489AD688C85E8401C /* BoardView.swift in Sources */,
 				4B314B8B2DFD0971BF2317BA /* DesignTokens.swift in Sources */,
 				322CDF8F2F06956C9B6D19C2 /* HoleCheck.swift in Sources */,
+				6148234EEA58F6FEAFBA93B3 /* ImageCapture.swift in Sources */,
 				D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */,
 				0C0D33DDA2A45C3BB607534F /* PhotoSession.swift in Sources */,
 				88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */,

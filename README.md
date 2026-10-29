@@ -39,7 +39,9 @@ The interface is Swedish.
   loupe). Each scored photo is saved as a session dated when it was taken (from
   its EXIF) and kept in step with every change; "Visa på tavlan" puts its holes,
   with their uncertainty, on the Skjut board. A bundled sample photo shows the
-  flow and is never saved.
+  flow and is never saved. The camera shows the black's outline as it finds it,
+  white until the black is centred, seen square-on, at least 40 % of the
+  picture's short side and sharp, then green, and says in words what to change.
 - **Inställningar**: the calibre and the card on the board.
 - **Sessioner**: the sessions by week, newest first; a swipe deletes one. A
   session opens on all its holes on one target with the group's centre, each

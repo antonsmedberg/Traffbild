@@ -1,4 +1,3 @@
-import AVFoundation
 import PhotosUI
 import SwiftData
 import SwiftUI
@@ -67,8 +66,6 @@ struct ShootTab: View {
     @State private var movieItem: PhotosPickerItem?
     @State private var showsMoviePhotos = false
     @State private var showsMovieFiles = false
-    /// Whether the phone has a back camera to follow the card with, looked up once.
-    private static let hasCamera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
 
     init(startShots: [Shot] = [], delivery: BoardDelivery? = nil) {
         card = startShots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
@@ -126,7 +123,7 @@ struct ShootTab: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
-            ShootBar(count: card.count, tracking: tracking, hasCamera: Self.hasCamera, undo: undo, watch: watch,
+            ShootBar(count: card.count, tracking: tracking, hasCamera: Camera.isAvailable, undo: undo, watch: watch,
                      choosePhoto: { showsMoviePhotos = true }, chooseFile: { showsMovieFiles = true })
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
