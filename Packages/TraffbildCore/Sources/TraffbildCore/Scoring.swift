@@ -75,11 +75,29 @@ public struct ShotScore: Sendable, Hashable {
     public var innerTen: Bool
 }
 
-/// ISSF scoring: a hole that touches a ring's scoring edge gets that ring's value.
+/// The ISSF rule in whole micrometres (docs/MVP.md): with x = d - r_g, the hole's distance past
+/// its gauge, a 10 when x <= 0, otherwise max(0, 10 - (x - 1) div 25 000). Integers, so a gauge
+/// touching a ring's edge never slips to the ring outside by a rounding in the last digit.
+public func scoreValue(micrometresPastGauge x: Int) -> Int {
+    x <= 0 ? 10 : max(0, 10 - (x - 1) / 25_000)
+}
+
+/// A length in whole micrometres, to the nearest.
+public func micrometres(_ millimetres: Double) -> Int {
+    Int((millimetres * 1000).rounded())
+}
+
+/// How far a hole's gauge reaches past the target centre, whole micrometres: its centre's
+/// distance less the gauge's radius (2 800 for .22, 4 825 for centre fire).
+public func micrometresPastGauge(_ shot: Point, caliber: Double) -> Int {
+    micrometres(hypot(shot.x, shot.y)) - micrometres(gauge(for: caliber) / 2)
+}
+
+/// ISSF scoring: a hole that touches a ring's scoring edge gets that ring's value; an inner
+/// ten when the gauge reaches no more than 12,5 mm out. In whole micrometres.
 public func scoreShot(_ shot: Point, caliber: Double) -> ShotScore {
-    let edge = hypot(shot.x, shot.y) - gauge(for: caliber) / 2
-    let value = (1...10).reversed().first { edge <= ringRadius($0) } ?? 0
-    return ShotScore(value: value, innerTen: edge <= Target.innerTen)
+    let x = micrometresPastGauge(shot, caliber: caliber)
+    return ShotScore(value: scoreValue(micrometresPastGauge: x), innerTen: x <= micrometres(Target.innerTen))
 }
 
 /// How close a hole sits to the scoring lines (SPEC "Score check").
