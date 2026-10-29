@@ -149,18 +149,15 @@ private struct SeriesCard: View {
                     .font(.subheadline)
                     .foregroundStyle(Palette.muted)
             }
-            VStack(spacing: 0) {
-                ForEach(Array(card.holes.enumerated()), id: \.element.id) { index, hole in
-                    let cell = cell(hole)
-                    ShotRow(number: index + 1, cell: cell, clock: clockReading(clockAngle(hole.shot.point)),
-                            spoken: shotSentence(hole.shot, caliber: caliber, number: index + 1, flagged: hole.flagged)
-                                + (cell.decimal.map { ", träning \(tenths($0))" } ?? ""))
-                        .swipeActions {
-                            Button("Ta bort", systemImage: "trash", role: .destructive) { remove(hole.id) }
-                        }
+            // The rows as they are while they fit; at the largest sizes, or with ten shots, they
+            // scroll inside the card rather than squeeze into each other.
+            ViewThatFits(in: .vertical) {
+                rows
+                ScrollView {
+                    rows
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .swipeActionsContainer()
         }
         .padding(Space.two)
         // A solid sheet in the glass: over the scoreboard and the strip the rows must read at
@@ -168,6 +165,21 @@ private struct SeriesCard: View {
         // the pill's morph into the card.
         .background(Palette.surface, in: .rect(cornerRadius: Radius.card * 2 - Space.one))
         .padding(Space.one)
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(card.holes.enumerated()), id: \.element.id) { index, hole in
+                let cell = cell(hole)
+                ShotRow(number: index + 1, cell: cell, clock: clockReading(clockAngle(hole.shot.point)),
+                        spoken: shotSentence(hole.shot, caliber: caliber, number: index + 1, flagged: hole.flagged)
+                            + (cell.decimal.map { ", träning \(tenths($0))" } ?? ""))
+                    .swipeActions {
+                        Button("Ta bort", systemImage: "trash", role: .destructive) { remove(hole.id) }
+                    }
+            }
+        }
+        .swipeActionsContainer()
     }
 
     private func cell(_ hole: CardShot) -> StripCell {
