@@ -443,12 +443,17 @@ struct NextSeries: View {
                     .font(.subheadline.weight(.semibold))
                 Text("\(next.median)")
                     .font(.display(.title3))
-                Text("8 av 10 mellan \(next.p10) och \(next.p90)")
+                Text(Self.band(p10: next.p10, p90: next.p90))
                     .font(.subheadline)
                     .foregroundStyle(Palette.muted)
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    /// "8 av 10 serier: 44–48", or "8 av 10 serier blir 50" when the band is one total.
+    nonisolated static func band(p10: Int, p90: Int) -> String {
+        p10 == p90 ? "8 av 10 serier blir \(p10)" : "8 av 10 serier: \(p10)–\(p90)"
     }
 }
 

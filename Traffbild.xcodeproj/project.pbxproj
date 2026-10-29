@@ -23,6 +23,7 @@
 		568F96544F1A43CB08B6A257 /* ViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8393D19672D86D13E46540FA /* ViewTests.swift */; };
 		6A677397861E1D795B4E6ED8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B504FCCAE39478252ACC90B0 /* Assets.xcassets */; };
 		7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */; };
+		76AC22E498B12D34881529BD /* NextSeriesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE77D4C87FE0B16D205734D8 /* NextSeriesTests.swift */; };
 		88513EE26AD46EEFDDD2E0CF /* TraffbildCore in Frameworks */ = {isa = PBXBuildFile; productRef = 729BA86066839F06A18CCFEE /* TraffbildCore */; };
 		88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD13D47656EC4A0541896803 /* PhotoTab.swift */; };
 		9106B1BBBC1BF01ED15B2DBB /* LearnTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84ACEF79E79B9997C95A963 /* LearnTab.swift */; };
@@ -77,6 +78,7 @@
 		D09ABC2F6B760A5BA906DCCC /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		E55985CD6C0231C20CB2478B /* Board */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Board; path = Traffbild/Resources/Board; sourceTree = SOURCE_ROOT; };
 		E84ACEF79E79B9997C95A963 /* LearnTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnTab.swift; sourceTree = "<group>"; };
+		EE77D4C87FE0B16D205734D8 /* NextSeriesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextSeriesTests.swift; sourceTree = "<group>"; };
 		EEE778D09D19DBFB8E947454 /* clip.mp4 */ = {isa = PBXFileReference; path = clip.mp4; sourceTree = "<group>"; };
 		F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Exempeltavla.jpg; sourceTree = "<group>"; };
 		F621864480E94873F456A302 /* HoleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleCheck.swift; sourceTree = "<group>"; };
@@ -158,6 +160,7 @@
 			children = (
 				FE8DAA26AD03D4B0946E0D1D /* BoardModelTests.swift */,
 				EEE778D09D19DBFB8E947454 /* clip.mp4 */,
+				EE77D4C87FE0B16D205734D8 /* NextSeriesTests.swift */,
 				7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */,
 				8393D19672D86D13E46540FA /* ViewTests.swift */,
 			);
@@ -337,6 +340,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0EBB9FBFA478A643AC753A0B /* BoardModelTests.swift in Sources */,
+				76AC22E498B12D34881529BD /* NextSeriesTests.swift in Sources */,
 				F9AC8093022AB495BE41472E /* TrackingTests.swift in Sources */,
 				568F96544F1A43CB08B6A257 /* ViewTests.swift in Sources */,
 			);
