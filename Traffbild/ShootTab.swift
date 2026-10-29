@@ -152,7 +152,7 @@ struct ShootTab: View {
                 .padding(.horizontal, 16)
         } else {
             BoardView(sheet: sheet, holes: boardHoles, ids: card.holes.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
-                      onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
+                      onTap: tap, onMove: move, onDrop: drop, onRemove: remove, onFailure: { boardFailed = true })
                 .overlay(alignment: .bottom) {
                     if card.holes.isEmpty {
                         // The board's own hint says the same to VoiceOver.
@@ -287,8 +287,13 @@ struct ShootTab: View {
     private func move(_ id: Int, to point: Point) {
         guard let hole = card.holes.first(where: { $0.id == id }) else { return }
         let moved = Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10)
-        card.move(id, to: moved, caliber: caliber, in: context)
+        card.move(id, to: moved)
         if moved.scored(caliber: caliber).value != hole.shot.scored(caliber: caliber).value { valueChanges += 1 }
+    }
+
+    /// A dragged hole let go: its new place is saved, once.
+    private func drop(_ id: Int) {
+        card.drop(id, caliber: caliber, in: context)
     }
 
     private func remove(_ id: Int) {

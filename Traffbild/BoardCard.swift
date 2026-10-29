@@ -43,11 +43,17 @@ final class BoardCard {
         return hole
     }
 
-    /// A hole carried by hand to `shot`.
-    func move(_ id: Int, to shot: Shot, caliber: Double, in context: ModelContext) {
+    /// A hole carried by hand to `shot`, step by step under the finger: the card follows,
+    /// the store waits for the drop.
+    func move(_ id: Int, to shot: Shot) {
         guard let index = holes.firstIndex(where: { $0.id == id }) else { return }
         holes[index].shot = shot
         holes[index].origin = .tapped
+    }
+
+    /// The carried hole let go: one edit, from where it was before the drag to where it was
+    /// dropped, saved once.
+    func drop(_ id: Int, caliber: Double, in context: ModelContext) {
         keepLinked(caliber: caliber, in: context)
     }
 

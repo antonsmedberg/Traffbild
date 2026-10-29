@@ -204,8 +204,10 @@ struct BoardView: View {
     let spoken: String
     /// A card point tapped: on a hole, that hole's centre.
     let onTap: (Point) -> Void
-    /// A hole, by its id, carried to a card point.
+    /// A hole, by its id, carried to a card point: every step of the finger.
     let onMove: (Int, Point) -> Void
+    /// The carried hole, by its id, let go where it was last carried.
+    let onDrop: (Int) -> Void
     /// A hole, by its id, taken away (a VoiceOver action; by touch, from the check).
     let onRemove: (Int) -> Void
     let onFailure: () -> Void
@@ -312,7 +314,10 @@ struct BoardView: View {
 
     private func straighten(_ location: CGPoint) { model.straighten() }
     private func canLift(_ location: CGPoint) -> Bool { hole(near: location, within: Self.holdReach) != nil }
-    private func drop() { lift = nil }
+    private func drop() {
+        if let lift { onDrop(lift.id) }
+        lift = nil
+    }
     private func tilt(_ step: CGSize) { model.handle { $0.tilt(by: step) } }
     private func flick(_ speed: CGPoint) { model.letGo(velocity: BoardHandling.velocity(tilt: speed, twist: 0)) }
     private func slide(_ step: CGSize) { model.handle { $0.slide(by: step, in: model.viewSize) } }
@@ -373,5 +378,5 @@ struct BoardView: View {
                       BoardHole(centre: Point(x: 0.33, y: 16.17), caliber: 5.6, variant: 1),
                       BoardHole(centre: Point(x: -60.26, y: -16.48), caliber: 5.6, variant: 2)],
               ids: [0, 1, 2], highlight: BoardHighlight(centre: Point(x: -60.26, y: -16.48), gauge: 2.8),
-              spoken: "3 skott", onTap: { _ in }, onMove: { _, _ in }, onRemove: { _ in }, onFailure: {})
+              spoken: "3 skott", onTap: { _ in }, onMove: { _, _ in }, onDrop: { _ in }, onRemove: { _ in }, onFailure: {})
 }

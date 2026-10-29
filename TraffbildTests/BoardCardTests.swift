@@ -47,4 +47,21 @@ struct BoardCardTests {
         #expect(try edits().count == 2)
         #expect(!context.hasChanges, "saved")
     }
+
+    @Test("one drag makes one edit, from where the hole was to where it was dropped, saved once on the drop")
+    func oneDragOneEdit() throws {
+        let (card, series) = placedPhoto()
+        let id = card.holes[0].id
+        for step in 1...10 {
+            card.move(id, to: Shot(x: 10 + Double(step) / 2, y: 20))
+        }
+        #expect(try edits().isEmpty, "nothing is written while the finger moves")
+        #expect(series.holes.first?.x == 10_000)
+        card.drop(id, caliber: 5.6, in: context)
+        let made = try edits()
+        #expect(made.count == 1)
+        #expect(made.first.map { ($0.fromX, $0.toX) } ?? (nil, nil) == (10_000, 15_000))
+        #expect(card.holes.first?.shot.x == 15, "the card follows the finger")
+        #expect(!context.hasChanges, "saved on the drop")
+    }
 }
