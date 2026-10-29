@@ -1,9 +1,9 @@
 // The printed target from its geometry in SPEC.md, as paths in millimetres from the centre,
-// x right, y up: the same print the app's TargetCanvas draws, for the board's textures.
+// x right, y up: the same print the app's TargetCanvas draws, for the board's textures and
+// the synthetic targets the photo tests read.
 
 import CoreGraphics
 import CoreText
-import TraffbildCore
 
 /// The print on the card: what the ink covers, and where the card shows through the black
 /// (its lines and figures). The card is GESAB-sized, as on the app's drawn target.
@@ -14,7 +14,7 @@ public enum BoardPrint {
 
     /// The printed figures 0-9 as outlines (Arial, as printed), y up, each centred on the
     /// origin by its ink box and sized so an "8" is 9.7 mm tall.
-    static func figures() -> [CGPath] {
+    public static func figures() -> [CGPath] {
         let font = CTFontCreateWithName("ArialMT" as CFString, 100, nil)
         func outline(_ value: Int) -> CGPath {
             let characters = Array(String(value).utf16)
@@ -45,7 +45,7 @@ public enum BoardPrint {
 
     /// What the ink covers: the black, the rings outside it and the figures printed in ink.
     /// ISSF measures a ring to the outside of its line, so each line lies just inside its radius.
-    static func ink(figures: [CGPath]) -> [CGPath] {
+    public static func ink(figures: [CGPath]) -> [CGPath] {
         let reach = hypot(cardWidth, cardHeight) / 2
         let rings = (1...6).filter { ringRadius($0) < reach }.map { line(ringRadius($0), width: Target.inkLine) }
         let printed = figurePlaces.filter { $0.value < 7 }.map { placed(figures[$0.value], at: $0.at) }
@@ -53,7 +53,7 @@ public enum BoardPrint {
     }
 
     /// Where the card shows through the black: its lines and the figures printed in card colour.
-    static func paperInBlack(figures: [CGPath]) -> [CGPath] {
+    public static func paperInBlack(figures: [CGPath]) -> [CGPath] {
         let lines = [ringRadius(8), ringRadius(9), ringRadius(10), Target.innerTen].map { line($0, width: Target.whiteLine) }
         return lines + figurePlaces.filter { $0.value >= 7 }.map { placed(figures[$0.value], at: $0.at) }
     }
