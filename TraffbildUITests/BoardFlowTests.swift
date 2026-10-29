@@ -1,0 +1,47 @@
+import XCTest
+
+/// The board's flows that only a finger and the system's pickers reach: following a
+/// recording from Photos, moving a hole and checking one, on the demo card (`-demo`).
+final class BoardFlowTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-AppleLanguages", "(sv)", "-AppleLocale", "sv_SE"]
+        app.launch()
+        let tab = app.tabBars.buttons["Skjut"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no Skjut tab")
+        tab.tap()
+        return app
+    }
+
+    /// The board, once it has loaded and answers a tap.
+    @MainActor
+    private func board(in app: XCUIApplication) -> XCUIElement {
+        let board = app.descendants(matching: .any)["Tavla"]
+        XCTAssertTrue(board.waitForExistence(timeout: 10), "no board")
+        return board
+    }
+
+    /// Hole 1 of the demo card sits at (-20.1, 18.56) mm. Straight, the board shows 136 mm
+    /// either side of its centre: half the card's height and 5 %.
+    @MainActor
+    private func holeOne(on board: XCUIElement) -> XCUICoordinate {
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5 - 20.1 / 271.95, dy: 0.5 - 18.56 / 271.95))
+    }
+
+    @MainActor
+    func testFollowFromPhotosOpensPicker() throws {
+        let app = launch()
+        let follow = app.buttons["Följ skotten"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 10), "no follow menu")
+        follow.tap()
+        let photos = app.buttons["Film från Bilder"]
+        XCTAssertTrue(photos.waitForExistence(timeout: 5), "no Photos item in the menu")
+        photos.tap()
+        XCTAssertTrue(app.buttons["Avbryt"].waitForExistence(timeout: 10), "the Photos picker did not open")
+    }
+}

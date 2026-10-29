@@ -29,6 +29,7 @@
 		D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7360551A781835D33920266F /* Models.swift */; };
 		D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */; };
 		D8459CE77A80F0752A0BBDEA /* TrackingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729E7892536C1A0ED70EA754 /* TrackingPanel.swift */; };
+		DEA36A8906F957D1CC04AD8E /* BoardFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B0D8C061A284556399E9039 /* BoardFlowTests.swift */; };
 		E49BD48A6422ED7157F1E034 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */; };
 		F9AC8093022AB495BE41472E /* TrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */; };
 /* End PBXBuildFile section */
@@ -64,6 +65,7 @@
 		7517ABACFD93E1375CB6C9A3 /* BoardGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGestures.swift; sourceTree = "<group>"; };
 		7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingTests.swift; sourceTree = "<group>"; };
 		869E8F809D4558C7605E5B8C /* Traffbild.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Traffbild.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8B0D8C061A284556399E9039 /* BoardFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardFlowTests.swift; sourceTree = "<group>"; };
 		927A08DB6EAD4C41C0E64C1E /* AnalysisTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisTab.swift; sourceTree = "<group>"; };
 		96BA409545F835886C10904C /* SimulateTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulateTab.swift; sourceTree = "<group>"; };
 		B504FCCAE39478252ACC90B0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 			isa = PBXGroup;
 			children = (
 				64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */,
+				8B0D8C061A284556399E9039 /* BoardFlowTests.swift */,
 			);
 			path = TraffbildUITests;
 			sourceTree = "<group>";
@@ -336,6 +339,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E49BD48A6422ED7157F1E034 /* AccessibilityAuditTests.swift in Sources */,
+				DEA36A8906F957D1CC04AD8E /* BoardFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

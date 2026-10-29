@@ -63,6 +63,7 @@ struct ShootTab: View {
     /// The series of the followed shots the card shows; nil before the first.
     @State private var trackedSeries: Int?
     @State private var movieItem: PhotosPickerItem?
+    @State private var showsMoviePhotos = false
     @State private var showsMovieFiles = false
     /// Whether the phone has a back camera to follow the card with, looked up once.
     private static let hasCamera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
@@ -89,6 +90,7 @@ struct ShootTab: View {
                 .onChange(of: caliber) { keepLinked() }
                 .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
                 .onChange(of: movieItem) { pickMovie() }
+                .photosPicker(isPresented: $showsMoviePhotos, selection: $movieItem, matching: .videos)
                 .fileImporter(isPresented: $showsMovieFiles, allowedContentTypes: [.movie]) { importMovie($0) }
                 // The camera stops when the tab is left; a recording goes on being read.
                 .onDisappear { if tracking.source == .camera { tracking.stop() } }
@@ -114,7 +116,7 @@ struct ShootTab: View {
                     ScoreStrip(cells: shots.cells(caliber: caliber))
                     ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
                     if !tracking.isActive {
-                        FollowMenu(movie: $movieItem, hasCamera: Self.hasCamera, watch: watch, chooseFile: { showsMovieFiles = true })
+                        FollowMenu(hasCamera: Self.hasCamera, watch: watch, choosePhoto: { showsMoviePhotos = true }, chooseFile: { showsMovieFiles = true })
                     }
                     QuickVerdict(points: shots.map(\.point), caliber: caliber)
                     NextSeries(points: shots.map(\.point), caliber: caliber)
@@ -479,11 +481,12 @@ struct CardMenu: View {
     }
 }
 
-/// Where to follow shots from: the camera, live, or a recording from Photos or Files.
+/// Where to follow shots from: the camera, live, or a recording from Photos or Files. The
+/// pickers are presented by the page: one inside a menu goes when the menu closes.
 struct FollowMenu: View {
-    @Binding var movie: PhotosPickerItem?
     let hasCamera: Bool
     let watch: () -> Void
+    let choosePhoto: () -> Void
     let chooseFile: () -> Void
 
     var body: some View {
@@ -491,9 +494,7 @@ struct FollowMenu: View {
             if hasCamera {
                 Button("Följ med kameran", systemImage: "camera", action: watch)
             }
-            PhotosPicker(selection: $movie, matching: .videos) {
-                Label("Film från Bilder", systemImage: "photo.on.rectangle")
-            }
+            Button("Film från Bilder", systemImage: "photo.on.rectangle", action: choosePhoto)
             Button("Film från Filer", systemImage: "folder", action: chooseFile)
         } label: {
             Label("Följ skotten", systemImage: "video")
@@ -563,8 +564,7 @@ struct ProfileMenu: View {
 }
 
 #Preview("Följ skotten") {
-    @Previewable @State var movie: PhotosPickerItem?
-    FollowMenu(movie: $movie, hasCamera: true, watch: {}, chooseFile: {})
+    FollowMenu(hasCamera: true, watch: {}, choosePhoto: {}, chooseFile: {})
         .padding()
 }
 
