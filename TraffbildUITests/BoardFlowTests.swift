@@ -67,9 +67,11 @@ final class BoardFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testHoleCheckLocksCardMenu() throws {
+    func testHoleCheckLocksToolbar() throws {
         let app = launch()
         let board = board(in: app)
+        let newCard = app.buttons["Ny tavla"]
+        XCTAssertTrue(newCard.waitForExistence(timeout: 10) && newCard.isEnabled, "no new card button to lock")
         let done = app.buttons["Klar"]
         // The board takes a moment to load; until then a tap does nothing.
         for _ in 0..<5 where !done.exists {
@@ -77,6 +79,6 @@ final class BoardFlowTests: XCTestCase {
             _ = done.waitForExistence(timeout: 3)
         }
         XCTAssertTrue(done.exists, "the hole check did not open")
-        XCTAssertFalse(app.buttons["Tavla och kaliber"].isEnabled, "the card menu can open over the hole check")
+        XCTAssertFalse(newCard.isEnabled, "a new card can be started under the hole check")
     }
 }

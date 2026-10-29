@@ -11,8 +11,8 @@ The interface is Swedish.
 
 - **Skjut**: a fresh centre card on a 3D board (RealityKit) that sits straight
   like a print: GESAB by default, or SPORTEC, Krüger orange or GES grey, each with
-  its own size, corner cuts and paper (SPEC.md), picked with the calibre in the
-  menu at the top. One finger tilts the card, freely to 25 degrees and then giving
+  its own size, corner cuts and paper (SPEC.md), picked with the calibre in
+  Inställningar. One finger tilts the card, freely to 25 degrees and then giving
   way like a scroll view pulled past its end (never past 35); two fingers twist it
   (15 degrees, giving way to 20), slide it and pinch it (1 to 8 times, giving way
   a quarter either side). Let go, it springs back straight and keeps its zoom,
@@ -23,22 +23,23 @@ The interface is Swedish.
   where it goes, or take it away in the check. The holes are torn through to the
   hardboard behind; the only mark on the card is a thin ring round the hole being
   checked. The score strip keeps score with "?" where a value is in doubt. Ångra
-  and Följ sit on glass above the tab bar, and a fresh card is in the card
-  menu. "Följ" follows the card live through the camera (its picture with the
-  card's lock drawn, pause and resume, a tap of the phone for each new hole) or
-  reads a recording from Photos or Files: each new hole lands on the board as it
-  is found, each series of five on a card of its own, saved as a series dated when
-  it was shot, with a timeline of the shots and the series totals. If the board
-  can't load, the tab falls back to the drawn target.
+  and Följ sit on glass above the tab bar, and Ny tavla starts a fresh card.
+  "Följ" follows the card live through the camera (its picture with the card's
+  lock drawn, pause and resume, a tap of the phone for each new hole) or reads a
+  recording from Photos or Files: each new hole lands on the board as it is found,
+  each series of five on a card of its own, saved as a series dated when it was
+  shot, with a timeline of the shots and the series totals. If the board can't
+  load, the tab falls back to the drawn target.
 - **Foto**: a photo of the card (camera, Photos or Files) is straightened on the
   black disk and the printed rings, the holes are found and fitted, and shown as
   thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a
   loupe). Each scored photo is saved as a series dated when it was taken (from
-  its EXIF) and kept in step with every change, so Analys follows the progress;
+  its EXIF) and kept in step with every change, so Sessioner follows the progress;
   "Visa på tavlan" puts its holes, with their uncertainty, on the Skjut board,
   where Kontrollera gives each value's chance. A bundled sample photo shows the
   flow and is never saved.
-- **Analys**: each test as one plain word (Säker, Trolig, Inget säkert), the
+- **Inställningar**: the calibre and the card on the board.
+- **Sessioner**: each test as one plain word (Säker, Trolig, Inget säkert), the
   numbers in a drawer, the heat map from 10 shots, series totals and, from four
   series on two days spread over at least two weeks, a progress forecast with
   its 80 % band that looks no further ahead than the series reach back. CSV
@@ -127,10 +128,9 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testHoleCheck \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testPhotoTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testAnalysisTab \
-  -only-testing:TraffbildUITests/AccessibilityAuditTests/testSimulateTab \
-  -only-testing:TraffbildUITests/AccessibilityAuditTests/testLearnTab
+  -only-testing:TraffbildUITests/AccessibilityAuditTests/testSettingsTab
 ```
 
 Launch arguments: `-demo` (an in-memory store with seeded series and a series on
-the card), `-tab skjut|foto|analys` and `-samplePhoto` (read the
+the card), `-tab skjut|foto|sessioner|installningar` and `-samplePhoto` (read the
 bundled photo on the Foto tab).

@@ -20,9 +20,9 @@
 		4A76090E00872CFE4690F5FA /* clip.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = EEE778D09D19DBFB8E947454 /* clip.mp4 */; };
 		4B314B8B2DFD0971BF2317BA /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 517B634725CD25A596E4DAC7 /* DesignTokens.swift */; };
 		568F96544F1A43CB08B6A257 /* ViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8393D19672D86D13E46540FA /* ViewTests.swift */; };
+		62A49709AC4252A19C6734E7 /* SettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F507998BEE25F96B0946F0 /* SettingsTab.swift */; };
 		6A677397861E1D795B4E6ED8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B504FCCAE39478252ACC90B0 /* Assets.xcassets */; };
 		7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */; };
-		76AC22E498B12D34881529BD /* NextSeriesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE77D4C87FE0B16D205734D8 /* NextSeriesTests.swift */; };
 		88513EE26AD46EEFDDD2E0CF /* TraffbildCore in Frameworks */ = {isa = PBXBuildFile; productRef = 729BA86066839F06A18CCFEE /* TraffbildCore */; };
 		88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD13D47656EC4A0541896803 /* PhotoTab.swift */; };
 		A7E538762154AC0A315D9479 /* TraffbildApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */; };
@@ -65,6 +65,7 @@
 		517B634725CD25A596E4DAC7 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
 		64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAuditTests.swift; sourceTree = "<group>"; };
 		6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreStrip.swift; sourceTree = "<group>"; };
+		70F507998BEE25F96B0946F0 /* SettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTab.swift; sourceTree = "<group>"; };
 		729E7892536C1A0ED70EA754 /* TrackingPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingPanel.swift; sourceTree = "<group>"; };
 		7360551A781835D33920266F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		7517ABACFD93E1375CB6C9A3 /* BoardGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGestures.swift; sourceTree = "<group>"; };
@@ -78,7 +79,6 @@
 		B774C256CD0B91B83693E9D6 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
 		C62D70254DB7A121C9C2D55D /* TraffbildTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TraffbildTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E55985CD6C0231C20CB2478B /* Board */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Board; path = Traffbild/Resources/Board; sourceTree = SOURCE_ROOT; };
-		EE77D4C87FE0B16D205734D8 /* NextSeriesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextSeriesTests.swift; sourceTree = "<group>"; };
 		EEE778D09D19DBFB8E947454 /* clip.mp4 */ = {isa = PBXFileReference; path = clip.mp4; sourceTree = "<group>"; };
 		F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Exempeltavla.jpg; sourceTree = "<group>"; };
 		F621864480E94873F456A302 /* HoleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleCheck.swift; sourceTree = "<group>"; };
@@ -125,6 +125,7 @@
 				FD13D47656EC4A0541896803 /* PhotoTab.swift */,
 				7A5F3F87322521E386390190 /* ScoreboardView.swift */,
 				6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */,
+				70F507998BEE25F96B0946F0 /* SettingsTab.swift */,
 				25EB7FE8388681BBF3BD0299 /* ShootBar.swift */,
 				43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */,
 				1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */,
@@ -160,7 +161,6 @@
 			children = (
 				FE8DAA26AD03D4B0946E0D1D /* BoardModelTests.swift */,
 				EEE778D09D19DBFB8E947454 /* clip.mp4 */,
-				EE77D4C87FE0B16D205734D8 /* NextSeriesTests.swift */,
 				7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */,
 				8393D19672D86D13E46540FA /* ViewTests.swift */,
 			);
@@ -326,6 +326,7 @@
 				88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */,
 				D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */,
 				CB3024DFD64266C2B29F5DE8 /* ScoreboardView.swift in Sources */,
+				62A49709AC4252A19C6734E7 /* SettingsTab.swift in Sources */,
 				F645971E87D4C0B02D91A267 /* ShootBar.swift in Sources */,
 				1B0B935EA862E11157806E3D /* ShootTab.swift in Sources */,
 				19D86880B9CF9246302300A4 /* TargetCanvas.swift in Sources */,
@@ -340,7 +341,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				0EBB9FBFA478A643AC753A0B /* BoardModelTests.swift in Sources */,
-				76AC22E498B12D34881529BD /* NextSeriesTests.swift in Sources */,
 				F9AC8093022AB495BE41472E /* TrackingTests.swift in Sources */,
 				568F96544F1A43CB08B6A257 /* ViewTests.swift in Sources */,
 			);

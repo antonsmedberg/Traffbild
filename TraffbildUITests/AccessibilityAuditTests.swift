@@ -63,8 +63,15 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testAnalysisTab() throws {
         let app = launch()
-        open("Analys", in: app)
+        open("Sessioner", in: app)
         try app.performAccessibilityAudit(for: .all)
     }
 
+
+    @MainActor
+    func testSettingsTab() throws {
+        let app = launch()
+        open("Inställningar", in: app)
+        try app.performAccessibilityAudit(for: .all)
+    }
 }

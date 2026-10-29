@@ -34,7 +34,7 @@ struct TraffbildApp: App {
 }
 
 /// Launch arguments: `-demo` (an in-memory store with demo data and a series on the
-/// card), `-tab <skjut|foto|analys>` and `-samplePhoto` (score the bundled photo).
+/// card), `-tab <skjut|foto|sessioner|installningar>` and `-samplePhoto` (score the bundled photo).
 struct LaunchOptions {
     var demo = false
     var tab = AppTab.shoot
@@ -52,7 +52,8 @@ struct LaunchOptions {
 enum AppTab: String, Hashable {
     case shoot = "skjut"
     case photo = "foto"
-    case analysis = "analys"
+    case sessions = "sessioner"
+    case settings = "installningar"
 }
 
 struct RootView: View {
@@ -68,17 +69,21 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Skjut", systemImage: "scope", value: AppTab.shoot) {
-                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], delivery: delivery)
-            }
             Tab("Foto", systemImage: "camera.viewfinder", value: AppTab.photo) {
                 PhotoTab(loadSample: launch.samplePhoto) { holes in
                     delivery = holes
                     tab = .shoot
                 }
             }
-            Tab("Analys", systemImage: "chart.dots.scatter", value: AppTab.analysis) {
+            Tab("Sessioner", systemImage: "list.bullet.rectangle", value: AppTab.sessions) {
                 AnalysisTab()
+            }
+            Tab("Inställningar", systemImage: "gearshape", value: AppTab.settings) {
+                SettingsTab()
+            }
+            // The main tab, at the bottom trailing edge.
+            Tab("Skjut", systemImage: "scope", value: AppTab.shoot, role: .prominent) {
+                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], delivery: delivery)
             }
         }
         .tint(Palette.foreground)

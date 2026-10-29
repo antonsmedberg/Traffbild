@@ -49,7 +49,6 @@ struct ShootTab: View {
     @State private var caliberChoice: Caliber?
     @State private var selected: Int?
     @State private var live: Int?
-    @State private var savedAt: Date?
     /// The saved series this card is (a delivered photo's): changes here change it too.
     @State private var linked: SavedSeries?
     @State private var boardFailed = false
@@ -128,10 +127,10 @@ struct ShootTab: View {
         .navigationTitle("Skjut")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Locked while a hole is checked: a menu would open over the check.
-            ToolbarItem(placement: .topBarLeading) {
-                CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }), hasHoles: !card.isEmpty, newBoard: newBoard)
-                    .disabled(selected != nil)
+            // Locked while a hole is checked: the check would change under the finger.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Ny tavla", systemImage: "plus.rectangle", action: newBoard)
+                    .disabled(card.isEmpty || selected != nil)
             }
         }
         .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
@@ -179,26 +178,16 @@ struct ShootTab: View {
             if tracking.isActive {
                 TrackingDetails(tracking: tracking)
             }
-            QuickVerdict(points: shots.map(\.point), caliber: caliber)
-            NextSeries(points: shots.map(\.point), caliber: caliber)
             saved
         }
     }
 
-    /// Whether this card is saved, and when it is full and not yet saved, a button to save it.
+    /// Whether this card is saved as a series.
     @ViewBuilder private var saved: some View {
         if let linked {
             Label("Sparad som serie \(linked.date.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
                 .font(.footnote)
                 .foregroundStyle(Palette.good)
-        } else if let savedAt {
-            Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
-                .font(.footnote)
-                .foregroundStyle(Palette.good)
-        } else if card.count == Target.shotsPerSeries {
-            Button("Spara serien", systemImage: "tray.and.arrow.down", action: save)
-                .buttonStyle(SecondaryButtonStyle())
-                .labelStyle(.titleAndIcon)
         }
     }
 
@@ -266,7 +255,6 @@ struct ShootTab: View {
         nextID += 1
         live = card.count - 1
         selected = nil
-        savedAt = nil
     }
 
     /// A hole dragged to `point`: placed by hand now, so its position is exact.
@@ -276,7 +264,6 @@ struct ShootTab: View {
         card[index].shot = Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10)
         card[index].origin = .tapped
         if card[index].shot.score(caliber: caliber).value != before { valueChanges += 1 }
-        savedAt = nil
     }
 
     private func remove(_ id: Int) {
@@ -284,7 +271,6 @@ struct ShootTab: View {
         card.remove(at: index)
         selected = nil
         live = nil
-        savedAt = nil
     }
 
     private func undo() {
@@ -307,7 +293,6 @@ struct ShootTab: View {
         nextID += delivery.shots.count
         caliberChoice = delivery.caliber
         linked = delivery.series
-        savedAt = nil
     }
 
     /// Reads a recording (the app's own copy) for its shots.
@@ -352,13 +337,6 @@ struct ShootTab: View {
         linked.caliber = caliber
     }
 
-    private func save() {
-        let origins = Set(card.map(\.origin))
-        let source = origins.count == 1 ? origins.first ?? .tapped : .mixed
-        context.insert(SavedSeries(date: .now, caliber: caliber, source: source, shots: shots))
-        savedAt = .now
-        newBoard()
-    }
 }
 
 /// The drawn target, when the board can't load: tap where a hole is to add it, tap a hole to
@@ -413,104 +391,6 @@ struct ShootTarget: View {
     }
 }
 
-/// Under the strip: whether the group's centre sits off the aiming point, in one word.
-struct QuickVerdict: View {
-    let points: [Point]
-    let caliber: Double
-
-    var body: some View {
-        if points.count < 3 {
-            if !points.isEmpty {
-                Text("\(points.count) av 5 skott")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.muted)
-            }
-        } else {
-            let test = centreTest(points)
-            HStack(spacing: 8) {
-                Text("Mitten")
-                    .font(.subheadline.weight(.semibold))
-                VerdictPill(verdict: Verdict(p: test.p ?? 1))
-                if test.significant, let direction = test.direction {
-                    Text("mot kl \(clockReading(direction.angle))")
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.muted)
-                }
-            }
-            .accessibilityElement(children: .combine)
-        }
-    }
-}
-
-/// "Nästa serie": the total the next five shots most likely make if they spread round the
-/// same centre as these, and the band 8 series in 10 land in (exact, from the fitted spread).
-struct NextSeries: View {
-    let points: [Point]
-    let caliber: Double
-
-    var body: some View {
-        if points.count >= 3, let fit = fitModel([points]) {
-            let next = scoreDistribution(ShooterModel(sigma: fit.sigma, aspect: fit.aspect, bias: fit.bias), caliber: caliber)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Nästa serie")
-                    .font(.subheadline.weight(.semibold))
-                Text("\(next.median)")
-                    .font(.display(.title3))
-                Text(Self.band(p10: next.p10, p90: next.p90))
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.muted)
-            }
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    /// "8 av 10 serier: 44–48", or "8 av 10 serier blir 50" when the band is one total.
-    nonisolated static func band(p10: Int, p90: Int) -> String {
-        p10 == p90 ? "8 av 10 serier blir \(p10)" : "8 av 10 serier: \(p10)–\(p90)"
-    }
-}
-
-/// The card on the board and the calibre its holes are scored with, in one menu: both are
-/// set for a range and seldom changed. A fresh card is here too.
-struct CardMenu: View {
-    @Binding var sheet: BoardSheet
-    @Binding var caliber: Caliber
-    let hasHoles: Bool
-    let newBoard: () -> Void
-
-    var body: some View {
-        Menu {
-            Section {
-                Button("Ny tavla", systemImage: "plus.rectangle", action: newBoard)
-                    .disabled(!hasHoles)
-            }
-            Section("Tavla") {
-                Picker("Tavla", selection: $sheet) {
-                    ForEach(BoardSheet.allCases) { Text($0.name).tag($0) }
-                }
-            }
-            Section("Kaliber") {
-                Picker("Kaliber", selection: $caliber) {
-                    ForEach(Caliber.allCases) { Text($0.name).tag($0) }
-                }
-            }
-        } label: {
-            // Text and symbol side by side: a Label in a toolbar shows its symbol alone.
-            HStack(spacing: 4) {
-                Text("\(sheet.shortName) · \(caliber.name)")
-                Image(systemName: "chevron.up.chevron.down")
-                    .imageScale(.small)
-            }
-            .font(.subheadline.weight(.semibold))
-            .frame(minHeight: 44)
-        }
-        // A toolbar keeps its text from growing past a point: held down, it shows large.
-        .accessibilityShowsLargeContentViewer()
-        .accessibilityLabel("Tavla och kaliber")
-        .accessibilityValue("\(sheet.name), \(caliber.name)")
-    }
-}
-
 /// Where to follow shots from: the camera, live, or a recording from Photos or Files. The
 /// pickers are presented by the page: one inside a menu goes when the menu closes. Short on
 /// the bar, its symbol alone where words don't fit; read by its full name.
@@ -549,26 +429,6 @@ struct FollowMenu: View {
 
 #Preview("Tavla att trycka på") {
     ShootTarget(holes: DemoData.laneNineteen.marks(caliber: 5.6, live: 4), caliber: 5.6) { _ in }
-        .padding()
-}
-
-#Preview("Snabbt besked") {
-    VStack(alignment: .leading, spacing: 12) {
-        QuickVerdict(points: Array(DemoData.laneNineteen.prefix(2)).map(\.point), caliber: 5.6)
-        QuickVerdict(points: DemoData.laneNineteen.map(\.point), caliber: 5.6)
-    }
-    .padding()
-}
-
-#Preview("Nästa serie") {
-    NextSeries(points: DemoData.laneNineteen.map(\.point), caliber: 5.6)
-        .padding()
-}
-
-#Preview("Tavla och kaliber") {
-    @Previewable @State var sheet = BoardSheet.sportec
-    @Previewable @State var caliber = Caliber.twentyTwo
-    CardMenu(sheet: $sheet, caliber: $caliber, hasHoles: true, newBoard: {})
         .padding()
 }
 

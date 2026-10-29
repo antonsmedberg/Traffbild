@@ -52,7 +52,7 @@ struct AnalysisTab: View {
                 .padding(16)
             }
             .background(Palette.ground)
-            .navigationTitle("Analys")
+            .navigationTitle("Sessioner")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !saved.isEmpty {
