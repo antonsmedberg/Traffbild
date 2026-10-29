@@ -108,7 +108,6 @@ struct ShootTab: View {
                     ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
                 } else {
                     BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
-                              holeAt: { point in shots.index(near: point, caliber: caliber).map { card[$0].id } },
                               onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
                 }
                 VStack(alignment: .leading, spacing: 12) {

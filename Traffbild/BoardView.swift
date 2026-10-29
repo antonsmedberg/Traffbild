@@ -57,6 +57,7 @@ final class BoardModel {
             let next = try await BoardScene(assets: assets, highlightColour: UIColor(Ink.region).cgColor)
             guard self.sheet == sheet else { return }
             next.viewSize = viewSize
+            next.spring = reducesMotion ? .reduced : .standard
             if let wanted { next.show(wanted) }
             next.highlight = highlight
             await next.drawn()
@@ -65,8 +66,7 @@ final class BoardModel {
                 return
             }
             if let old = scene {
-                next.target = old.target
-                next.settle()
+                next.takeOver(from: old)
                 old.stop()
             }
             stage.children.removeAll()
@@ -85,94 +85,191 @@ final class BoardModel {
         scene?.show(holes)
         scene?.highlight = highlight
     }
+
+    // MARK: The card in the fingers
+
+    /// Counts each time the fingers push the card past one of its soft limits: a light tap each.
+    private(set) var limitHits = 0
+    /// With Reduce Motion the card springs back quicker, never past where it rests, and a
+    /// flick sends it nowhere.
+    @ObservationIgnored var reducesMotion = false {
+        didSet { scene?.spring = reducesMotion ? .reduced : .standard }
+    }
+    @ObservationIgnored private var handling: BoardHandling?
+    /// The fingers' gestures under way: two-finger ones run together, and the card is let go
+    /// when the last one ends.
+    @ObservationIgnored private var gestures = 0
+    @ObservationIgnored private var givingWay = false
+
+    /// A gesture began: the fingers pick up the card where it is shown.
+    func grab() {
+        guard let scene else { return }
+        if handling == nil { handling = BoardHandling(holding: scene.motion.pose) }
+        gestures += 1
+    }
+
+    /// The fingers moved the card: it is drawn where they have it.
+    func handle(_ change: (inout BoardHandling) -> Void) {
+        guard var handling, let scene else { return }
+        change(&handling)
+        self.handling = handling
+        scene.hold(handling.shown)
+        if handling.isGivingWay != givingWay {
+            givingWay = handling.isGivingWay
+            if givingWay { limitHits += 1 }
+        }
+    }
+
+    /// A gesture ended; once the last has, the card springs to rest: straight, at its zoom and
+    /// slide within their limits, carried on a little by a flick.
+    func letGo(velocity: SIMD8<Double> = .zero) {
+        gestures = max(0, gestures - 1)
+        guard gestures == 0, let handling, let scene else { return }
+        self.handling = nil
+        givingWay = false
+        scene.target = handling.rest
+        scene.release(velocity: reducesMotion ? .zero : velocity)
+    }
+
+    /// Straight and whole again: a double tap, or the button.
+    func straighten() {
+        guard handling == nil else { return }
+        scene?.target = .straight
+    }
 }
 
-/// The target as a card you can hold: straight like a print, tilted with one finger, moved
-/// with two and zoomed with a pinch; a double tap sets it straight again. Tap the card to
-/// add a hole or to check one, drag a hole to move it, hold a finger on it to remove it.
-/// The hole being checked is ringed. With VoiceOver each hole has an action that checks it.
-/// A new `sheet` takes the old card's place once it is drawn.
+/// The target as a card you can hold: straight like a print, tilted with one finger, twisted,
+/// slid and zoomed with two. Past its soft limits it gives way, and let go it springs back
+/// straight, keeping its zoom; a double tap sets it straight and whole. Tap the card to add a
+/// hole or to check one; hold a hole a moment to lift it, then drag it where it goes. The hole
+/// being checked, or lifted, is ringed. With VoiceOver each hole has actions to check it and to
+/// take it away. A new `sheet` takes the old card's place once it is drawn.
 struct BoardView: View {
     let sheet: BoardSheet
     let holes: [BoardHole]
-    /// Each hole's id, in the order of `holes`: a drag follows its hole by it.
+    /// Each hole's id, in the order of `holes`: a lifted hole is followed by it.
     let ids: [Int]
     let highlight: BoardHighlight?
     /// "3 skott: 1 är en 9 kl 2, …": the holes read aloud.
     let spoken: String
-    /// The id of the hole a touch at this card point lands on, if any.
-    let holeAt: (Point) -> Int?
+    /// A card point tapped: on a hole, that hole's centre.
     let onTap: (Point) -> Void
-    /// A hole, by its id, dragged to a card point.
+    /// A hole, by its id, carried to a card point.
     let onMove: (Int, Point) -> Void
-    /// A hole, by its id, held down to take it away.
+    /// A hole, by its id, taken away (a VoiceOver action; by touch, from the check).
     let onRemove: (Int) -> Void
     let onFailure: () -> Void
     @State private var model = BoardModel()
-    /// The hole being dragged, by its id; nil once it is gone.
-    @State private var dragged: Int?
-    /// The drag began on a hole: it moves that hole, and never tilts the card.
-    @State private var draggingHole = false
+    /// The hole lifted by a hold, until the finger lets go.
+    @State private var lift: Lift?
 
-    /// One finger across the whole view tilts the card 80 degrees: from one limit to the other.
-    private var tiltPerPoint: Double { 2 * BoardPose.maxTilt / max(1, model.viewSize.width) }
+    /// A lifted hole, and where it sits from the finger on the card, mm: it moves with the
+    /// finger without jumping under it.
+    struct Lift: Equatable {
+        let id: Int
+        let offset: SIMD2<Double>
+    }
 
+    /// Within this many points of a hole a tap takes that hole rather than adding one beside
+    /// it; a fingertip is wider than a .22's hole on the card.
+    static let tapReach = 11.0
+    /// Within this many points a hold lifts a hole: nothing else is held for.
+    static let holdReach = 22.0
+
+    // In parts, the gestures' closures in methods: as one expression the body can't be
+    // type-checked in time.
     var body: some View {
+        framed
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Tavla")
+            .accessibilityValue(spoken)
+            .accessibilityHint("Tryck där ett hål sitter för att lägga till det. Håll på ett hål och dra för att flytta det. Dra med ett finger för att luta tavlan.")
+            .accessibilityAddTraits(.allowsDirectInteraction)
+            .accessibilityAction(named: "Räta upp tavlan") { model.straighten() }
+            .accessibilityActions {
+                ForEach(holes.indices, id: \.self) { index in
+                    Button("Kontrollera skott \(index + 1)") { onTap(holes[index].centre) }
+                    Button("Ta bort skott \(index + 1)") { onRemove(ids[index]) }
+                }
+            }
+    }
+
+    /// The handled scene, square, with its straighten button, its taps of the phone, and what
+    /// it follows: the card, a failure, a lifted hole taken away.
+    private var framed: some View {
+        handled
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(alignment: .topTrailing) {
+                if let scene = model.scene, !scene.isStraight {
+                    IconButton(title: "Räta upp tavlan", symbol: "arrow.counterclockwise") { model.straighten() }
+                        .foregroundStyle(.white)
+                        .background(.black.opacity(0.55), in: Circle())
+                        .padding(8)
+                }
+            }
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: model.limitHits)
+            .sensoryFeedback(trigger: lift?.id, Self.liftFeedback)
+            .onChange(of: sheet) { _, sheet in
+                Task { await model.change(to: sheet) }
+            }
+            .onChange(of: model.failed || model.scene?.failure != nil) { _, failed in
+                if failed { onFailure() }
+            }
+            // The lifted hole was taken away (by Ångra or a new card): it is let go.
+            .onChange(of: ids) { _, ids in
+                if let lift, !ids.contains(lift.id) { self.lift = nil }
+            }
+    }
+
+    /// A firm tap as a hole lifts, a light one as it is put down.
+    private static func liftFeedback(_ old: Int?, _ new: Int?) -> SensoryFeedback? {
+        if new != nil { return .impact(weight: .medium) }
+        return old != nil ? .impact(weight: .light) : nil
+    }
+
+    private var scene: some View {
         RealityView { content in
             content.camera = .virtual
-            await model.start(in: &content, sheet: sheet, showing: holes, highlight: highlight)
+            await model.start(in: &content, sheet: sheet, showing: holes, highlight: ring)
         } update: { _ in
-            model.show(holes, highlight: highlight)
+            model.show(holes, highlight: ring)
         } placeholder: {
             Ink.backdrop
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { model.viewSize = $0 }
-        .gesture(BoardTap(action: tap))
-        .gesture(BoardTap(taps: 2) { _ in model.scene?.target = .straight })
-        .gesture(BoardPress(action: press))
-        .gesture(BoardDrag(began: dragBegan, moved: drag, ended: {
-            dragged = nil
-            draggingHole = false
-        }))
-        .gesture(BoardDrag(fingers: 2) { _, step in
-            guard let scene = model.scene else { return }
-            scene.target = scene.target.panned(by: step, in: model.viewSize)
-        })
-        .gesture(BoardPinch { scale, location in
-            guard let scene = model.scene else { return }
-            scene.target = scene.target.zoomed(by: scale, about: location, in: model.viewSize)
-        })
-        .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(alignment: .topTrailing) {
-            if let scene = model.scene, !scene.isStraight {
-                IconButton(title: "Räta upp tavlan", symbol: "arrow.counterclockwise") { scene.target = .straight }
-                    .foregroundStyle(.white)
-                    .background(.black.opacity(0.55), in: Circle())
-                    .padding(8)
-            }
-        }
-        .onChange(of: sheet) { _, sheet in
-            Task { await model.change(to: sheet) }
-        }
-        .onChange(of: model.failed || model.scene?.failure != nil) { _, failed in
-            if failed { onFailure() }
-        }
-        // The dragged hole was taken away (in the check, by Ångra or a new card): the drag ends.
-        .onChange(of: ids) { _, ids in
-            if let dragged, !ids.contains(dragged) { self.dragged = nil }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Tavla")
-        .accessibilityValue(spoken)
-        .accessibilityHint("Tryck där ett hål sitter för att lägga till det. Dra med ett finger för att luta tavlan.")
-        .accessibilityAddTraits(.allowsDirectInteraction)
-        .accessibilityAction(named: "Räta upp tavlan") { model.scene?.target = .straight }
-        .accessibilityActions {
-            ForEach(holes.indices, id: \.self) { index in
-                Button("Kontrollera skott \(index + 1)") { onTap(holes[index].centre) }
-            }
-        }
+    }
+
+    /// The scene with the fingers' gestures: tap, double tap and hold for holes and straightening,
+    /// one finger to tilt, two to slide, pinch and twist.
+    private var handled: some View {
+        scene
+            .gesture(BoardTap(action: tap))
+            .gesture(BoardTap(taps: 2, action: straighten))
+            .gesture(BoardHold(mayBegin: canLift, began: liftHole, moved: carry, ended: drop))
+            .gesture(BoardDrag(began: model.grab, moved: tilt, ended: flick))
+            .gesture(BoardDrag(fingers: 2, began: model.grab, moved: slide, ended: letGo))
+            .gesture(BoardPinch(began: model.grab, changed: zoom, ended: release))
+            .gesture(BoardTwist(began: model.grab, changed: twist, ended: spin))
+    }
+
+    private func straighten(_ location: CGPoint) { model.straighten() }
+    private func canLift(_ location: CGPoint) -> Bool { hole(near: location, within: Self.holdReach) != nil }
+    private func drop() { lift = nil }
+    private func tilt(_ step: CGSize) { model.handle { $0.tilt(by: step) } }
+    private func flick(_ speed: CGPoint) { model.letGo(velocity: BoardHandling.velocity(tilt: speed, twist: 0)) }
+    private func slide(_ step: CGSize) { model.handle { $0.slide(by: step, in: model.viewSize) } }
+    private func letGo(_ speed: CGPoint) { model.letGo() }
+    private func release() { model.letGo() }
+    private func zoom(_ scale: Double, about location: CGPoint) { model.handle { $0.zoom(by: scale, about: location, in: model.viewSize) } }
+    private func twist(_ angle: Double) { model.handle { $0.twist(by: angle) } }
+    private func spin(_ speed: Double) { model.letGo(velocity: BoardHandling.velocity(tilt: .zero, twist: speed)) }
+
+    /// The ring: round the hole being checked, or else round the lifted one.
+    private var ring: BoardHighlight? {
+        if let highlight { return highlight }
+        guard let lift, let index = ids.firstIndex(of: lift.id), holes.indices.contains(index) else { return nil }
+        return BoardHighlight(centre: holes[index].centre, gauge: gauge(for: holes[index].caliber) / 2)
     }
 
     /// The card point under a point in the view, if it is on the card (not in a cut corner).
@@ -181,27 +278,36 @@ struct BoardView: View {
         return point
     }
 
-    private func tap(_ location: CGPoint) {
-        if let point = cardPoint(location) { onTap(point) }
-    }
-
-    private func press(_ location: CGPoint) {
-        if let point = cardPoint(location), let id = holeAt(point) { onRemove(id) }
-    }
-
-    private func dragBegan(_ location: CGPoint) {
-        dragged = cardPoint(location).flatMap(holeAt)
-        draggingHole = dragged != nil
-    }
-
-    private func drag(to location: CGPoint, by step: CGSize) {
-        guard let scene = model.scene else { return }
-        if draggingHole {
-            if let dragged, ids.contains(dragged), let point = cardPoint(location) { onMove(dragged, point) }
-        } else {
-            scene.target.yaw += step.width * tiltPerPoint
-            scene.target.pitch += step.height * tiltPerPoint
+    /// The hole nearest `location`, by its index, if it is within `reach` points of it or the
+    /// touch is on its gauge with 1.5 mm to spare.
+    private func hole(near location: CGPoint, within reach: Double) -> Int? {
+        guard let pose = model.scene?.pose else { return nil }
+        let card = cardPoint(location)
+        let near = holes.indices.compactMap { index -> (index: Int, distance: Double)? in
+            guard let shown = pose.viewPoint(of: holes[index].centre, in: model.viewSize) else { return nil }
+            let distance = hypot(shown.x - location.x, shown.y - location.y)
+            let onGauge = card.map { hypot($0.x - holes[index].centre.x, $0.y - holes[index].centre.y) <= gauge(for: holes[index].caliber) / 2 + 1.5 } ?? false
+            return distance <= reach || onGauge ? (index, distance) : nil
         }
+        return near.min { $0.distance < $1.distance }?.index
+    }
+
+    private func tap(_ location: CGPoint) {
+        if let index = hole(near: location, within: Self.tapReach) {
+            onTap(holes[index].centre)
+        } else if let point = cardPoint(location) {
+            onTap(point)
+        }
+    }
+
+    private func liftHole(at location: CGPoint) {
+        guard let index = hole(near: location, within: Self.holdReach), let point = cardPoint(location) else { return }
+        lift = Lift(id: ids[index], offset: SIMD2(holes[index].centre.x - point.x, holes[index].centre.y - point.y))
+    }
+
+    private func carry(to location: CGPoint) {
+        guard let lift, ids.contains(lift.id), let point = cardPoint(location) else { return }
+        onMove(lift.id, Point(x: point.x + lift.offset.x, y: point.y + lift.offset.y))
     }
 }
 
@@ -210,6 +316,6 @@ struct BoardView: View {
                       BoardHole(centre: Point(x: 0.33, y: 16.17), caliber: 5.6, variant: 1),
                       BoardHole(centre: Point(x: -60.26, y: -16.48), caliber: 5.6, variant: 2)],
               ids: [0, 1, 2], highlight: BoardHighlight(centre: Point(x: -60.26, y: -16.48), gauge: 2.8),
-              spoken: "3 skott", holeAt: { _ in nil }, onTap: { _ in }, onMove: { _, _ in }, onRemove: { _ in }, onFailure: {})
+              spoken: "3 skott", onTap: { _ in }, onMove: { _, _ in }, onRemove: { _ in }, onFailure: {})
         .padding()
 }

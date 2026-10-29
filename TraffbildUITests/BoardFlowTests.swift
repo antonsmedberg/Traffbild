@@ -45,6 +45,27 @@ final class BoardFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Avbryt"].waitForExistence(timeout: 10), "the Photos picker did not open")
     }
 
+    /// Held a moment, hole 1 lifts and follows the finger: the card keeps its five holes, and
+    /// the first is somewhere else.
+    @MainActor
+    func testHoldAndDragMovesHole() throws {
+        let app = launch()
+        let board = board(in: app)
+        let before = try XCTUnwrap(board.value as? String)
+        // The board takes a moment to load; until then a hold lifts nothing.
+        let check = app.buttons["Klar"]
+        for _ in 0..<5 where !check.exists {
+            holeOne(on: board).tap()
+            _ = check.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(check.exists, "the board did not load")
+        check.tap()
+        holeOne(on: board).press(forDuration: 0.6, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)))
+        let after = try XCTUnwrap(board.value as? String)
+        XCTAssertTrue(after.hasPrefix("5 skott"), "the card lost a hole: \(after)")
+        XCTAssertNotEqual(before, after, "hole 1 did not move")
+    }
+
     @MainActor
     func testHoleCheckLocksCardMenu() throws {
         let app = launch()

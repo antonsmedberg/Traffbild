@@ -12,10 +12,14 @@ The interface is Swedish.
 - **Skjut**: a fresh centre card on a 3D board (RealityKit) that sits straight
   like a print: GESAB by default, or SPORTEC, Krüger orange or GES grey, each with
   its own size, corner cuts and paper (SPEC.md), picked with the calibre in the
-  menu at the top. One finger tilts the card (up to 40 degrees), two fingers move
-  it, a pinch zooms and a double tap sets it straight. Tap the card to add a hole,
-  drag a hole to move it, hold a finger on it to take it away, or fire simulated
-  shots one at a time with the active gun and shooter profile. The holes are torn
+  menu at the top. One finger tilts the card, freely to 25 degrees and then
+  giving way like a scroll view pulled past its end (never past 35); two fingers
+  twist it (15 degrees, giving way to 20), slide it and pinch it (1 to 8 times,
+  giving way a quarter either side). Let go, it springs back straight and keeps its
+  zoom, with a light tap of the phone each time it is pushed past a limit; a double
+  tap sets it straight and whole. Tap the card to add a hole or check one, hold a
+  hole a moment to lift it and drag it where it goes, take it away in the check,
+  or fire simulated shots one at a time with the active gun and shooter profile. The holes are torn
   through to the hardboard behind; the only mark on the card is a thin ring round
   the hole being checked. The score strip keeps score with "?" where a value is
   in doubt. "Följ skotten" follows the card live through the camera (its
