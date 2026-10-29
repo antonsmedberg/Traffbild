@@ -72,10 +72,15 @@ struct SessionWeek: Identifiable {
 /// A session in the list: when, how many series at which calibre, and its total.
 private struct SessionRow: View {
     let session: Session
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let stats = session.stats
-        HStack(alignment: .firstTextBaseline, spacing: Space.two) {
+        // At the accessibility sizes the total goes under the words, which then keep the width.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.one))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.two))
+        layout {
             VStack(alignment: .leading, spacing: Space.half) {
                 Text(session.date.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute().locale(Self.swedish)))
                     .font(.body.weight(.semibold))
@@ -83,7 +88,9 @@ private struct SessionRow: View {
                     .font(.subheadline)
                     .foregroundStyle(Palette.muted)
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
             Text("\(stats.total)")
                 .font(.display(.title2))
                 .monospacedDigit()
