@@ -18,18 +18,7 @@ struct HoleCheck: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("Skott \(number)")
-                        .font(.headline)
-                    Spacer()
-                    // The frame and shape inside the label: outside it, only the word takes a tap.
-                    Button { dismiss() } label: {
-                        Text("Klar")
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(.rect)
-                    }
-                    .font(.body.weight(.semibold))
-                }
+                header
                 LineLoupe(shot: shot, caliber: caliber, margins: margins)
                     .aspectRatio(1.6, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -39,10 +28,6 @@ struct HoleCheck: View {
                 Text(margins.reading)
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                // Side by side, and at the accessibility text sizes one under the other, so no
-                // figure is cut short; the same views either way, so each keeps its identity.
-                let figureLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 18))
                 figureLayout { figures }
                 Text(caption)
                     .font(.footnote)
@@ -55,6 +40,29 @@ struct HoleCheck: View {
             .padding(16)
         }
         .background(Palette.surface)
+    }
+
+    // In parts: as one expression the preview's build can't type-check the body in time.
+    private var header: some View {
+        HStack {
+            Text("Skott \(number)")
+                .font(.headline)
+            Spacer()
+            // The frame and shape inside the label: outside it, only the word takes a tap.
+            Button { dismiss() } label: {
+                Text("Klar")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .font(.body.weight(.semibold))
+        }
+    }
+
+    /// Side by side, and at the accessibility text sizes one under the other, so no figure is
+    /// cut short; the same views either way, so each keeps its identity.
+    private var figureLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 18))
     }
 
     /// The value, the margin to its line and how sure the value is.

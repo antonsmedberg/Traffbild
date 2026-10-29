@@ -81,22 +81,33 @@ struct ShootTab: View {
 
     var body: some View {
         NavigationStack {
-            // In two parts, and the longer closures in methods: as one expression the preview's
-            // build can't type-check it in time.
-            page
-                .onChange(of: activeProfileID) { caliberChoice = nil }
-                .onChange(of: delivery?.id, initial: true) { receive() }
-                .onChange(of: card) { keepLinked() }
-                .onChange(of: caliber) { keepLinked() }
-                .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
-                .onChange(of: movieItem) { pickMovie() }
+            // In parts, and the longer closures in methods: as one expression the body takes
+            // seconds to type-check, and the preview's build gives up.
+            following
                 .photosPicker(isPresented: $showsMoviePhotos, selection: $movieItem, matching: .videos)
                 .fileImporter(isPresented: $showsMovieFiles, allowedContentTypes: [.movie]) { importMovie($0) }
                 // The camera stops when the tab is left; a recording goes on being read.
                 .onDisappear { if tracking.source == .camera { tracking.stop() } }
-                .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
+                .sensoryFeedback(trigger: card.count, Self.holeFeedback)
                 .sensoryFeedback(.selection, trigger: valueChanges)
         }
+    }
+
+    /// The page, kept in step with the profile, a delivered card, the saved series and the
+    /// followed shots.
+    private var following: some View {
+        page
+            .onChange(of: activeProfileID) { caliberChoice = nil }
+            .onChange(of: delivery?.id, initial: true) { receive() }
+            .onChange(of: card) { keepLinked() }
+            .onChange(of: caliber) { keepLinked() }
+            .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
+            .onChange(of: movieItem) { pickMovie() }
+    }
+
+    /// A light tap as a hole goes on the card, a firmer one as one comes off.
+    private static func holeFeedback(_ old: Int, _ new: Int) -> SensoryFeedback? {
+        new > old ? .impact(weight: .light) : .impact(weight: .medium)
     }
 
     /// The board edge to edge, the score and what it says under it, and the actions on glass

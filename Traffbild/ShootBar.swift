@@ -66,10 +66,9 @@ struct ShootBar: View {
 }
 
 #Preview("Skjutraden") {
-    VStack(spacing: 16) {
-        ShootBar(count: 3, tracking: Tracking(), hasCamera: true, fire: {}, undo: {}, watch: {}, choosePhoto: {}, chooseFile: {})
-        ShootBar(count: 0, tracking: Tracking(), hasCamera: false, fire: {}, undo: {}, watch: {}, choosePhoto: {}, chooseFile: {})
-    }
-    .padding()
-    .background(Palette.ground)
+    // One tracking held by the preview: one made in its body anew on each update crashes it.
+    @Previewable @State var tracking = Tracking()
+    ShootBar(count: 3, tracking: tracking, hasCamera: true, fire: {}, undo: {}, watch: {}, choosePhoto: {}, chooseFile: {})
+        .padding()
+        .background(Palette.ground)
 }
