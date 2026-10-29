@@ -228,9 +228,13 @@ private struct PhotoStart: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
             }
-            Button("Prova med exempelfoto", action: trySample)
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
+            // The frame and shape inside the label: outside it, only the words take a tap.
+            Button(action: trySample) {
+                Text("Prova med exempelfoto")
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .font(.subheadline.weight(.semibold))
         }
         .padding(.top, 8)
     }
