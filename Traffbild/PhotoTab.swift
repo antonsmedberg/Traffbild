@@ -31,42 +31,26 @@ struct PhotoTab: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    switch session.phase {
-                    case .idle:
-                        PhotoStart(caliber: $session.caliber, pickerItem: $pickerItem, takePhoto: { showsCamera = true }, chooseFile: { showsFiles = true },
-                                   trySample: readSample)
-                    case .reading:
-                        ProgressView("Rätar upp kortet och letar hål …")
-                            .frame(maxWidth: .infinity, minHeight: 300)
-                    case .needsTap:
-                        if let photo = session.photo {
-                            TapTheBlack(photo: photo) { point in Task { await session.useTap(at: point) } }
+            page
+                .navigationTitle("Foto")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if session.phase != .reading {
+                        ToolbarItem(placement: .topBarLeading) {
+                            CaliberMenu(caliber: session.caliber, change: changeCaliber)
+                                .accessibilityHint(session.phase == .scored ? "Läser fotot igen med en annan kaliber." : "")
                         }
-                    case .scored:
-                        PhotoResult(session: session, selected: $selected, savedOn: saved?.date, isSample: isSample,
-                                    showOnBoard: deliver, removeSeries: removeSeries)
-                    case .failed(let message):
-                        PhotoFailure(message: message, retry: session.reset)
                     }
-                }
-                .padding(16)
-            }
-            .background(Palette.ground)
-            .navigationTitle("Foto")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if session.phase != .idle && session.phase != .reading {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Nytt foto", systemImage: "arrow.counterclockwise") {
-                            selected = nil
-                            saved = nil
-                            session.reset()
+                    if session.phase != .idle && session.phase != .reading {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Nytt foto", systemImage: "arrow.counterclockwise") {
+                                selected = nil
+                                saved = nil
+                                session.reset()
+                            }
                         }
                     }
                 }
-            }
         }
         .onChange(of: pickerItem) {
             guard let item = pickerItem else { return }
@@ -104,6 +88,49 @@ struct PhotoTab: View {
             session.caliber = profiles.active(activeProfileID)?.caliber ?? .twentyTwo
             if loadSample { readSample() }
         }
+    }
+
+    /// One way in, the photo it read edge to edge, and once it is scored the actions on glass
+    /// above the tab bar.
+    private var page: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                switch session.phase {
+                case .idle:
+                    PhotoStart(pickerItem: $pickerItem, takePhoto: { showsCamera = true }, chooseFile: { showsFiles = true }, trySample: readSample)
+                        .padding(.horizontal, 16)
+                case .reading:
+                    ProgressView("Rätar upp kortet och letar hål …")
+                        .frame(maxWidth: .infinity, minHeight: 300)
+                case .needsTap:
+                    if let photo = session.photo {
+                        TapTheBlack(photo: photo) { point in Task { await session.useTap(at: point) } }
+                            .padding(.horizontal, 16)
+                    }
+                case .scored:
+                    PhotoResult(session: session, selected: $selected, savedOn: saved?.date, isSample: isSample, removeSeries: removeSeries)
+                case .failed(let message):
+                    PhotoFailure(message: message, retry: session.reset)
+                        .padding(.horizontal, 16)
+                }
+            }
+            .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Palette.ground)
+        .safeAreaBar(edge: .bottom) {
+            if session.phase == .scored {
+                PhotoBar(found: session.numbered.count, pending: session.hasPending, confirmAll: session.confirmAll, showOnBoard: deliver)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+        }
+    }
+
+    /// Another calibre: a scored photo is read again with it.
+    private func changeCaliber(_ caliber: Caliber) {
+        selected = nil
+        Task { await session.change(to: caliber) }
     }
 
     private func readSample() {
@@ -158,45 +185,54 @@ struct PhotoTab: View {
     }
 }
 
+/// Before a photo: what to photograph and one clear way in, Photos first, with the camera and
+/// Files beside it and the sample to try it out.
 private struct PhotoStart: View {
-    @Binding var caliber: Caliber
     @Binding var pickerItem: PhotosPickerItem?
     let takePhoto: () -> Void
     let chooseFile: () -> Void
     let trySample: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "camera.viewfinder")
-                .font(.system(.largeTitle))
-                .foregroundStyle(Palette.muted)
+        VStack(spacing: 20) {
+            TargetCanvas(half: 140)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityHidden(true)
-            Text("Fotografera tavlan rakt framifrån, med hela det svarta i bild.")
-                .font(.callout)
-                .multilineTextAlignment(.center)
-            Picker("Kaliber", selection: $caliber) {
-                ForEach(Caliber.allCases) { Text($0.name).tag($0) }
+            VStack(spacing: 6) {
+                Text("Läs in din tavla")
+                    .font(.title2.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Fotografera den rakt framifrån, med hela det svarta i bild. Hålen hittas och poängen räknas.")
+                    .font(.callout)
+                    .foregroundStyle(Palette.muted)
+                    .multilineTextAlignment(.center)
             }
-            .pickerStyle(.segmented)
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Ta foto", systemImage: "camera", action: takePhoto)
-                    .buttonStyle(PrimaryButtonStyle())
-            }
-            HStack(spacing: 8) {
+            VStack(spacing: 10) {
                 PhotosPicker(selection: $pickerItem, matching: .images) {
                     Label("Välj foto", systemImage: "photo.on.rectangle")
-                        .frame(maxWidth: .infinity)
                 }
-                Button(action: chooseFile) {
-                    Label("Välj fil", systemImage: "folder")
-                        .frame(maxWidth: .infinity)
+                .buttonStyle(PrimaryButtonStyle())
+                HStack(spacing: 10) {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button(action: takePhoto) {
+                            Label("Ta foto", systemImage: "camera")
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    Button(action: chooseFile) {
+                        Label("Från Filer", systemImage: "folder")
+                            .frame(maxWidth: .infinity)
+                    }
                 }
-            }
-            .buttonStyle(SecondaryButtonStyle())
-            Button("Prova med exempelfoto", action: trySample)
                 .buttonStyle(SecondaryButtonStyle())
+            }
+            Button("Prova med exempelfoto", action: trySample)
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44)
         }
-        .sheetStyle()
+        .padding(.top, 8)
     }
 }
 
@@ -241,14 +277,14 @@ private struct TapTheBlack: View {
     }
 }
 
-/// The straightened card with its holes, the strip and what to do next.
+/// The straightened card with its holes, edge to edge, then the strip, what was found, the
+/// picked hole and whether the photo is saved.
 private struct PhotoResult: View {
     let session: PhotoSession
     @Binding var selected: PhotoHole.ID?
     /// The date of the series the photo is saved as.
     let savedOn: Date?
     let isSample: Bool
-    let showOnBoard: () -> Void
     let removeSeries: () -> Void
 
     var body: some View {
@@ -259,15 +295,22 @@ private struct PhotoResult: View {
                       move: { id, point in session.move(id, to: point) })
         }
         VStack(alignment: .leading, spacing: 12) {
-            CaliberMenu(caliber: session.caliber) { caliber in
-                selected = nil
-                Task { await session.change(to: caliber) }
-            }
-            .accessibilityHint("Läser fotot igen med en annan kaliber.")
             ScoreStrip(cells: numbered.map { hole in
                 let score = hole.fit.shot.score(caliber: session.caliber.diameter)
                 return StripCell(value: score.value, innerTen: score.innerTen, doubtful: score.doubtful, pending: !hole.confirmed)
             })
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(found(numbered))
+                        .font(.subheadline.weight(.semibold))
+                    if session.fitting > 0 {
+                        ProgressView().accessibilityLabel("Passar in hålet")
+                    }
+                }
+                Text(numbered.isEmpty ? "Tryck där ett hål sitter för att lägga till det." : "Tryck på ett hål för att granska det, bredvid för att lägga till ett. Håll och dra för att flytta.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+            }
             if let id = selected, let index = numbered.firstIndex(where: { $0.id == id }), let card = session.card {
                 HoleInspector(hole: numbered[index], number: index + 1, card: card, frameMM: session.frameMM, caliber: session.caliber.diameter,
                               confirm: { session.confirm(id) },
@@ -275,56 +318,6 @@ private struct PhotoResult: View {
                                   session.remove(id)
                                   selected = nil
                               })
-            }
-            PhotoActions(found: numbered.count, pending: session.hasPending, fitting: session.fitting > 0, savedOn: savedOn, isSample: isSample,
-                         confirmAll: session.confirmAll, showOnBoard: showOnBoard, removeSeries: removeSeries)
-        }
-        .sheetStyle()
-    }
-}
-
-/// The calibre the holes are scored with; on a photo, another one reads it again.
-struct CaliberMenu: View {
-    let caliber: Caliber
-    let change: (Caliber) -> Void
-
-    var body: some View {
-        Menu {
-            ForEach(Caliber.allCases) { option in
-                Button(option.name) { change(option) }
-            }
-        } label: {
-            Label("Kaliber \(caliber.name)", systemImage: "chevron.up.chevron.down")
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
-        }
-    }
-}
-
-private struct PhotoActions: View {
-    let found: Int
-    let pending: Bool
-    let fitting: Bool
-    let savedOn: Date?
-    let isSample: Bool
-    let confirmAll: () -> Void
-    let showOnBoard: () -> Void
-    let removeSeries: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(found == 0 ? "Inga hål hittade. Tryck där ett hål sitter." : "Tryck på ett hål för att granska det, håll och dra för att flytta det, tryck bredvid för att lägga till.")
-                .font(.footnote)
-                .foregroundStyle(Palette.muted)
-            if fitting {
-                ProgressView().accessibilityLabel("Passar in hålet")
-            }
-            Button("Visa på tavlan", systemImage: "scope", action: showOnBoard)
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(found == 0)
-            if pending {
-                Button("Bekräfta alla", action: confirmAll)
-                    .buttonStyle(SecondaryButtonStyle())
             }
             if let savedOn {
                 HStack {
@@ -340,6 +333,67 @@ private struct PhotoActions: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
             }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// "5 hål hittade · 2 att granska".
+    private func found(_ holes: [PhotoHole]) -> String {
+        guard !holes.isEmpty else { return "Inga hål hittade" }
+        let pending = holes.filter { !$0.confirmed }.count
+        return (holes.count == 1 ? "1 hål hittat" : "\(holes.count) hål hittade") + (pending > 0 ? " · \(pending) att granska" : "")
+    }
+}
+
+/// The calibre the holes are scored with; on a photo, another one reads it again.
+struct CaliberMenu: View {
+    let caliber: Caliber
+    let change: (Caliber) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(Caliber.allCases) { option in
+                Button(option.name) { change(option) }
+            }
+        } label: {
+            // Text and symbol side by side: a Label in a toolbar shows its symbol alone.
+            HStack(spacing: 4) {
+                Text("Kaliber \(caliber.name)")
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: 44)
+        }
+    }
+}
+
+/// Foto's actions on glass above the tab bar: confirm the holes found, and put them on the board.
+private struct PhotoBar: View {
+    let found: Int
+    let pending: Bool
+    let confirmAll: () -> Void
+    let showOnBoard: () -> Void
+
+    var body: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                if pending {
+                    Button("Bekräfta alla", action: confirmAll)
+                }
+                Spacer(minLength: 0)
+                Button(action: showOnBoard) {
+                    Label("Visa på tavlan", systemImage: "scope")
+                        .font(.display(.title3))
+                        .textCase(.uppercase)
+                        .foregroundStyle(Palette.primaryForeground)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Palette.primaryBackground)
+                .disabled(found == 0)
+            }
+            .buttonStyle(.glass)
+            .controlSize(.large)
         }
     }
 }
@@ -399,7 +453,7 @@ private struct PhotoCard: View {
                 })
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipped()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Uppriktat foto av tavlan")
         .accessibilityValue("\(holes.count) hål, \(holes.filter { !$0.confirmed }.count) att granska")
@@ -563,7 +617,7 @@ struct CameraPicker: UIViewControllerRepresentable {
 }
 
 #Preview("Start") {
-    PhotoStart(caliber: .constant(.twentyTwo), pickerItem: .constant(nil), takePhoto: {}, chooseFile: {}, trySample: {})
+    PhotoStart(pickerItem: .constant(nil), takePhoto: {}, chooseFile: {}, trySample: {})
         .padding()
         .background(Palette.ground)
 }
@@ -583,9 +637,11 @@ struct CameraPicker: UIViewControllerRepresentable {
 #Preview("Kaliber och knappar") {
     VStack(alignment: .leading, spacing: 12) {
         CaliberMenu(caliber: .nineMillimetre) { _ in }
-        PhotoActions(found: 5, pending: true, fitting: true, savedOn: .now, isSample: false, confirmAll: {}, showOnBoard: {}, removeSeries: {})
+        PhotoBar(found: 5, pending: true, confirmAll: {}, showOnBoard: {})
+        PhotoBar(found: 0, pending: false, confirmAll: {}, showOnBoard: {})
     }
     .padding()
+    .background(Palette.ground)
 }
 
 #Preview("Kort, lupp och granskning") {
@@ -605,8 +661,7 @@ struct CameraPicker: UIViewControllerRepresentable {
 }
 
 #Preview("Resultat") {
-    PhotoResult(session: PhotoSession(), selected: .constant(nil), savedOn: nil, isSample: true, showOnBoard: {}, removeSeries: {})
-        .padding()
+    PhotoResult(session: PhotoSession(), selected: .constant(nil), savedOn: nil, isSample: true, removeSeries: {})
 }
 
 /// The bundled sample photo, for previews.
