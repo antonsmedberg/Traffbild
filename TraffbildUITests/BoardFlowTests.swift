@@ -44,4 +44,18 @@ final class BoardFlowTests: XCTestCase {
         photos.tap()
         XCTAssertTrue(app.buttons["Avbryt"].waitForExistence(timeout: 10), "the Photos picker did not open")
     }
+
+    @MainActor
+    func testHoleCheckLocksCardMenu() throws {
+        let app = launch()
+        let board = board(in: app)
+        let done = app.buttons["Klar"]
+        // The board takes a moment to load; until then a tap does nothing.
+        for _ in 0..<5 where !done.exists {
+            holeOne(on: board).tap()
+            _ = done.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(done.exists, "the hole check did not open")
+        XCTAssertFalse(app.buttons["Tavla och kaliber"].isEnabled, "the card menu can open over the hole check")
+    }
 }

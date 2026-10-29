@@ -140,11 +140,14 @@ struct ShootTab: View {
         .navigationTitle("Skjut")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Locked while a hole is checked: a menu would open over the check.
             ToolbarItem(placement: .topBarLeading) {
                 CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }))
+                    .disabled(selected != nil)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 ProfileMenu(profiles: profiles, activeID: $activeProfileID, distance: distance)
+                    .disabled(selected != nil)
             }
         }
         .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
@@ -476,9 +479,14 @@ struct CardMenu: View {
                 }
             }
         } label: {
-            Label("\(sheet.shortName) · \(caliber.name)", systemImage: "chevron.up.chevron.down")
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
+            // Text and symbol side by side: a Label in a toolbar shows its symbol alone.
+            HStack(spacing: 4) {
+                Text("\(sheet.shortName) · \(caliber.name)")
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: 44)
         }
         .accessibilityLabel("Tavla och kaliber")
         .accessibilityValue("\(sheet.name), \(caliber.name)")
