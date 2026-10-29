@@ -5,14 +5,6 @@ import TraffbildBoard
 import TraffbildCore
 import UniformTypeIdentifiers
 
-/// A hole on the card, and how it got there. Its id stays while it is on the card, so it
-/// keeps its torn shape when other holes come and go.
-struct CardShot: Hashable, Identifiable {
-    var id: Int
-    var shot: Shot
-    var origin: ShotOrigin
-}
-
 extension [Shot] {
     /// The hole a touch at `point` lands on: within the gauge's radius and 1.5 mm.
     func index(near point: Point, caliber: Double) -> Int? {
@@ -37,27 +29,18 @@ struct ShootTab: View {
     @Environment(\.modelContext) private var context
     @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
-    @State private var card: [CardShot]
-    @State private var nextID: Int
+    /// The card on the board, and the series it is saved as.
+    @State private var card: BoardCard
     /// Where this card starts in the atlas's torn shapes, so cards differ.
     @State private var firstShape = Int.random(in: 0..<BoardAssets.variants)
     /// A calibre picked for this card; nil follows the setting.
     @State private var caliberChoice: Caliber?
     @State private var selected: Int?
     @State private var live: Int?
-    /// The saved series this card is (a delivered photo's or a followed one): changes here
-    /// change it too, each kept as an edit.
-    @State private var linked: Series?
-    /// The linked series' holes, by the card's hole ids.
-    @State private var linkedShots: [Int: StoredShot] = [:]
-    /// The session the followed shots are saved in; nil until the first one comes.
-    @State private var trackedSession: Session?
     @State private var boardFailed = false
     /// Counts the times a moved hole changed value, for a tick under the finger.
     @State private var valueChanges = 0
     @State private var tracking = Tracking()
-    /// The series of the followed shots the card shows; nil before the first.
-    @State private var trackedSeries: Int?
     @State private var picking = Picking.movie
     @State private var pickedItem: PhotosPickerItem?
     @State private var showsPhotos = false
@@ -69,14 +52,13 @@ struct ShootTab: View {
     @State private var reviewedSample = false
 
     init(startShots: [Shot] = [], reviewSample: Bool = false) {
-        card = startShots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
-        nextID = startShots.count
+        card = BoardCard(startShots)
         self.reviewSample = reviewSample
     }
 
     private var chosenCaliber: Caliber { caliberChoice ?? storedCaliber }
     private var caliber: Double { chosenCaliber.diameter }
-    private var shots: [Shot] { card.map(\.shot) }
+    private var shots: [Shot] { card.shots }
 
     var body: some View {
         NavigationStack {
@@ -100,7 +82,7 @@ struct ShootTab: View {
                 }
                 // The camera stops when the tab is left; a recording goes on being read.
                 .onDisappear { if tracking.source == .camera { tracking.stop() } }
-                .sensoryFeedback(trigger: card.count, Self.holeFeedback)
+                .sensoryFeedback(trigger: card.holes.count, Self.holeFeedback)
                 .sensoryFeedback(.selection, trigger: valueChanges)
         }
     }
@@ -109,8 +91,7 @@ struct ShootTab: View {
     private var following: some View {
         page
             .onChange(of: storedCaliber) { caliberChoice = nil }
-            .onChange(of: card) { keepLinked() }
-            .onChange(of: caliber) { keepLinked() }
+            .onChange(of: caliber) { card.caliberChanged(to: caliber, in: context) }
             .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
             .onChange(of: pickedItem) { pick() }
     }
@@ -135,7 +116,7 @@ struct ShootTab: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
-            ShootBar(count: card.count, tracking: tracking, hasCamera: Camera.isAvailable, undo: undo, watch: watch,
+            ShootBar(count: card.holes.count, tracking: tracking, hasCamera: Camera.isAvailable, undo: undo, watch: watch,
                      choosePhoto: { choose(.movie, files: false) }, chooseFile: { choose(.movie, files: true) })
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -151,12 +132,12 @@ struct ShootTab: View {
             // Locked while a hole is checked: the check would change under the finger.
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Ny tavla", systemImage: "plus.rectangle", action: newBoard)
-                    .disabled(card.isEmpty || selected != nil)
+                    .disabled(card.holes.isEmpty || selected != nil)
             }
         }
         .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-            if let selected, card.indices.contains(selected) {
-                HoleCheck(number: selected + 1, shot: card[selected].shot, caliber: caliber) { remove(card[selected].id) }
+            if let selected, card.holes.indices.contains(selected) {
+                HoleCheck(number: selected + 1, shot: card.holes[selected].shot, caliber: caliber) { remove(card.holes[selected].id) }
                     .presentationDetents([.medium, .large])
                     // The board stays in reach above: move the hole and watch the check change.
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -170,10 +151,10 @@ struct ShootTab: View {
             ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
                 .padding(.horizontal, 16)
         } else {
-            BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
+            BoardView(sheet: sheet, holes: boardHoles, ids: card.holes.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
                       onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
                 .overlay(alignment: .bottom) {
-                    if card.isEmpty {
+                    if card.holes.isEmpty {
                         // The board's own hint says the same to VoiceOver.
                         Text("Tryck där ett hål sitter.")
                             .font(.footnote.weight(.medium))
@@ -205,7 +186,7 @@ struct ShootTab: View {
 
     /// Whether this card is saved, and in which session.
     @ViewBuilder private var saved: some View {
-        if let linked, let session = linked.session {
+        if let linked = card.linked, let session = linked.session {
             Label("Sparas som serie \(linked.number) i sessionen \(session.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
                   systemImage: "checkmark.circle")
                 .font(.footnote)
@@ -268,7 +249,7 @@ struct ShootTab: View {
     }
 
     private var boardHoles: [BoardHole] {
-        card.map { BoardHole(centre: $0.shot.point, caliber: caliber, variant: ($0.id + firstShape) % BoardAssets.variants) }
+        card.holes.map { BoardHole(centre: $0.shot.point, caliber: caliber, variant: ($0.id + firstShape) % BoardAssets.variants) }
     }
 
     /// The one mark on the board: a ring round the hole being checked. Values and flags are
@@ -297,114 +278,65 @@ struct ShootTab: View {
     }
 
     private func add(_ shot: Shot, origin: ShotOrigin) {
-        guard card.count < Target.shotsPerSeries else { return }
-        card.append(CardShot(id: nextID, shot: shot, origin: origin))
-        nextID += 1
-        live = card.count - 1
+        guard card.add(shot, origin: origin, caliber: caliber, in: context) != nil else { return }
+        live = card.holes.count - 1
         selected = nil
     }
 
     /// A hole dragged to `point`: placed by hand now, so its position is exact.
     private func move(_ id: Int, to point: Point) {
-        guard let index = card.firstIndex(where: { $0.id == id }) else { return }
-        let before = card[index].shot.scored(caliber: caliber).value
-        card[index].shot = Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10)
-        card[index].origin = .tapped
-        if card[index].shot.scored(caliber: caliber).value != before { valueChanges += 1 }
+        guard let hole = card.holes.first(where: { $0.id == id }) else { return }
+        let moved = Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10)
+        card.move(id, to: moved, caliber: caliber, in: context)
+        if moved.scored(caliber: caliber).value != hole.shot.scored(caliber: caliber).value { valueChanges += 1 }
     }
 
     private func remove(_ id: Int) {
-        guard let index = card.firstIndex(where: { $0.id == id }) else { return }
-        card.remove(at: index)
+        card.remove(id, caliber: caliber, in: context)
         selected = nil
         live = nil
     }
 
     private func undo() {
-        if let last = card.last { remove(last.id) }
+        if let last = card.holes.last { remove(last.id) }
     }
 
     private func newBoard() {
-        card = []
+        card.clear()
         selected = nil
         live = nil
-        linked = nil
-        linkedShots = [:]
         firstShape = Int.random(in: 0..<BoardAssets.variants)
     }
 
     /// A reviewed photo's holes replace the card, at its calibre, linked to the series they
-    /// are saved as (its holes in the same order).
+    /// are saved as.
     private func place(_ holes: [Shot], caliber: Caliber, series: Series?) {
         newBoard()
-        card = holes.enumerated().map { CardShot(id: nextID + $0.offset, shot: $0.element, origin: .photo) }
-        nextID += holes.count
+        card.place(holes, series: series)
         caliberChoice = caliber
-        if let series, series.holes.count == card.count {
-            linked = series
-            linkedShots = Dictionary(uniqueKeysWithValues: zip(card.map(\.id), series.holes))
-        }
     }
 
     /// Reads a recording (the app's own copy) for its shots.
     private func follow(_ url: URL) {
-        trackedSeries = nil
-        trackedSession = nil
+        card.startFollowing()
         tracking.read(url, caliber: caliber)
     }
 
     private func watch() {
-        trackedSeries = nil
-        trackedSession = nil
+        card.startFollowing()
         Task { await tracking.watch(caliber: caliber) }
     }
 
-    /// The followed shots after the first `old` go on the card as they come; each series of
-    /// five starts a fresh card at the tracked calibre, saved as the next series of one
-    /// session, dated when its first shot was fired. The series then follows the card.
+    /// The followed shots after the first `old` go on the card as they come, each series of
+    /// five on a fresh card at the tracked calibre.
     private func receiveTracked(after old: Int) {
         let origin: ShotOrigin = tracking.source == .camera ? .camera : .recording
-        for shot in tracking.shots.dropFirst(old) {
-            if shot.series != trackedSeries {
-                newBoard()
-                trackedSeries = shot.series
-                caliberChoice = Caliber(diameter: tracking.caliber)
-            }
-            add(shot.shot, origin: origin)
-            if linked == nil {
-                if trackedSession == nil {
-                    let session = Session(date: tracking.date(of: shot), caliber: tracking.caliber)
-                    context.insert(session)
-                    trackedSession = session
-                }
-                linked = trackedSession?.addSeries()
-            }
+        if card.receive(tracking.shots.dropFirst(old), origin: origin, caliber: tracking.caliber, dated: tracking.date(of:), in: context) {
+            selected = nil
+            firstShape = Int.random(in: 0..<BoardAssets.variants)
+            caliberChoice = Caliber(diameter: tracking.caliber)
         }
-    }
-
-    /// The saved series this card is follows its holes and calibre: a hole that came in is
-    /// added, one tapped in is kept as a missed hole, and a move or a removal is kept as an
-    /// edit with where the hole was.
-    private func keepLinked() {
-        guard let linked else { return }
-        let now = Date.now
-        for item in card {
-            if let stored = linkedShots[item.id] {
-                stored.move(to: item.shot, at: now)
-            } else {
-                linkedShots[item.id] = item.origin == .tapped ? linked.addMissed(item.shot, at: now) : linked.add(item.shot, origin: item.origin)
-            }
-        }
-        let kept = Set(card.map(\.id))
-        for (id, stored) in linkedShots where !kept.contains(id) {
-            stored.remove(at: now)
-            linkedShots[id] = nil
-        }
-        linked.session?.caliber = caliber
-        context.saveNow()
-        if card.isEmpty {
-            self.linked = nil
-        }
+        live = card.holes.isEmpty ? nil : card.holes.count - 1
     }
 
 }

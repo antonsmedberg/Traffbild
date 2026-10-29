@@ -1,0 +1,50 @@
+// The card on the board and the series it is saved as, driven as Skjut drives it, against
+// an in-memory store.
+
+import Foundation
+import SwiftData
+import Testing
+import TraffbildCore
+@testable import Traffbild
+
+@MainActor
+@Suite("The card and its saved series")
+struct BoardCardTests {
+    /// A store in memory; the container is kept, since a context outlives it only to crash.
+    private let container = SessionStore.inMemory()
+    private var context: ModelContext { container.mainContext }
+
+    /// A photo's three holes saved as a session of one series, and a card placed from it.
+    private func placedPhoto() -> (card: BoardCard, series: Series) {
+        let session = Session(date: .now, caliber: 5.6)
+        context.insert(session)
+        let series = session.addSeries()
+        let holes = [Shot(x: 10, y: 20, sd: 0.3), Shot(x: -30, y: 4, sd: 0.4), Shot(x: 55, y: -12, sd: 0.3)]
+        for hole in holes { series.add(hole, origin: .photo) }
+        context.saveNow()
+        let card = BoardCard()
+        card.place(holes, series: series)
+        return (card, series)
+    }
+
+    /// The `number`th shot a tracker found (1 for the first), at `x` mm right of the centre.
+    private func followed(_ number: Int, x: Double) -> TrackedShot {
+        TrackedShot(number: number, fit: HoleFit(x: x, y: 0, sd: 0.3, fitted: Point(x: x, y: 0), correction: 0, method: .fit, score: 1),
+                    appeared: Double(number), confirmed: Double(number) + 0.5)
+    }
+
+    private func edits() throws -> [ShotEdit] {
+        try context.fetch(FetchDescriptor<ShotEdit>())
+    }
+
+    @Test("a placed photo's card keeps its series in step: a hole taken away stays removed, one tapped in is a missed one")
+    func placedPhotoKeepsItsSeries() throws {
+        let (card, series) = placedPhoto()
+        card.remove(card.holes[1].id, caliber: 5.6, in: context)
+        card.add(Shot(x: 0, y: -40), origin: .tapped, caliber: 5.6, in: context)
+        #expect(series.holes.map(\.shot.x) == [10, 55, 0])
+        #expect(series.shots.filter(\.removed).map(\.shot.x) == [-30])
+        #expect(try edits().count == 2)
+        #expect(!context.hasChanges, "saved")
+    }
+}
