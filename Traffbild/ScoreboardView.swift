@@ -58,9 +58,9 @@ struct ScoreboardView: View {
                         .font(.display(.title2))
                         .foregroundStyle(Palette.accentText)
                 }
-                if let last, last.doubtful {
-                    Text(verbatim: "?")
-                        .font(.display(.title2))
+                if let last, last.checkWithGauge {
+                    Image(systemName: "flag.fill")
+                        .font(.title3)
                         .foregroundStyle(Palette.accentText)
                 }
             }
@@ -71,7 +71,7 @@ struct ScoreboardView: View {
     private var spoken: String {
         var parts: [String] = []
         if let last {
-            parts.append("Senaste \(last.value)" + (last.innerTen ? ", inre tia" : "") + (last.doubtful ? ", osäker" : ""))
+            parts.append("Senaste \(last.value)" + (last.innerTen ? ", inre tia" : "") + (last.checkWithGauge ? ", kontrollera med mall" : ""))
         } else {
             parts.append("Inga skott än")
         }
@@ -102,9 +102,9 @@ private struct ScoreFigure: View {
 
 #Preview("Resultattavla") {
     VStack(spacing: Space.two) {
-        ScoreboardView(last: StripCell(value: 9, innerTen: false, doubtful: false), seriesTotal: 27, seriesShots: 3, seriesLength: 5,
+        ScoreboardView(last: StripCell(value: 9, innerTen: false, checkWithGauge: false), seriesTotal: 27, seriesShots: 3, seriesLength: 5,
                        sessionTotal: 182, innerTens: 3)
-        ScoreboardView(last: StripCell(value: 10, innerTen: true, doubtful: true), seriesTotal: 46, seriesShots: 5, seriesLength: 5,
+        ScoreboardView(last: StripCell(value: 10, innerTen: true, checkWithGauge: true), seriesTotal: 46, seriesShots: 5, seriesLength: 5,
                        innerTens: 2)
         ScoreboardView(last: nil, seriesTotal: 0, seriesShots: 0, seriesLength: 10, innerTens: 0)
     }
@@ -113,7 +113,7 @@ private struct ScoreFigure: View {
 }
 
 #Preview("Resultattavla, mörk och största text") {
-    ScoreboardView(last: StripCell(value: 9, innerTen: false, doubtful: false), seriesTotal: 27, seriesShots: 3, seriesLength: 5,
+    ScoreboardView(last: StripCell(value: 9, innerTen: false, checkWithGauge: false), seriesTotal: 27, seriesShots: 3, seriesLength: 5,
                    sessionTotal: 182, innerTens: 3)
         .padding()
         .background(Palette.ground)

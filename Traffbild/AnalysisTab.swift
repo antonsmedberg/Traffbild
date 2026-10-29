@@ -77,7 +77,8 @@ struct AnalysisTab: View {
 struct GroupReading {
     let series: [[Point]]
     let caliber: Double
-    /// The holes with their measured sd, so doubtful values are marked as on the strip.
+    /// The holes with their measured sd, so the ones to check with the gauge are flagged as on
+    /// the strip.
     let holes: [Shot]
     let points: [Point]
     let stats: GroupStats
@@ -117,7 +118,7 @@ struct GroupReading {
     /// Half the shots of a round normal group lie within sqrt(2 ln 2) sigma of its centre.
     var halfWithin: Double? { spread.map { (2 * log(2.0)).squareRoot() * $0.sigma } }
 
-    var doubtfulCount: Int { holes.filter { $0.score(caliber: caliber).doubtful }.count }
+    var flaggedCount: Int { holes.filter { $0.scored(caliber: caliber).checkWithGauge }.count }
 
     /// Why the low shots get no verdict.
     var leanMissing: LocalizedStringKey {
@@ -234,7 +235,7 @@ private struct DetailsDrawer: View {
             List {
                 Section("Gruppen") {
                     DetailRow(label: "Skott", value: "\(reading.points.count)")
-                    DetailRow(label: "Osäkra valörer", value: "\(reading.doubtfulCount)")
+                    DetailRow(label: "Kontrollera med mall", value: "\(reading.flaggedCount)")
                     if let sigma = reading.spread {
                         DetailRow(label: "Spridning", value: "\(mm(sigma.sigma)) (95 %: \(mm(sigma.low, digits: 0))–\(mm(sigma.high, digits: 0)))")
                     }

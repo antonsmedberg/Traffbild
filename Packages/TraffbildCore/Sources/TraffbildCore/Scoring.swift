@@ -100,6 +100,45 @@ public func scoreShot(_ shot: Point, caliber: Double) -> ShotScore {
     return ShotScore(value: scoreValue(micrometresPastGauge: x), innerTen: x <= micrometres(Target.innerTen))
 }
 
+/// A hole as the score sheet reads it (docs/MVP.md): its value and inner ten, whether to
+/// check it with a gauge, and the training decimal.
+public struct HoleScore: Sendable, Hashable {
+    public var value: Int
+    public var innerTen: Bool
+    /// The gauge's edge within 150 µm of a ring's edge, or within twice the hole's measured
+    /// uncertainty: "Kontrollera med mall".
+    public var checkWithGauge: Bool
+    /// 11 - (d - r_g)/25 mm, to a tenth and at most 10,9: a training value, not an ISSF score.
+    public var decimal: Double
+
+    public init(value: Int, innerTen: Bool, checkWithGauge: Bool, decimal: Double) {
+        self.value = value
+        self.innerTen = innerTen
+        self.checkWithGauge = checkWithGauge
+        self.decimal = decimal
+    }
+}
+
+/// Within this many micrometres of a ring's edge a hole is checked with the gauge.
+public let gaugeCheckMicrometres = 150
+
+/// A hole scored in whole micrometres, with its gauge check and its training decimal.
+public func scoreHole(_ shot: Shot, caliber: Double) -> HoleScore {
+    let x = micrometresPastGauge(shot.point, caliber: caliber)
+    let toEdge = (1...10).map { abs(x - $0 * 25_000) }.min() ?? .max
+    let check = toEdge <= gaugeCheckMicrometres || toEdge <= micrometres(2 * shot.sd)
+    let tenths = min(109, max(0, (275_000 - x) / 2_500))
+    return HoleScore(value: scoreValue(micrometresPastGauge: x), innerTen: x <= micrometres(Target.innerTen), checkWithGauge: check,
+                     decimal: Double(tenths) / 10)
+}
+
+public extension Shot {
+    /// This hole scored, with its gauge check and its training decimal.
+    func scored(caliber: Double) -> HoleScore {
+        scoreHole(self, caliber: caliber)
+    }
+}
+
 /// How close a hole sits to the scoring lines (SPEC "Score check").
 public struct EdgeMargins: Sendable, Hashable {
     public var value: Int

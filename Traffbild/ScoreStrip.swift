@@ -5,8 +5,8 @@ import TraffbildCore
 struct StripCell: Hashable {
     var value: Int
     var innerTen: Bool
-    /// Its point value has less than 95 % probability: shown as "10?".
-    var doubtful: Bool
+    /// Within 150 µm of a ring's edge, or twice its uncertainty: "Kontrollera med mall", a flag.
+    var checkWithGauge: Bool
     /// Found in a photo, not yet confirmed.
     var pending = false
 }
@@ -14,14 +14,14 @@ struct StripCell: Hashable {
 extension [Shot] {
     func cells(caliber: Double) -> [StripCell] {
         map { shot in
-            let score = shot.score(caliber: caliber)
-            return StripCell(value: score.value, innerTen: score.innerTen, doubtful: score.doubtful)
+            let score = shot.scored(caliber: caliber)
+            return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge)
         }
     }
 }
 
-/// The score sheet strip: a box per shot (at least five) and the total, with "?" where a
-/// value is in doubt and a red x for an inner ten.
+/// The score sheet strip: a box per shot (at least five) and the total, with a flag where a
+/// hole is to be checked with the gauge and an x for an inner ten.
 struct ScoreStrip: View {
     let cells: [StripCell]
     var slots = Target.shotsPerSeries
@@ -35,7 +35,7 @@ struct ScoreStrip: View {
             ForEach(0..<count, id: \.self) { index in
                 StripBox(number: index + 1, cell: index < cells.count ? cells[index] : nil)
             }
-            StripTotal(total: cells.isEmpty ? nil : total, innerTens: innerTens, doubtful: cells.contains(where: \.doubtful))
+            StripTotal(total: cells.isEmpty ? nil : total, innerTens: innerTens)
         }
         // On the score sheet's own colour, wherever it stands: the small box numbers keep their
         // contrast on the ground too.
@@ -47,13 +47,13 @@ struct ScoreStrip: View {
         .accessibilityValue(spoken)
     }
 
-    /// "10 inre tia, 9 osäker, 8; summa 27": the strip read aloud in one go.
+    /// "10 inre tia, 9 kontrollera med mall, 8; summa 27": the strip read aloud in one go.
     private var spoken: String {
         guard !cells.isEmpty else { return "Inga skott" }
         let shots = cells.map { cell in
             var words = ["\(cell.value)"]
             if cell.innerTen { words.append("inre tia") }
-            if cell.doubtful { words.append("osäker") }
+            if cell.checkWithGauge { words.append("kontrollera med mall") }
             if cell.pending { words.append("inte bekräftat") }
             return words.joined(separator: " ")
         }
@@ -127,18 +127,24 @@ private struct StripBox: View {
             Text("\(number)")
                 .font(.caption2)
                 .foregroundStyle(Palette.muted)
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(cell.map { "\($0.value)" } ?? "–")
-                if let cell, cell.doubtful { Text(verbatim: "?") }
-            }
-            .font(.display(.title3))
-            .foregroundStyle(cell == nil ? Palette.line : Palette.foreground)
+            Text(cell.map { "\($0.value)" } ?? "–")
+                .font(.display(.title3))
+                .foregroundStyle(cell == nil ? Palette.line : Palette.foreground)
         }
         .padding(.vertical, Space.half)
         .padding(.horizontal, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // In the corner, as a scorer marks it: it takes no width, so it never pushes the
+        // In the corners, as a scorer marks them: they take no width, so they never push the
         // strip onto two rows.
+        .overlay(alignment: .topLeading) {
+            if let cell, cell.checkWithGauge {
+                Image(systemName: "flag.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Palette.accentText)
+                    .padding(.top, 3)
+                    .padding(.leading, 4)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if let cell, cell.innerTen {
                 Text(verbatim: "x")
@@ -156,14 +162,13 @@ private struct StripBox: View {
 private struct StripTotal: View {
     let total: Int?
     let innerTens: Int
-    let doubtful: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             Text("Summa")
                 .font(.caption2)
                 .opacity(0.8)
-            Text(total.map { "\($0)\(doubtful ? "?" : "")" } ?? "–")
+            Text(total.map { "\($0)" } ?? "–")
                 .font(.display(.title3))
         }
         .padding(.vertical, Space.half)
@@ -199,8 +204,8 @@ struct VerdictPill: View {
 
 #Preview("Strip") {
     VStack(spacing: 16) {
-        ScoreStrip(cells: [StripCell(value: 10, innerTen: true, doubtful: false), StripCell(value: 9, innerTen: false, doubtful: true),
-                           StripCell(value: 8, innerTen: false, doubtful: false)])
+        ScoreStrip(cells: [StripCell(value: 10, innerTen: true, checkWithGauge: false), StripCell(value: 9, innerTen: false, checkWithGauge: true),
+                           StripCell(value: 8, innerTen: false, checkWithGauge: false)])
         ScoreStrip(cells: [])
         HStack { ForEach(Verdict.allCases, id: \.self) { VerdictPill(verdict: $0) } }
     }
@@ -210,10 +215,10 @@ struct VerdictPill: View {
 
 #Preview("Ruta och summa") {
     HStack(spacing: 0) {
-        StripBox(number: 1, cell: StripCell(value: 10, innerTen: true, doubtful: true))
-        StripBox(number: 2, cell: StripCell(value: 9, innerTen: false, doubtful: false, pending: true))
+        StripBox(number: 1, cell: StripCell(value: 10, innerTen: true, checkWithGauge: true))
+        StripBox(number: 2, cell: StripCell(value: 9, innerTen: false, checkWithGauge: false, pending: true))
         StripBox(number: 3, cell: nil)
-        StripTotal(total: 19, innerTens: 1, doubtful: true)
+        StripTotal(total: 19, innerTens: 1)
     }
     .padding()
 }

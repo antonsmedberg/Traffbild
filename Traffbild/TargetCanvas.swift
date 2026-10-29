@@ -20,7 +20,8 @@ struct HoleMark: Hashable, Identifiable {
     var diameter: Double
     /// Scoring gauge diameter, mm.
     var gauge: Double
-    var doubtful: Bool
+    /// To be checked with the gauge: its rim dashed in the accent.
+    var checkWithGauge: Bool
     var emphasis = Emphasis.none
 }
 
@@ -29,7 +30,7 @@ extension [Shot] {
     func marks(caliber: Double, live: Int? = nil, selected: Int? = nil, numbered: Bool = true) -> [HoleMark] {
         enumerated().map { index, shot in
             HoleMark(id: index, point: shot.point, number: numbered ? index + 1 : nil, diameter: caliber, gauge: gauge(for: caliber),
-                     doubtful: shot.score(caliber: caliber).doubtful,
+                     checkWithGauge: shot.scored(caliber: caliber).checkWithGauge,
                      emphasis: index == selected ? .selected : index == live ? .live : .none)
         }
     }
@@ -240,8 +241,8 @@ enum HolePainter {
             let c = CGPoint(x: hole.point.x, y: -hole.point.y)
             mm.fill(TargetPrint.circle(hole.diameter / 2, at: c), with: .color(Ink.hole.opacity(0.92)))
             let rim = TargetPrint.circle(hole.gauge / 2, at: c)
-            if hole.doubtful {
-                mm.stroke(rim, with: .color(Ink.doubt), style: StrokeStyle(lineWidth: max(0.7, 1.4 * point), dash: [1.2, 0.8]))
+            if hole.checkWithGauge {
+                mm.stroke(rim, with: .color(Palette.accent), style: StrokeStyle(lineWidth: max(0.7, 1.4 * point), dash: [1.2, 0.8]))
             } else {
                 mm.stroke(rim, with: .color(Ink.holeEdge), lineWidth: max(0.45, 1 * point))
             }
@@ -257,7 +258,7 @@ enum HolePainter {
     static func label(_ holes: [HoleMark], in context: inout GraphicsContext, geometry: TargetGeometry) {
         for hole in holes {
             guard let number = hole.number else { continue }
-            let text = context.resolve(Text(verbatim: "\(number)").font(.caption2.weight(.bold)).foregroundStyle(hole.doubtful ? Ink.doubt : .white))
+            let text = context.resolve(Text(verbatim: "\(number)").font(.caption2.weight(.bold)).foregroundStyle(.white))
             let size = text.measure(in: CGSize(width: 200, height: 100))
             let c = geometry.point(hole.point)
             let r = hole.gauge / 2 * geometry.scale

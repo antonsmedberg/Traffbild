@@ -231,12 +231,12 @@ struct ShootTab: View {
         return BoardHighlight(centre: shots[selected].point, gauge: gauge(for: caliber) / 2)
     }
 
-    /// "3 skott. 1: 9 kl 2. 2: 10? kl 11.30. …"
+    /// "3 skott. 1: 9 kl 2. 2: 10, kontrollera med mall, kl 11.30. …"
     private var spokenBoard: String {
         guard !shots.isEmpty else { return "Inga skott" }
         let holes = shots.enumerated().map { index, shot in
-            let score = shot.score(caliber: caliber)
-            return "\(index + 1): \(score.value)\(score.doubtful ? ", osäker" : "") kl \(clockReading(clockAngle(shot.point)))"
+            let score = shot.scored(caliber: caliber)
+            return "\(index + 1): \(score.value)\(score.checkWithGauge ? ", kontrollera med mall," : "") kl \(clockReading(clockAngle(shot.point)))"
         }
         return "\(shots.count) skott. " + holes.joined(separator: ". ")
     }
@@ -260,10 +260,10 @@ struct ShootTab: View {
     /// A hole dragged to `point`: placed by hand now, so its position is exact.
     private func move(_ id: Int, to point: Point) {
         guard let index = card.firstIndex(where: { $0.id == id }) else { return }
-        let before = card[index].shot.score(caliber: caliber).value
+        let before = card[index].shot.scored(caliber: caliber).value
         card[index].shot = Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10)
         card[index].origin = .tapped
-        if card[index].shot.score(caliber: caliber).value != before { valueChanges += 1 }
+        if card[index].shot.scored(caliber: caliber).value != before { valueChanges += 1 }
     }
 
     private func remove(_ id: Int) {

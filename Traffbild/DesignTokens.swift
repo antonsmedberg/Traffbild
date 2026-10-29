@@ -55,7 +55,6 @@ enum Ink {
     static let card = Color(hex: 0xEED3A2)
     static let hole = Color(hex: 0xF4F1EA)
     static let holeEdge = Color(hex: 0x121110)
-    static let doubt = Color(hex: 0xF2A93B)
     static let centre = Color(hex: 0xE8590C)
     static let region = Color(hex: 0x3B82C4)
 }

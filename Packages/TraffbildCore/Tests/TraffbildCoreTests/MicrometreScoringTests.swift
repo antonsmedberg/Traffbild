@@ -65,4 +65,30 @@ struct MicrometreScoringTests {
             }
         }
     }
+
+    @Test("a hole is checked with the gauge within 150 µm of a ring's edge, or within twice its uncertainty",
+          arguments: [(5.6, 2_800), (9.0, 4_825)])
+    func checkWithGauge(calibre: (caliber: Double, gauge: Int)) {
+        let (caliber, gauge) = calibre
+        func check(_ past: Int, sd: Double = 0) -> Bool {
+            Shot(hole(at: past + gauge, degrees: 120), sd: sd).scored(caliber: caliber).checkWithGauge
+        }
+        for edge in stride(from: 25_000, through: 250_000, by: 25_000) {
+            #expect(check(edge) && check(edge - 150) && check(edge + 150), "within 150 µm of the edge at \(edge)")
+            #expect(!check(edge - 151) && !check(edge + 151), "151 µm from the edge at \(edge)")
+            #expect(check(edge + 200, sd: 0.1) && !check(edge + 201, sd: 0.1), "twice a 0,1 mm uncertainty")
+        }
+        #expect(!check(12_500), "the inner ten's edge is not a ring edge")
+        #expect(!check(0) && !check(-2_000))
+    }
+
+    @Test("the training decimal: 10,9 at the most, 10,0 with the gauge on the 10 line, a tenth less per 2,5 mm")
+    func trainingDecimal() {
+        let table = [(-5_000, 10.9), (0, 10.9), (2_500, 10.9), (2_501, 10.8), (25_000, 10.0), (25_001, 9.9), (50_000, 9.0),
+                     (250_000, 1.0), (272_500, 0.1), (275_000, 0.0), (300_000, 0.0)]
+        for (past, decimal) in table {
+            let shot = Shot(hole(at: past + 2_800, degrees: 75))
+            #expect(shot.scored(caliber: 5.6).decimal == decimal, "x = \(past) µm")
+        }
+    }
 }

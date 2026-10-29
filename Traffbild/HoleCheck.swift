@@ -3,7 +3,7 @@ import TraffbildCore
 
 /// Kontrollera: one hole checked against the nearest scoring line, flat and exact, the way
 /// a scorer puts the gauge in: the hole, the gauge round it, the line, how far apart they
-/// are and the value with its chance.
+/// are, the value, and a flag when it is close enough that a real gauge should settle it.
 struct HoleCheck: View {
     let number: Int
     let shot: Shot
@@ -13,7 +13,7 @@ struct HoleCheck: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var margins: EdgeMargins { edgeMargins(shot.point, caliber: caliber) }
-    private var score: MeasuredScore { shot.score(caliber: caliber) }
+    private var score: HoleScore { shot.scored(caliber: caliber) }
 
     var body: some View {
         ScrollView {
@@ -29,6 +29,11 @@ struct HoleCheck: View {
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 figureLayout { figures }
+                if score.checkWithGauge {
+                    Label("Kontrollera med mall", systemImage: "flag.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.accentText)
+                }
                 Text(caption)
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
@@ -65,24 +70,19 @@ struct HoleCheck: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 18))
     }
 
-    /// The value, the margin to its line and how sure the value is.
+    /// The value and the margin to its line.
     @ViewBuilder private var figures: some View {
-        Figure(value: "\(score.value)\(score.doubtful ? "?" : "")", label: "valör")
+        Figure(value: "\(score.value)", label: "valör")
         if let margin = margins.margin {
             Figure(value: millimetres(margin), label: "marginal")
         }
-        if shot.sd > 0 {
-            Figure(value: "\(Int((score.pmf[score.value] * 100).rounded())) %", label: "säkert")
-        }
     }
 
-    /// What the circle is, and the other values a measured hole could have.
+    /// What the circle is, and what to do when the hole is flagged.
     private var caption: String {
         let size = gauge(for: caliber).formatted(.number.precision(.fractionLength(1...2)).locale(Locale(identifier: "sv_SE")))
         let gaugeText = "Ringen runt hålet är mallen, \(size) mm."
-        guard score.doubtful else { return gaugeText }
-        let others = score.alternatives.filter { $0 != score.value }.map { "\($0) (\(Int((score.pmf[$0] * 100).rounded())) %)" }
-        return others.isEmpty ? gaugeText : gaugeText + " Kan också vara " + others.joined(separator: " eller ") + "."
+        return score.checkWithGauge ? gaugeText + " Så nära linjen avgör en riktig mall i hålet på tavlan." : gaugeText
     }
 }
 
@@ -115,7 +115,7 @@ struct LineLoupe: View {
                 mm.stroke(gap, with: .color(Ink.centre), style: StrokeStyle(lineWidth: 2 * point, lineCap: .round))
             }
             HolePainter.draw([HoleMark(id: 0, point: shot.point, number: nil, diameter: caliber, gauge: gauge(for: caliber),
-                                       doubtful: shot.score(caliber: caliber).doubtful)], in: &mm, scale: scale)
+                                       checkWithGauge: shot.scored(caliber: caliber).checkWithGauge)], in: &mm, scale: scale)
         }
     }
 
@@ -169,7 +169,7 @@ struct Figure: View {
     HoleCheck(number: 2, shot: Shot(x: 52.79, y: 0), caliber: 5.6) {}
 }
 
-#Preview("Nära tian, osäker") {
+#Preview("Nära tian, kontrollera med mall") {
     HoleCheck(number: 1, shot: Shot(x: 0.33, y: 27.9, sd: 0.44), caliber: 5.6) {}
 }
 

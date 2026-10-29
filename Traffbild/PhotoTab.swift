@@ -299,8 +299,8 @@ private struct PhotoResult: View {
         }
         VStack(alignment: .leading, spacing: 12) {
             ScoreStrip(cells: numbered.map { hole in
-                let score = hole.fit.shot.score(caliber: session.caliber.diameter)
-                return StripCell(value: score.value, innerTen: score.innerTen, doubtful: score.doubtful, pending: !hole.confirmed)
+                let score = hole.fit.shot.scored(caliber: session.caliber.diameter)
+                return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge, pending: !hole.confirmed)
             })
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
@@ -483,7 +483,8 @@ private struct PhotoCard: View {
 }
 
 /// Markers on a photo: the gauge's outline at the fitted centre (white with a dark halo,
-/// amber dashed when the value is in doubt, blue until confirmed) and a small number.
+/// dashed in the accent when it is to be checked with the gauge, blue until confirmed) and a
+/// small number.
 enum PhotoMarks {
     static func draw(_ holes: [PhotoHole], in context: inout GraphicsContext, geometry: TargetGeometry, caliber: Double, selected: PhotoHole.ID?,
                      moving: PhotoHole.ID?, movingTo: Point?) {
@@ -492,10 +493,10 @@ enum PhotoMarks {
             let at = hole.id == moving ? movingTo ?? hole.fit.fitted : hole.fit.fitted
             let c = geometry.point(at)
             let ring = Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: 2 * radius, height: 2 * radius))
-            let doubtful = hole.fit.shot.score(caliber: caliber).doubtful
+            let flagged = hole.fit.shot.scored(caliber: caliber).checkWithGauge
             context.stroke(ring, with: .color(.black.opacity(0.6)), lineWidth: 3)
-            if doubtful {
-                context.stroke(ring, with: .color(Ink.doubt), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+            if flagged {
+                context.stroke(ring, with: .color(Palette.accent), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
             } else {
                 context.stroke(ring, with: .color(hole.confirmed ? .white : Palette.data), lineWidth: 1.5)
             }
@@ -503,7 +504,7 @@ enum PhotoMarks {
                 let outer = Path(ellipseIn: CGRect(x: c.x - radius - 5, y: c.y - radius - 5, width: 2 * radius + 10, height: 2 * radius + 10))
                 context.stroke(outer, with: .color(Ink.region), lineWidth: 2)
             }
-            let text = context.resolve(Text(verbatim: "\(index + 1)").font(.caption2.weight(.bold)).foregroundStyle(doubtful ? Ink.doubt : .white))
+            let text = context.resolve(Text(verbatim: "\(index + 1)").font(.caption2.weight(.bold)).foregroundStyle(.white))
             let size = text.measure(in: CGSize(width: 100, height: 100))
             let box = CGRect(x: c.x + radius * 0.75 + 2, y: c.y - radius * 0.75 - size.height - 2, width: size.width + 6, height: size.height + 2)
             context.fill(Path(roundedRect: box, cornerRadius: 3), with: .color(hole.confirmed ? Ink.holeEdge.opacity(0.85) : Ink.region.opacity(0.9)))
@@ -558,14 +559,19 @@ private struct HoleInspector: View {
     let remove: () -> Void
 
     var body: some View {
-        let score = hole.fit.shot.score(caliber: caliber)
+        let score = hole.fit.shot.scored(caliber: caliber)
         HStack(alignment: .top, spacing: 12) {
             Loupe(card: card, frameMM: frameMM, centre: hole.fit.fitted, caliber: caliber)
                 .frame(width: 104, height: 104)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Hål \(number): \(score.value)\(score.doubtful ? "?" : "")")
+                Text("Hål \(number): \(score.value)")
                     .font(.headline)
-                Text(score.doubtful ? "Osäker: \(alternativesText(score))" : "± \(hole.fit.sd.formatted(.number.precision(.fractionLength(1)))) mm")
+                if score.checkWithGauge {
+                    Label("Kontrollera med mall", systemImage: "flag.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.accentText)
+                }
+                Text("± \(hole.fit.sd.formatted(.number.precision(.fractionLength(1)))) mm")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
                 HStack(spacing: 8) {
@@ -578,10 +584,6 @@ private struct HoleInspector: View {
                 .labelStyle(.titleAndIcon)
             }
         }
-    }
-
-    private func alternativesText(_ score: MeasuredScore) -> String {
-        score.alternatives.map { "\($0) (\(Int((score.pmf[$0] * 100).rounded())) %)" }.joined(separator: " eller ")
     }
 }
 
