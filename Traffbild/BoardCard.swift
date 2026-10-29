@@ -59,9 +59,16 @@ final class BoardCard {
         return (linked.number, session.date)
     }
 
-    /// A hole tapped in or followed, while the card has room for it: the new hole.
+    /// A hole tapped in or followed, while the card has room for it: the new hole. Tapped in
+    /// while following, before the first followed shot, it starts the followed series' card,
+    /// saved as that series' first, missed, hole.
     @discardableResult
     func add(_ shot: Shot, origin: ShotOrigin, caliber: Double, in context: ModelContext) -> CardShot? {
+        if following && !followedCard {
+            clear()
+            followedCard = true
+            linkFollowedSeries(at: .now, caliber: caliber, in: context)
+        }
         guard let hole = append(shot, origin: origin) else { return nil }
         keepLinked(caliber: caliber, in: context)
         return hole
@@ -102,6 +109,9 @@ final class BoardCard {
     /// or of a new one started at `date`. A series started and never shot in is gone on with.
     func beginSeries(caliber: Double, at date: Date, in context: ModelContext) {
         letGoOfDeleted()
+        // A series tapped in ends any following.
+        following = false
+        followedCard = false
         if byHand, let linked, linked.shots.isEmpty { return }
         clear()
         let session = session ?? newSession(at: date, caliber: caliber, in: context)
@@ -177,14 +187,20 @@ final class BoardCard {
             }
             append(shot.shot, origin: origin)
             if linked == nil {
-                let session = session ?? newSession(at: date(shot), caliber: caliber, in: context)
-                linked = session.addSeries()
-                byHand = false
+                linkFollowedSeries(at: date(shot), caliber: caliber, in: context)
             }
             // Saved now, before the next shot can start a fresh card.
             keepLinked(caliber: caliber, in: context)
         }
         return started
+    }
+
+    /// The card saved as the next followed series of the session under way, or of a new one
+    /// started at `date`.
+    private func linkFollowedSeries(at date: Date, caliber: Double, in context: ModelContext) {
+        let session = session ?? newSession(at: date, caliber: caliber, in: context)
+        linked = session.addSeries()
+        byHand = false
     }
 
     private func newSession(at date: Date, caliber: Double, in context: ModelContext) -> Session {

@@ -40,4 +40,15 @@ struct FollowingTests {
         #expect(series.first?.holes[3].origin == .tapped)
         #expect(card.shots.map(\.x) == [10])
     }
+
+    @Test("a hole tapped in before the first followed shot is saved in the series the shots go into")
+    func tapBeforeTheFirstShot() throws {
+        let card = BoardCard()
+        card.startFollowing()
+        card.add(Shot(x: 100, y: 0), origin: .tapped, caliber: 5.6, in: context)
+        receive(1...2, on: card)
+        #expect(card.shots.map(\.x) == [100, 1, 2], "the tapped hole stays on the card")
+        #expect(try stored().map { $0.holes.map(\.shot.x) } == [[100, 1, 2]])
+        #expect(!context.hasChanges, "saved")
+    }
 }
