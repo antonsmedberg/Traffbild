@@ -40,7 +40,7 @@ struct TrackingBar: View {
                 .lineLimit(1)
         }
         .buttonStyle(.glass)
-        .controlSize(.large)
+        .controlSize(.regular)
     }
 
     private var isOver: Bool {
@@ -141,7 +141,7 @@ struct ShotTimeline: View {
                 for shot in shots {
                     let x = min(size.width - 5, max(5, shot.appeared / max(1, span) * size.width))
                     let dot = Path(ellipseIn: CGRect(x: x - 5, y: middle - 5, width: 10, height: 10))
-                    context.fill(dot, with: .color(shot.series.isMultiple(of: 2) ? Palette.data : Palette.fire))
+                    context.fill(dot, with: .color(shot.series.isMultiple(of: 2) ? Palette.data : Palette.accent))
                 }
             }
             .frame(height: 16)

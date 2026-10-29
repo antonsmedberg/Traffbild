@@ -185,7 +185,7 @@ private struct VerdictSheet: View {
                         Text(cause.sv)
                             .font(.subheadline)
                             .padding(.leading, 10)
-                            .overlay(alignment: .leading) { Rectangle().fill(Palette.fire).frame(width: 3) }
+                            .overlay(alignment: .leading) { Rectangle().fill(Palette.accent).frame(width: 3) }
                     }
                 }
             }
@@ -408,7 +408,7 @@ private struct ForecastChart: View {
                 AreaMark(x: .value("Veckor", step.weeks), yStart: .value("Lägst", step.sigmaLow), yEnd: .value("Högst", step.sigmaHigh))
                     .foregroundStyle(Palette.data.opacity(0.18))
                 LineMark(x: .value("Veckor", step.weeks), y: .value("Trend", step.sigma))
-                    .foregroundStyle(Palette.fire)
+                    .foregroundStyle(Palette.accent)
             }
         }
         .chartXAxis {

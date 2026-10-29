@@ -155,7 +155,7 @@ struct Figure: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value)
-                .font(.display(.title))
+                .font(.display(.title2))
                 .monospacedDigit()
             Text(label)
                 .font(.caption)

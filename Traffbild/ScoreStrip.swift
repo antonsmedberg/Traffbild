@@ -134,7 +134,7 @@ private struct StripBox: View {
             if let cell, cell.innerTen {
                 Text(verbatim: "x")
                     .font(.display(.footnote))
-                    .foregroundStyle(Palette.fire)
+                    .foregroundStyle(Palette.accent)
                     .padding(.top, 2)
                     .padding(.trailing, 5)
             }
@@ -169,8 +169,8 @@ private struct StripTotal: View {
                     .padding(.trailing, 5)
             }
         }
-        .foregroundStyle(Palette.primaryForeground)
-        .background(Palette.primaryBackground)
+        .foregroundStyle(Palette.ground)
+        .background(Palette.foreground)
     }
 }
 
@@ -181,7 +181,6 @@ struct VerdictPill: View {
     var body: some View {
         Text(verdict.word)
             .font(.caption.weight(.semibold))
-            .textCase(.uppercase)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .foregroundStyle(verdict.text)

@@ -399,17 +399,16 @@ private struct PhotoBar: View {
                 }
                 Button(action: showOnBoard) {
                     Label("Visa på tavlan", systemImage: "scope")
-                        .font(.display(.title3))
-                        .textCase(.uppercase)
-                        .foregroundStyle(Palette.primaryForeground)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Palette.onAccent)
                         .frame(maxWidth: wide ? .infinity : nil)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(Palette.primaryBackground)
+                .tint(Palette.accent)
                 .disabled(found == 0)
             }
             .buttonStyle(.glass)
-            .controlSize(.large)
+            .controlSize(.regular)
         }
     }
 }
@@ -539,7 +538,7 @@ struct Loupe: View {
                 path.move(to: CGPoint(x: mid.x, y: mid.y - 6))
                 path.addLine(to: CGPoint(x: mid.x, y: mid.y + 6))
             }
-            context.stroke(cross, with: .color(Palette.fire), lineWidth: 1)
+            context.stroke(cross, with: .color(Palette.accent), lineWidth: 1)
         }
         .clipShape(Circle())
         .overlay { Circle().strokeBorder(.white, lineWidth: 2) }

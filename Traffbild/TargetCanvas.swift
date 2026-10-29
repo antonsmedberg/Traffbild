@@ -247,7 +247,7 @@ enum HolePainter {
             }
             switch hole.emphasis {
             case .none: break
-            case .live: mm.stroke(TargetPrint.circle(hole.gauge / 2 + 2, at: c), with: .color(Palette.fire), lineWidth: 1.6 * point)
+            case .live: mm.stroke(TargetPrint.circle(hole.gauge / 2 + 2, at: c), with: .color(Palette.accent), lineWidth: 1.6 * point)
             case .selected: mm.stroke(TargetPrint.circle(hole.gauge / 2 + 2, at: c), with: .color(Ink.region), lineWidth: 2 * point)
             }
         }

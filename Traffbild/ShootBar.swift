@@ -29,7 +29,7 @@ struct ShootBar: View {
                     Spacer(minLength: 0)
                 }
                 .buttonStyle(.glass)
-                .controlSize(.large)
+                .controlSize(.regular)
             }
         }
     }
