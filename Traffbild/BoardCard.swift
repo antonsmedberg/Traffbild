@@ -31,8 +31,8 @@ final class BoardCard {
     @ObservationIgnored private var nextID: Int
     /// The linked series' holes, by the card's hole ids.
     @ObservationIgnored private var linkedShots: [Int: StoredShot] = [:]
-    /// The series of the followed shots the card shows; nil before the first.
-    @ObservationIgnored private var trackedSeries: Int?
+    /// The card holds the followed series under way; not before the first followed shot.
+    @ObservationIgnored private var followedCard = false
     /// Whether followed shots still come onto the card: not once a photo has taken its place.
     @ObservationIgnored private var following = false
     /// The linked series is the shooter's own, tapped in: a hole tapped in is one of its shots,
@@ -116,7 +116,7 @@ final class BoardCard {
         letGoOfDeleted()
         let ended = session
         session = nil
-        trackedSeries = nil
+        followedCard = false
         following = false
         unlink()
         return ended
@@ -148,20 +148,21 @@ final class BoardCard {
 
     /// Following starts: its series go into the session under way, or a new one.
     func startFollowing() {
-        trackedSeries = nil
+        followedCard = false
         following = true
     }
 
     /// Following ends, and so does its session: the next series starts a new one.
     func endFollowing() {
-        trackedSeries = nil
+        followedCard = false
         session = nil
         following = false
     }
 
-    /// Followed shots onto the card as they come; each series (a card's `capacity` of shots)
-    /// starts a fresh card, saved as the next series of one session dated when its first shot
-    /// was fired. True when a fresh card was started.
+    /// Followed shots onto the card as they come, each saved as the next series of one
+    /// session dated when its first shot was fired. The holes on the card decide where a
+    /// series ends, a hole tapped in as missed counting as one of its shots: the first followed
+    /// shot, and the first after a full card, start a fresh card. True when one was started.
     @discardableResult
     func receive(_ followed: some Sequence<TrackedShot>, origin: ShotOrigin, caliber: Double, dated date: (TrackedShot) -> Date,
                  in context: ModelContext) -> Bool {
@@ -169,10 +170,9 @@ final class BoardCard {
         var started = false
         for shot in followed {
             letGoOfDeleted()
-            let series = shot.series(of: capacity)
-            if series != trackedSeries {
+            if !followedCard || isFull {
                 clear()
-                trackedSeries = series
+                followedCard = true
                 started = true
             }
             append(shot.shot, origin: origin)
