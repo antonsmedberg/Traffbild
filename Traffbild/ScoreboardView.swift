@@ -3,7 +3,8 @@ import TraffbildCore
 
 /// The score at a glance: the last shot largest, and beside it the series total, the session
 /// total and the inner tens. Solid, never glass; every number is live text with even digits
-/// that rolls to a new value. At the accessibility text sizes the totals go under the shot.
+/// that rolls to a new value. At the accessibility text sizes the totals go under the shot, one
+/// a row with its label beside it.
 struct ScoreboardView: View {
     /// The last shot; nil before the first.
     let last: StripCell?
@@ -20,15 +21,20 @@ struct ScoreboardView: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.two))
             : AnyLayout(HStackLayout(alignment: .center, spacing: Space.two))
+        // Side by side, each label under its number; at the accessibility sizes one a row with
+        // the label beside its number, so that no word breaks.
+        let inline = typeSize.isAccessibilitySize
+        let figures = inline ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.one))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Space.three))
         layout {
             lastShot
             Spacer(minLength: 0)
-            HStack(alignment: .top, spacing: Space.three) {
-                ScoreFigure(value: "\(seriesTotal)", label: "Serie \(seriesShots)/\(seriesLength)")
+            figures {
+                ScoreFigure(value: "\(seriesTotal)", label: "Serie \(seriesShots)/\(seriesLength)", inline: inline)
                 if let sessionTotal {
-                    ScoreFigure(value: "\(sessionTotal)", label: "Session")
+                    ScoreFigure(value: "\(sessionTotal)", label: "Session", inline: inline)
                 }
-                ScoreFigure(value: "\(innerTens)", label: "Inre tior")
+                ScoreFigure(value: "\(innerTens)", label: "Inre tior", inline: inline)
             }
         }
         .padding(.horizontal, Space.two)
@@ -89,13 +95,16 @@ struct ScoreboardView: View {
     }
 }
 
-/// A total with its label under it, in the scoreboard.
+/// A total with its label under it, in the scoreboard, or beside it (`inline`).
 private struct ScoreFigure: View {
     let value: String
     let label: LocalizedStringKey
+    var inline = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let layout = inline ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.one))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        layout {
             Text(value)
                 .font(.display(.title2))
                 .monospacedDigit()
