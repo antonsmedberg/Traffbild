@@ -127,6 +127,16 @@ struct BoardCardTests {
         #expect(card.holes.count == 3, "the card itself goes on")
     }
 
+    @Test("a session deleted in Sessioner reads as none on the card at once, before anything is written")
+    func deletedSessionReadsAsNone() throws {
+        let card = BoardCard()
+        card.beginSeries(caliber: 5.6, at: .now, in: context)
+        card.add(Shot(x: 1, y: 0), origin: .tapped, caliber: 5.6, in: context)
+        context.delete(try #require(card.session))
+        try context.save()
+        #expect(card.session == nil)
+    }
+
     @Test("a followed session deleted in Sessioner: the next shot is saved in a session of its own")
     func deletedFollowedSession() throws {
         let card = BoardCard()

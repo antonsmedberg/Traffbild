@@ -24,8 +24,13 @@ final class BoardCard {
     private(set) var holes: [CardShot]
     /// The saved series the card is: tapped in, followed, or a reviewed photo's.
     private(set) var linked: Series?
-    /// The session the card's series go into; nil until the first series of one starts.
-    private(set) var session: Session?
+    /// The session the card's series go into, while it still exists: nil until the first
+    /// series of one starts, and once it is deleted in Sessioner, before anything reads it.
+    var session: Session? {
+        guard let openSession, Self.exists(openSession) else { return nil }
+        return openSession
+    }
+    private var openSession: Session?
     /// The holes a card takes: a series' length.
     var capacity = Target.shotsPerSeries
     @ObservationIgnored private var nextID: Int
@@ -132,7 +137,7 @@ final class BoardCard {
     func endSession() -> Session? {
         letGoOfDeleted()
         let ended = session
-        session = nil
+        openSession = nil
         followedCard = false
         following = false
         unlink()
@@ -173,7 +178,7 @@ final class BoardCard {
     /// Following ends, and so does its session: the next series starts a new one.
     func endFollowing() {
         followedCard = false
-        session = nil
+        openSession = nil
         following = false
     }
 
@@ -214,7 +219,7 @@ final class BoardCard {
     private func newSession(at date: Date, caliber: Double, in context: ModelContext) -> Session {
         let session = Session(date: date, caliber: caliber)
         context.insert(session)
-        self.session = session
+        openSession = session
         return session
     }
 
@@ -272,8 +277,8 @@ final class BoardCard {
         for (id, stored) in removed where Self.exists(stored) {
             linkedShots[id] = stored
         }
-        if let session, !Self.exists(session) {
-            self.session = nil
+        if let openSession, !Self.exists(openSession) {
+            self.openSession = nil
         }
         if let linked, !Self.exists(linked) {
             unlink()
@@ -291,8 +296,8 @@ final class BoardCard {
         if let linked, !(Self.exists(linked) && linked.session.map(Self.exists) == true) {
             unlink()
         }
-        if let session, !Self.exists(session) {
-            self.session = nil
+        if let openSession, !Self.exists(openSession) {
+            self.openSession = nil
         }
     }
 
