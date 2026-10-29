@@ -13,7 +13,8 @@ struct SessionDetail: View {
         let holes = series.flatMap { $0.holes.map(\.shot) }
         List {
             Section {
-                TargetCanvas(holes: holes.marks(caliber: session.caliber, numbered: false), centre: stats.mpi, half: 115)
+                TargetCanvas(holes: holes.marks(caliber: session.caliber, numbered: false), centre: stats.mpi,
+                             half: overviewHalf(holes.map(\.point), caliber: session.caliber))
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.card))
                     .listRowInsets(EdgeInsets())

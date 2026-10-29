@@ -63,6 +63,15 @@ public func ringRadius(_ value: Int) -> Double {
     Double(11 - value) * Target.ringStep
 }
 
+/// How many millimetres an overview of a session's holes shows either side of the centre:
+/// the whole 6 ring and its figures with 5 mm round them, and wider when a hole lies further
+/// out, so that every hole shows whole with the same margin.
+public func overviewHalf(_ holes: [Point], caliber: Double) -> Double {
+    let margin = 5.0
+    let farthest = holes.map { max(abs($0.x), abs($0.y)) + caliber / 2 }.max() ?? 0
+    return max(ringRadius(6) + margin, farthest + margin)
+}
+
 /// The diameter a hole is scored with: ISSF scores 25 m centre-fire with a 9.65 mm
 /// measuring edge whatever the calibre (2023 Annex, Paper Target Scoring, 1.4.1), and
 /// .22 with 5.6 mm. Holes are still drawn at the bullet's own diameter.
