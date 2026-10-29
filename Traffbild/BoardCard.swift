@@ -126,9 +126,9 @@ final class BoardCard {
                 }
                 linked = trackedSession?.addSeries()
             }
+            // Saved now, before the next shot can start a fresh card.
+            keepLinked(caliber: caliber, in: context)
         }
-        // As the card's own change did, once the shots are on it.
-        keepLinked(caliber: caliber, in: context)
         return started
     }
 

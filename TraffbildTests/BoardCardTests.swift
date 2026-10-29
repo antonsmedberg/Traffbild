@@ -84,4 +84,20 @@ struct BoardCardTests {
         #expect(photo.holes.count == 3)
         #expect(followedSeries.holes.count == 2)
     }
+
+    @Test("shots that come together across a series' end are all saved: the fifth before the sixth starts a card")
+    func shotsAcrossASeriesEnd() throws {
+        let card = BoardCard()
+        card.startFollowing()
+        for number in 1...4 {
+            card.receive([followed(number, x: Double(number))], origin: .camera, caliber: 5.6, dated: { _ in .now }, in: context)
+        }
+        let first = try #require(card.linked)
+        card.receive([followed(5, x: 5), followed(6, x: 6)], origin: .camera, caliber: 5.6, dated: { _ in .now }, in: context)
+        let second = try #require(card.linked)
+        #expect(first.holes.map(\.shot.x) == [1, 2, 3, 4, 5])
+        #expect(second.holes.map(\.shot.x) == [6])
+        #expect(second.session === first.session && second.number == 2)
+        #expect(!context.hasChanges, "saved")
+    }
 }
