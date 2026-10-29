@@ -6,4 +6,6 @@ enum SettingKey {
     static let caliber = "caliber"
     /// The centre card on the board (`BoardSheet`).
     static let sheet = "sheet"
+    /// Say each new shot aloud (`Bool`, off by default).
+    static let speakScore = "speakScore"
 }

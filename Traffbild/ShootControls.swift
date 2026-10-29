@@ -149,7 +149,8 @@ private struct SeriesCard: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(card.holes.enumerated()), id: \.element.id) { index, hole in
-                    ShotRow(number: index + 1, cell: cell(hole), clock: clockReading(clockAngle(hole.shot.point)))
+                    ShotRow(number: index + 1, cell: cell(hole), clock: clockReading(clockAngle(hole.shot.point)),
+                            spoken: shotSentence(hole.shot, caliber: caliber, number: index + 1, flagged: hole.flagged))
                         .swipeActions {
                             Button("Ta bort", systemImage: "trash", role: .destructive) { remove(hole.id) }
                         }
@@ -167,11 +168,12 @@ private struct SeriesCard: View {
 }
 
 /// One shot in the series card: its number, its value with an x for an inner ten and a flag
-/// to check, and where it sits as a clock.
+/// to check, and where it sits as a clock; to VoiceOver, the shot as a sentence.
 private struct ShotRow: View {
     let number: Int
     let cell: StripCell
     let clock: String
+    let spoken: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -209,7 +211,7 @@ private struct ShotRow: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Skott \(number): \(cell.value)\(cell.innerTen ? ", inre tia" : "")\(cell.checkWithGauge ? ", kontrollera med mall" : ""), klockan \(clock)")
+        .accessibilityLabel(spoken)
     }
 }
 

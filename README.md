@@ -18,7 +18,9 @@ The interface is Swedish.
   a quarter either side). Let go, it springs back straight and keeps its zoom,
   with a light tap of the phone each time it is pushed past a limit; a double tap
   sets it straight and whole. A new hole ripples in where it landed (with Reduce
-  Motion, a ring that stands still and fades). Tap the
+  Motion, a ring that stands still and fades), with a firm tap of the phone for a
+  10 and a soft one for the rest; with "Läs upp skotten" on, it is said aloud
+  ("9, lågt till vänster"), and VoiceOver reads every shot as such a sentence. Tap the
   card to add a hole or check one, hold a hole a moment to lift it and drag it
   where it goes, or take it away in the check. The holes are torn through to the
   hardboard behind; the only mark on the card is a thin ring round the hole being
@@ -50,7 +52,8 @@ The interface is Swedish.
   fitted. "Spara session" saves it as a session dated when it was taken (from its
   EXIF), each change kept beside what was found, and puts its holes on the board;
   the sample's holes only go on the board.
-- **Inställningar**: the calibre and the card on the board.
+- **Inställningar**: the calibre, the card on the board, and whether new shots
+  are read aloud.
 - **Sessioner**: the sessions by week, newest first; a swipe deletes one. A
   session opens on all its holes on one target with the group's centre, each
   series on its score strip, and its numbers: the total, inner tens, holes to

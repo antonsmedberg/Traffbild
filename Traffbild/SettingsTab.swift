@@ -6,6 +6,7 @@ import TraffbildCore
 struct SettingsTab: View {
     @AppStorage(SettingKey.caliber) private var caliber = Caliber.twentyTwo
     @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
+    @AppStorage(SettingKey.speakScore) private var speakScore = false
 
     var body: some View {
         NavigationStack {
@@ -25,6 +26,10 @@ struct SettingsTab: View {
                 } header: {
                     // The system's header grey only nearly passes on this ground.
                     Text("Tavlan").foregroundStyle(Palette.muted)
+                }
+                Section {
+                    Toggle("Läs upp skotten", isOn: $speakScore)
+                    Note("Varje nytt skott sägs högt, till exempel ”9, lågt till vänster”. Med VoiceOver på säger VoiceOver det i stället.")
                 }
                 Section {
                     LabeledContent("Version", value: Self.version)

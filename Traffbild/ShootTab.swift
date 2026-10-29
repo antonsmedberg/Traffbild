@@ -29,6 +29,8 @@ struct ShootTab: View {
     @Environment(\.modelContext) private var context
     @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
+    @AppStorage(SettingKey.speakScore) private var speakScore = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     /// The card, its session and the following: one state machine for every source.
     @State private var recorder: SessionRecorder
     /// Where this card starts in the atlas's torn shapes, so cards differ.
@@ -49,6 +51,7 @@ struct ShootTab: View {
     @State private var captured: Data?
     @State private var review: ReviewRequest?
     @State private var reviewedSample = false
+    @State private var speaker = ShotSpeaker()
 
     init(startShots: [Shot] = [], reviewSample: Bool = false) {
         recorder = SessionRecorder(startShots)
@@ -83,7 +86,7 @@ struct ShootTab: View {
                 }
                 // The camera stops when the tab is left; a recording goes on being read.
                 .onDisappear { if tracking.source == .camera { tracking.stop() } }
-                .sensoryFeedback(trigger: card.holes.count, Self.holeFeedback)
+                .sensoryFeedback(trigger: ticks, HoleFeedback.haptic)
                 .sensoryFeedback(.selection, trigger: valueChanges)
         }
     }
@@ -94,14 +97,27 @@ struct ShootTab: View {
             .onChange(of: storedCaliber) { caliberChoice = nil }
             .onChange(of: caliber) { card.caliberChanged(to: caliber, in: context) }
             .onChange(of: tracking.shots.count) { old, _ in receiveFollowed(after: old) }
+            .onChange(of: ticks) { old, new in say(new.added(since: old)) }
             // A fresh card gets torn shapes of its own.
             .onChange(of: recorder.cardsStarted) { firstShape = Int.random(in: 0..<BoardAssets.variants) }
             .onChange(of: pickedItem) { pick() }
     }
 
-    /// A light tap as a hole goes on the card, a firmer one as one comes off.
-    private static func holeFeedback(_ old: Int, _ new: Int) -> SensoryFeedback? {
-        new > old ? .impact(weight: .light) : .impact(weight: .medium)
+    /// The holes as the feedback sees them: which, and what each scored.
+    private var ticks: [HoleTick] {
+        card.holes.map { HoleTick(id: $0.id, value: $0.shot.scored(caliber: caliber).value) }
+    }
+
+    /// A shot that has just landed, said: to VoiceOver when it runs, otherwise aloud when the
+    /// shooter has asked for it in Inställningar.
+    private func say(_ added: HoleTick?) {
+        guard let added, let hole = card.holes.last, hole.id == added.id else { return }
+        let sentence = shotSentence(hole.shot, caliber: caliber, flagged: hole.flagged)
+        if voiceOver {
+            AccessibilityNotification.Announcement(sentence).post()
+        } else if speakScore {
+            speaker.say(sentence)
+        }
     }
 
     /// The board edge to edge, the scoreboard and the strip under it, the controls on glass at
@@ -280,13 +296,11 @@ struct ShootTab: View {
         return BoardHighlight(centre: shots[selected].point, gauge: gauge(for: caliber) / 2)
     }
 
-    /// "3 skott. 1: 9 kl 2. 2: 10, kontrollera med mall, kl 11.30. …"
+    /// "3 skott. Skott 1, 9, högt till höger. Skott 2, 10, inre tia. …"
     private var spokenBoard: String {
         guard !shots.isEmpty else { return "Inga skott" }
         let holes = card.holes.enumerated().map { index, hole in
-            let score = hole.shot.scored(caliber: caliber)
-            let flag = score.checkWithGauge || hole.flagged ? ", kontrollera med mall," : ""
-            return "\(index + 1): \(score.value)\(flag) kl \(clockReading(clockAngle(hole.shot.point)))"
+            shotSentence(hole.shot, caliber: caliber, number: index + 1, flagged: hole.flagged)
         }
         return "\(shots.count) skott. " + holes.joined(separator: ". ")
     }
