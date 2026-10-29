@@ -40,8 +40,8 @@ struct ScoreStrip: View {
         // On the score sheet's own colour, wherever it stands: the small box numbers keep their
         // contrast on the ground too.
         .background(Palette.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.line, lineWidth: 1) }
+        .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+        .overlay { RoundedRectangle(cornerRadius: Radius.small).strokeBorder(Palette.line, lineWidth: 1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Poäng")
         .accessibilityValue(spoken)
@@ -61,9 +61,10 @@ struct ScoreStrip: View {
     }
 }
 
-/// The strip's boxes in one row, the total a little wider; when a box's text outgrows its
-/// share (the largest text sizes), three boxes to a row and the total on a row of its own.
-/// The views stay the same either way: only their places change.
+/// The strip's boxes in one row, the total a little wider and never narrower than it needs;
+/// when a box's text outgrows its share (the largest text sizes), the boxes in two rows (3 and 2
+/// of five, 5 and 5 of ten) and the total on a row of its own. The views stay the same either
+/// way: only their places change.
 struct StripLayout: Layout {
     private static let totalWeight = 1.35
 
@@ -89,14 +90,22 @@ struct StripLayout: Layout {
         guard last >= 0 else { return [] }
         func row(_ indices: [Int]) -> (indices: [Int], widths: [Double], height: Double) {
             let weights = indices.map { $0 == last ? Self.totalWeight : 1 }
-            let widths = weights.map { width * $0 / weights.reduce(0, +) }
+            var widths = weights.map { width * $0 / weights.reduce(0, +) }
+            // The total is never squeezed below what it needs ("Summa" beside ten boxes): the
+            // boxes share what is left.
+            if let at = indices.firstIndex(of: last), indices.count > 1 {
+                let total = min(width, max(widths[at], subviews[last].sizeThatFits(.unspecified).width))
+                let box = (width - total) / Double(indices.count - 1)
+                widths = indices.map { $0 == last ? total : box }
+            }
             let height = zip(indices, widths).map { subviews[$0].sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
             return (indices, widths, height)
         }
         let single = row(Array(0...last))
         let fits = zip(single.indices, single.widths).allSatisfy { subviews[$0].sizeThatFits(.unspecified).width <= $1 }
         guard !fits else { return [single] }
-        return stride(from: 0, to: last, by: 3).map { row(Array($0..<min($0 + 3, last))) } + [row([last])]
+        let perRow = (last + 1) / 2
+        return stride(from: 0, to: last, by: perRow).map { row(Array($0..<min($0 + perRow, last))) } + [row([last])]
     }
 }
 
@@ -122,10 +131,10 @@ private struct StripBox: View {
                 Text(cell.map { "\($0.value)" } ?? "–")
                 if let cell, cell.doubtful { Text(verbatim: "?") }
             }
-            .font(.display(.title))
+            .font(.display(.title3))
             .foregroundStyle(cell == nil ? Palette.line : Palette.foreground)
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, Space.half)
         .padding(.horizontal, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // In the corner, as a scorer marks it: it takes no width, so it never pushes the
@@ -155,9 +164,9 @@ private struct StripTotal: View {
                 .font(.caption2)
                 .opacity(0.8)
             Text(total.map { "\($0)\(doubtful ? "?" : "")" } ?? "–")
-                .font(.display(.title))
+                .font(.display(.title3))
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, Space.half)
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The inner tens in the corner, like each box's x: they never widen the total.

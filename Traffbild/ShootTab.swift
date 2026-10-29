@@ -171,8 +171,11 @@ struct ShootTab: View {
 
     /// Under the board: the strip, the followed shots, what the group says, and the series saved.
     private var details: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ScoreStrip(cells: shots.cells(caliber: caliber))
+        VStack(alignment: .leading, spacing: Space.one) {
+            let cells = shots.cells(caliber: caliber)
+            ScoreboardView(last: cells.last, seriesTotal: cells.reduce(0) { $0 + $1.value }, seriesShots: cells.count,
+                           seriesLength: Target.shotsPerSeries, innerTens: cells.filter(\.innerTen).count)
+            ScoreStrip(cells: cells)
             if tracking.isActive {
                 TrackingDetails(tracking: tracking)
             }
