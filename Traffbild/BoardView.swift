@@ -4,18 +4,24 @@ import TraffbildBoard
 import TraffbildCore
 import UIKit
 
-/// The board's scene once it has loaded, and what it should show until then.
+/// The board's scene once it has loaded, and what it should show until then. The scene is
+/// made for one card: another card gets a scene of its own, which takes the old one's place
+/// on the stage only once its card is drawn, so the board never stands empty.
 @MainActor
 @Observable
 final class BoardModel {
     private(set) var scene: BoardScene?
     /// The assets or the scene could not be made: the tab shows the drawn target instead.
     private(set) var failed = false
+    /// Holds the scene on show: added to the view once, its child swapped for a new card.
+    @ObservationIgnored let stage = Entity()
     @ObservationIgnored var viewSize = CGSize(width: 1, height: 1) {
         didSet { scene?.viewSize = viewSize }
     }
     @ObservationIgnored private var wanted: [BoardHole]?
     @ObservationIgnored private var highlight: BoardHighlight?
+    /// The card last asked for: a scene made for an older one is dropped.
+    @ObservationIgnored private var sheet: BoardSheet?
     @ObservationIgnored private var frames: EventSubscription?
 
     /// The board went away: no more frames to follow, nothing more to draw.
@@ -24,29 +30,50 @@ final class BoardModel {
         scene?.stop()
     }
 
-    /// Makes the scene for `sheet` and adds it once its card shows `holes`, or whatever was
-    /// asked for since: until then the view keeps its placeholder.
-    func load(into content: inout RealityViewCameraContent, sheet: BoardSheet, showing holes: [BoardHole], highlight: BoardHighlight?) async {
+    /// Puts the stage in the view, follows its frames, and shows `sheet` once its card shows
+    /// `holes`, or whatever was asked for since: until then the view keeps its placeholder.
+    func start(in content: inout RealityViewCameraContent, sheet: BoardSheet, showing holes: [BoardHole], highlight: BoardHighlight?) async {
         if wanted == nil {
             wanted = holes
             self.highlight = highlight
         }
+        content.add(stage)
+        frames = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { [weak self] event in
+            self?.scene?.advance(by: event.deltaTime)
+        }
+        await change(to: sheet)
+    }
+
+    /// Makes the scene for `sheet` and puts it on the stage once its card is drawn, where the
+    /// old card was and as it was turned; the old card stays until then.
+    func change(to sheet: BoardSheet) async {
+        guard sheet != self.sheet else { return }
+        self.sheet = sheet
         do {
             guard let directory = Bundle.main.url(forResource: "Board", withExtension: nil) else {
                 throw BoardAssets.LoadError.missing("the Board folder")
             }
             let assets = try await BoardAssets.load(from: directory, sheet: sheet)
-            let scene = try await BoardScene(assets: assets, highlightColour: UIColor(Ink.region).cgColor)
-            scene.viewSize = viewSize
-            // From here on `show` reaches the scene, and `drawn` waits for that too.
-            self.scene = scene
-            if let wanted { scene.show(wanted) }
-            scene.highlight = highlight
-            await scene.drawn()
-            content.add(scene.root)
-            frames = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { event in
-                scene.advance(by: event.deltaTime)
+            let next = try await BoardScene(assets: assets, highlightColour: UIColor(Ink.region).cgColor)
+            guard self.sheet == sheet else { return }
+            next.viewSize = viewSize
+            if let wanted { next.show(wanted) }
+            next.highlight = highlight
+            await next.drawn()
+            guard self.sheet == sheet else {
+                next.stop()
+                return
             }
+            if let old = scene {
+                next.target = old.target
+                next.settle()
+                old.stop()
+            }
+            stage.children.removeAll()
+            stage.addChild(next.root)
+            scene = next
+            // Holes changed while it was drawn reach it now.
+            if let wanted { next.show(wanted) }
         } catch {
             failed = true
         }
@@ -64,7 +91,7 @@ final class BoardModel {
 /// with two and zoomed with a pinch; a double tap sets it straight again. Tap the card to
 /// add a hole or to check one, drag a hole to move it, hold a finger on it to remove it.
 /// The hole being checked is ringed. With VoiceOver each hole has an action that checks it.
-/// A new `sheet` needs a new view (`.id(sheet)`): the scene is made for one card.
+/// A new `sheet` takes the old card's place once it is drawn.
 struct BoardView: View {
     let sheet: BoardSheet
     let holes: [BoardHole]
@@ -93,7 +120,7 @@ struct BoardView: View {
     var body: some View {
         RealityView { content in
             content.camera = .virtual
-            await model.load(into: &content, sheet: sheet, showing: holes, highlight: highlight)
+            await model.start(in: &content, sheet: sheet, showing: holes, highlight: highlight)
         } update: { _ in
             model.show(holes, highlight: highlight)
         } placeholder: {
@@ -124,6 +151,9 @@ struct BoardView: View {
                     .background(.black.opacity(0.55), in: Circle())
                     .padding(8)
             }
+        }
+        .onChange(of: sheet) { _, sheet in
+            Task { await model.change(to: sheet) }
         }
         .onChange(of: model.failed || model.scene?.failure != nil) { _, failed in
             if failed { onFailure() }

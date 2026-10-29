@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		04ABB9257B420FE8427F9867 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D09ABC2F6B760A5BA906DCCC /* Theme.swift */; };
 		0C0D33DDA2A45C3BB607534F /* PhotoSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */; };
+		0EBB9FBFA478A643AC753A0B /* BoardModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8DAA26AD03D4B0946E0D1D /* BoardModelTests.swift */; };
 		1613A8470ACC97DDBAFC2CC5 /* BoardGestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7517ABACFD93E1375CB6C9A3 /* BoardGestures.swift */; };
 		19D86880B9CF9246302300A4 /* TargetCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */; };
 		1B0B935EA862E11157806E3D /* ShootTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */; };
@@ -81,6 +82,7 @@
 		F621864480E94873F456A302 /* HoleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleCheck.swift; sourceTree = "<group>"; };
 		F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraffbildApp.swift; sourceTree = "<group>"; };
 		FD13D47656EC4A0541896803 /* PhotoTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoTab.swift; sourceTree = "<group>"; };
+		FE8DAA26AD03D4B0946E0D1D /* BoardModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardModelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -154,6 +156,7 @@
 		9BC66E2D1EF44EF8C1381467 /* TraffbildTests */ = {
 			isa = PBXGroup;
 			children = (
+				FE8DAA26AD03D4B0946E0D1D /* BoardModelTests.swift */,
 				EEE778D09D19DBFB8E947454 /* clip.mp4 */,
 				7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */,
 				8393D19672D86D13E46540FA /* ViewTests.swift */,
@@ -333,6 +336,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0EBB9FBFA478A643AC753A0B /* BoardModelTests.swift in Sources */,
 				F9AC8093022AB495BE41472E /* TrackingTests.swift in Sources */,
 				568F96544F1A43CB08B6A257 /* ViewTests.swift in Sources */,
 			);

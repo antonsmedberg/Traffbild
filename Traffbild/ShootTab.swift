@@ -110,7 +110,6 @@ struct ShootTab: View {
                     BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
                               holeAt: { point in shots.index(near: point, caliber: caliber).map { card[$0].id } },
                               onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
-                        .id(sheet)
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     ScoreStrip(cells: shots.cells(caliber: caliber))

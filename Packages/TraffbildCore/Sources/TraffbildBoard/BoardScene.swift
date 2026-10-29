@@ -220,6 +220,9 @@ public final class BoardScene {
 
     private var aspect: Double { viewSize.height > 0 ? viewSize.width / viewSize.height : 1 }
 
+    /// The card this scene shows.
+    public var sheet: BoardSheet { assets.sheet }
+
     /// The ring round the hole being checked is drawn in `highlightColour`, unlit, so it reads
     /// the same however the card is turned.
     public init(assets: BoardAssets, highlightColour: CGColor) async throws {
