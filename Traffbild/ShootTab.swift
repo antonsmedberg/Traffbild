@@ -125,7 +125,9 @@ struct ShootTab: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                PhotoMenu(hasCamera: Camera.isAvailable, takePhoto: { showsCamera = true },
+                // Not while the camera follows the card: the photo camera would want the same
+                // camera, and the shooter ends the following first.
+                PhotoMenu(hasCamera: Camera.isAvailable && !(tracking.isActive && tracking.source == .camera), takePhoto: { showsCamera = true },
                           choosePhoto: { choose(.photo, files: false) }, chooseFile: { choose(.photo, files: true) },
                           trySample: { review = .sample })
             }
