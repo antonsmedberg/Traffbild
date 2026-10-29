@@ -374,19 +374,30 @@ private struct PhotoBar: View {
     let pending: Bool
     let confirmAll: () -> Void
     let showOnBoard: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // At the largest text sizes one button under the other, each across the bar, so no
+        // word breaks.
+        let wide = typeSize.isAccessibilitySize
+        let layout = wide ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
+            layout {
                 if pending {
-                    Button("Bekräfta alla", action: confirmAll)
+                    Button(action: confirmAll) {
+                        Text("Bekräfta alla")
+                            .frame(maxWidth: wide ? .infinity : nil)
+                    }
                 }
-                Spacer(minLength: 0)
+                if !wide {
+                    Spacer(minLength: 0)
+                }
                 Button(action: showOnBoard) {
                     Label("Visa på tavlan", systemImage: "scope")
                         .font(.display(.title3))
                         .textCase(.uppercase)
                         .foregroundStyle(Palette.primaryForeground)
+                        .frame(maxWidth: wide ? .infinity : nil)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Palette.primaryBackground)

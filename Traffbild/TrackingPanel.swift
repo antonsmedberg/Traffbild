@@ -5,9 +5,12 @@ import TraffbildCore
 /// a few words, how far a recording has been read, and pause, resume and stop.
 struct TrackingBar: View {
     let tracking: Tracking
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 8) {
+        // At the largest text sizes the buttons go under the status, so no word breaks.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             VStack(alignment: .leading, spacing: 4) {
                 Text(status)
                     .font(.subheadline.weight(.semibold))
@@ -34,6 +37,7 @@ struct TrackingBar: View {
                 EmptyView()
             }
             Button(isOver ? "Stäng" : "Avsluta") { tracking.stop() }
+                .lineLimit(1)
         }
         .buttonStyle(.glass)
         .controlSize(.large)

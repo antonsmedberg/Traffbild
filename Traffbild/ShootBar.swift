@@ -13,41 +13,55 @@ struct ShootBar: View {
     let watch: () -> Void
     let choosePhoto: () -> Void
     let chooseFile: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
             if tracking.isActive {
                 TrackingBar(tracking: tracking)
-            } else {
-                // Words where they fit; at the largest text sizes symbols, read by name.
-                ViewThatFits(in: .horizontal) {
-                    actions(compact: false)
-                    actions(compact: true)
+            } else if typeSize.isAccessibilitySize {
+                // At the largest text sizes Skjut gets a row of its own, so no word breaks.
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        undoButton
+                        FollowMenu(hasCamera: hasCamera, compact: true, watch: watch, choosePhoto: choosePhoto, chooseFile: chooseFile)
+                        Spacer(minLength: 0)
+                    }
+                    fireButton(wide: true)
                 }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+            } else {
+                HStack(spacing: 8) {
+                    undoButton
+                    FollowMenu(hasCamera: hasCamera, watch: watch, choosePhoto: choosePhoto, chooseFile: chooseFile)
+                    Spacer(minLength: 0)
+                    fireButton(wide: false)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
             }
         }
     }
 
-    private func actions(compact: Bool) -> some View {
-        HStack(spacing: 8) {
-            Button("Ångra", systemImage: "arrow.uturn.backward", action: undo)
-                .labelStyle(.iconOnly)
-                .buttonBorderShape(.circle)
-                .disabled(count == 0)
-            FollowMenu(hasCamera: hasCamera, compact: compact, watch: watch, choosePhoto: choosePhoto, chooseFile: chooseFile)
-            Spacer(minLength: 0)
-            Button(action: fire) {
-                Text("Skjut")
-                    .font(.display(.title3))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Palette.primaryForeground)
-                    .padding(.horizontal, 8)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(Palette.primaryBackground)
+    private var undoButton: some View {
+        Button("Ångra", systemImage: "arrow.uturn.backward", action: undo)
+            .labelStyle(.iconOnly)
+            .buttonBorderShape(.circle)
+            .disabled(count == 0)
+    }
+
+    private func fireButton(wide: Bool) -> some View {
+        Button(action: fire) {
+            Text("Skjut")
+                .font(.display(.title3))
+                .textCase(.uppercase)
+                .foregroundStyle(Palette.primaryForeground)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: wide ? .infinity : nil)
         }
-        .buttonStyle(.glass)
-        .controlSize(.large)
+        .buttonStyle(.glassProminent)
+        .tint(Palette.primaryBackground)
     }
 }
 
