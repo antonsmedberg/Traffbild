@@ -38,4 +38,15 @@ struct ViewTests {
         }
         #expect(blue == 0, "\(blue) blue pixels under the card")
     }
+
+    @Test("the score strip keeps one row when every box holds an inner ten in doubt")
+    func stripOneRow() {
+        // As narrow as the strip gets on an iPhone, inside a sheet, at the default text size.
+        func height(_ cells: [StripCell]) -> Double {
+            UIHostingController(rootView: ScoreStrip(cells: cells)).sizeThatFits(in: CGSize(width: 342, height: 1000)).height
+        }
+        let plain = height(Array(repeating: StripCell(value: 9, innerTen: false, doubtful: false), count: 5))
+        let marked = height(Array(repeating: StripCell(value: 10, innerTen: true, doubtful: true), count: 5))
+        #expect(abs(marked - plain) < 0.5, "the marked strip is \(marked) pt tall, the plain one \(plain) pt")
+    }
 }

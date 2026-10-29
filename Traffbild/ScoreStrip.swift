@@ -118,9 +118,6 @@ private struct StripBox: View {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(cell.map { "\($0.value)" } ?? "–")
                 if let cell, cell.doubtful { Text(verbatim: "?") }
-                if let cell, cell.innerTen {
-                    Text(verbatim: "x").font(.display(.footnote)).foregroundStyle(Palette.fire)
-                }
             }
             .font(.display(.title))
             .foregroundStyle(cell == nil ? Palette.line : Palette.foreground)
@@ -128,6 +125,17 @@ private struct StripBox: View {
         .padding(.vertical, 5)
         .padding(.horizontal, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // In the corner, as a scorer marks it: it takes no width, so it never pushes the
+        // strip onto two rows.
+        .overlay(alignment: .topTrailing) {
+            if let cell, cell.innerTen {
+                Text(verbatim: "x")
+                    .font(.display(.footnote))
+                    .foregroundStyle(Palette.fire)
+                    .padding(.top, 2)
+                    .padding(.trailing, 5)
+            }
+        }
         .background(cell?.pending == true ? Palette.data.opacity(0.12) : .clear)
         .modifier(StripLines())
     }
@@ -140,7 +148,7 @@ private struct StripTotal: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(innerTens > 0 ? "Summa · \(innerTens)x" : "Summa")
+            Text("Summa")
                 .font(.caption2)
                 .opacity(0.8)
             Text(total.map { "\($0)\(doubtful ? "?" : "")" } ?? "–")
@@ -149,6 +157,15 @@ private struct StripTotal: View {
         .padding(.vertical, 5)
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The inner tens in the corner, like each box's x: they never widen the total.
+        .overlay(alignment: .topTrailing) {
+            if innerTens > 0 {
+                Text(verbatim: "\(innerTens)x")
+                    .font(.display(.footnote))
+                    .padding(.top, 2)
+                    .padding(.trailing, 5)
+            }
+        }
         .foregroundStyle(Palette.primaryForeground)
         .background(Palette.primaryBackground)
     }
