@@ -1,6 +1,7 @@
 import XCTest
 
-/// A session run on Skjut by hand, from Starta serie to Avsluta session, and found in Sessioner
+/// A session run on Skjut by hand, from Starta serie to Avsluta session and its summary, and
+/// found in Sessioner
 /// (`-demo`: an in-memory store with the demo sessions, and the demo card on the board).
 final class ShootFlowTests: XCTestCase {
     override func setUp() {
@@ -43,6 +44,11 @@ final class ShootFlowTests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 5), "the full card did not end the series")
 
         app.buttons["Avsluta session"].tap()
+        // The session summed up, then put away.
+        let putAway = app.buttons["Klar"]
+        XCTAssertTrue(putAway.waitForExistence(timeout: 5), "no summary")
+        XCTAssertTrue(app.staticTexts["Gruppstorlek"].exists, "the summary has no group size")
+        putAway.tap()
         app.tabBars.buttons["Sessioner"].tap()
         // "torsdag 29 oktober 14:02, 1 serie, .22, …": the demo sessions have two to four.
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "1 serie,")).firstMatch

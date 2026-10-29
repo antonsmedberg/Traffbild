@@ -8,4 +8,6 @@ enum SettingKey {
     static let sheet = "sheet"
     /// Say each new shot aloud (`Bool`, off by default).
     static let speakScore = "speakScore"
+    /// How far one click of the rear sight moves the hits at 25 m, mm (`Double`; 0 while unknown).
+    static let clickMM = "clickMM"
 }

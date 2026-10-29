@@ -31,8 +31,11 @@ The interface is Swedish.
   last), the series as a pill that opens into its card (each shot a row to swipe
   away) and Starta serie or Avsluta serie. A series starts with Starta serie or
   the first tap and ends when its five holes are in, each saved as you go as the
-  next series of the session; Avsluta session in the toolbar ends it, and one
-  with no holes is not kept. Källa in the toolbar follows the card live through
+  next series of the session; Avsluta session in the toolbar ends it and sums it
+  up (the total, inner tens, holes to check with a gauge, the group's centre in
+  mm and as a clock, its size outside to outside, its mean radius, and how far to
+  move the hits, in clicks too once the click value is set), and one with no
+  holes is not kept. Källa in the toolbar follows the card live through
   the camera (its picture with the card's lock drawn, pause and resume, a tap of
   the phone for each new hole) or reads a recording from Photos or Files: each new
   hole lands on the board as it is found, each series of five on a card of its
@@ -58,9 +61,7 @@ The interface is Swedish.
   are read aloud.
 - **Sessioner**: the sessions by week, newest first; a swipe deletes one. A
   session opens on all its holes on one target with the group's centre, each
-  series on its score strip, and its numbers: the total, inner tens, holes to
-  check with a gauge, the group's centre (mm and clock), its size outside to
-  outside, its mean radius and where to move the hits.
+  series on its score strip, and the same summary as when it ended.
 
 ## Layout
 

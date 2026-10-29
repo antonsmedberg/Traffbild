@@ -52,6 +52,8 @@ struct ShootTab: View {
     @State private var review: ReviewRequest?
     @State private var reviewedSample = false
     @State private var speaker = ShotSpeaker()
+    /// The session just ended, summed up.
+    @State private var summary: Session?
 
     init(startShots: [Shot] = [], reviewSample: Bool = false) {
         recorder = SessionRecorder(startShots)
@@ -169,6 +171,9 @@ struct ShootTab: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Det senaste på kortet sparades inte, och kortet sparas inte längre. Du kan skjuta vidare på det.")
+        }
+        .sheet(item: $summary) { session in
+            SessionSummarySheet(session: session) { summary = nil }
         }
         .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
             if let selected, card.holes.indices.contains(selected) {
@@ -372,10 +377,10 @@ struct ShootTab: View {
         #endif
     }
 
-    /// "Avsluta session": the session ends, saved.
+    /// "Avsluta session": the session ends, saved, and is summed up.
     private func endSession() {
-        recorder.endSession(in: context)
         selected = nil
+        summary = recorder.endSession(in: context)
     }
 
     /// A reviewed photo's holes replace the card, at its calibre, linked to the series they

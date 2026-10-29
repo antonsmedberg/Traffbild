@@ -60,6 +60,26 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all)
     }
 
+    /// The summary as a session ends on Skjut, with demo shots (debug builds) for the session.
+    @MainActor
+    func testSessionSummary() throws {
+        let app = launch()
+        open("Skjut", in: app)
+        let source = app.buttons["Var skotten kommer från"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "no source menu")
+        source.tap()
+        let demo = app.buttons["Starta demoskott"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 5), "no demo shots in the menu")
+        demo.tap()
+        // One every two seconds: three of them.
+        let board = app.descendants(matching: .any)["Tavla"]
+        let three = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "3 skott"), object: board)
+        XCTAssertEqual(XCTWaiter.wait(for: [three], timeout: 15), .completed, "the demo shots did not come")
+        app.buttons["Avsluta session"].tap()
+        XCTAssertTrue(app.buttons["Klar"].waitForExistence(timeout: 5), "no summary")
+        try app.performAccessibilityAudit(for: .all)
+    }
+
     /// The demo sessions by week, then the newest one opened.
     @MainActor
     func testSessionsTab() throws {
