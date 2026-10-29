@@ -92,8 +92,8 @@ final class SessionRecorder {
         await tracking.watch(caliber: caliber)
     }
 
-    /// The followed shots after the first `old` go onto the card, each series of five on a
-    /// fresh one. True when a fresh card was started.
+    /// The followed shots after the first `old` go onto the card, each series on a fresh one.
+    /// True when a fresh card was started.
     func receiveFollowed(after old: Int, in context: ModelContext) -> Bool {
         let origin: ShotOrigin = tracking.source == .camera ? .camera : .recording
         let fresh = card.receive(tracking.shots.dropFirst(old), origin: origin, caliber: tracking.caliber, dated: tracking.date(of:), in: context)

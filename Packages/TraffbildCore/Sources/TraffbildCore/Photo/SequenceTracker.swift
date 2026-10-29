@@ -25,7 +25,10 @@ public struct TrackedShot: Sendable, Hashable {
     }
 
     /// Which series of five it belongs to, 0 for the first.
-    public var series: Int { (number - 1) / Target.shotsPerSeries }
+    public var series: Int { series(of: Target.shotsPerSeries) }
+
+    /// Which series it belongs to with `length` shots a series, 0 for the first.
+    public func series(of length: Int) -> Int { (number - 1) / length }
     public var shot: Shot { fit.shot }
 }
 

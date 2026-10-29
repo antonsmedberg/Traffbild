@@ -85,10 +85,23 @@ struct MicrometreScoringTests {
     @Test("the training decimal: 10,9 at the most, 10,0 with the gauge on the 10 line, a tenth less per 2,5 mm")
     func trainingDecimal() {
         let table = [(-5_000, 10.9), (0, 10.9), (2_500, 10.9), (2_501, 10.8), (25_000, 10.0), (25_001, 9.9), (50_000, 9.0),
-                     (250_000, 1.0), (272_500, 0.1), (275_000, 0.0), (300_000, 0.0)]
+                     (250_000, 1.0), (272_500, 0.0), (275_000, 0.0), (300_000, 0.0)]
         for (past, decimal) in table {
             let shot = Shot(hole(at: past + 2_800, degrees: 75))
             #expect(shot.scored(caliber: 5.6).decimal == decimal, "x = \(past) µm")
         }
+    }
+
+    @Test("a miss is 0,0 as a training value, from the first micrometre past the 1-line")
+    func missDecimal() {
+        let one = Shot(hole(at: 250_000 + 2_800, degrees: 75)).scored(caliber: 5.6)
+        let miss = Shot(hole(at: 250_001 + 2_800, degrees: 75)).scored(caliber: 5.6)
+        #expect(one.value == 1 && one.decimal == 1.0)
+        #expect(miss.value == 0 && miss.decimal == 0.0)
+    }
+
+    @Test("a training decimal reads the Swedish way, to a tenth", arguments: zip([9.4, 10.0, 10.9, 0.0], ["9,4", "10,0", "10,9", "0,0"]))
+    func decimalText(decimal: Double, text: String) {
+        #expect(tenths(decimal) == text)
     }
 }

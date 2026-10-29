@@ -62,6 +62,17 @@ struct SessionRecorderTests {
         #expect(recorder.cardsStarted == 1)
     }
 
+    @Test("with ten shots a series, ten taps fill one card")
+    func tenTaps() throws {
+        let recorder = SessionRecorder()
+        recorder.card.capacity = 10
+        for n in 1...10 { tap(n, on: recorder) }
+        #expect(!recorder.seriesRunning)
+        #expect(recorder.session?.orderedSeries.map { $0.holes.count } == [10])
+        tap(11, on: recorder)
+        #expect(recorder.session?.orderedSeries.map { $0.holes.count } == [10, 1])
+    }
+
     @Test("Starta serie again before a shot goes on with the same series")
     func startedTwice() throws {
         let recorder = SessionRecorder()

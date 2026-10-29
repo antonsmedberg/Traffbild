@@ -64,6 +64,12 @@ struct ScoreboardView: View {
                         .foregroundStyle(Palette.accentText)
                 }
             }
+            if let decimal = last?.decimal {
+                Text("Träning \(tenths(decimal))")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.muted)
+            }
         }
     }
 
@@ -71,7 +77,8 @@ struct ScoreboardView: View {
     private var spoken: String {
         var parts: [String] = []
         if let last {
-            parts.append("Senaste \(last.value)" + (last.innerTen ? ", inre tia" : "") + (last.checkWithGauge ? ", kontrollera med mall" : ""))
+            parts.append("Senaste \(last.value)" + (last.innerTen ? ", inre tia" : "") + (last.checkWithGauge ? ", kontrollera med mall" : "")
+                + (last.decimal.map { ", träning \(tenths($0))" } ?? ""))
         } else {
             parts.append("Inga skott än")
         }
@@ -104,8 +111,8 @@ private struct ScoreFigure: View {
     VStack(spacing: Space.two) {
         ScoreboardView(last: StripCell(value: 9, innerTen: false, checkWithGauge: false), seriesTotal: 27, seriesShots: 3, seriesLength: 5,
                        sessionTotal: 182, innerTens: 3)
-        ScoreboardView(last: StripCell(value: 10, innerTen: true, checkWithGauge: true), seriesTotal: 46, seriesShots: 5, seriesLength: 5,
-                       innerTens: 2)
+        ScoreboardView(last: StripCell(value: 10, innerTen: true, checkWithGauge: true, decimal: 10.6), seriesTotal: 46, seriesShots: 5,
+                       seriesLength: 5, innerTens: 2)
         ScoreboardView(last: nil, seriesTotal: 0, seriesShots: 0, seriesLength: 10, innerTens: 0)
     }
     .padding()

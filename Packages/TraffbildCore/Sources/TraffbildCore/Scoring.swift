@@ -108,7 +108,8 @@ public struct HoleScore: Sendable, Hashable {
     /// The gauge's edge within 150 µm of a ring's edge, or within twice the hole's measured
     /// uncertainty: "Kontrollera med mall".
     public var checkWithGauge: Bool
-    /// 11 - (d - r_g)/25 mm, to a tenth and at most 10,9: a training value, not an ISSF score.
+    /// 11 - (d - r_g)/25 mm, to a tenth and at most 10,9, and 0,0 for a miss: a training
+    /// value, not an ISSF score.
     public var decimal: Double
 
     public init(value: Int, innerTen: Bool, checkWithGauge: Bool, decimal: Double) {
@@ -127,9 +128,14 @@ public func scoreHole(_ shot: Shot, caliber: Double) -> HoleScore {
     let x = micrometresPastGauge(shot.point, caliber: caliber)
     let toEdge = (1...10).map { abs(x - $0 * 25_000) }.min() ?? .max
     let check = toEdge <= gaugeCheckMicrometres || toEdge <= micrometres(2 * shot.sd)
-    let tenths = min(109, max(0, (275_000 - x) / 2_500))
-    return HoleScore(value: scoreValue(micrometresPastGauge: x), innerTen: x <= micrometres(Target.innerTen), checkWithGauge: check,
-                     decimal: Double(tenths) / 10)
+    let value = scoreValue(micrometresPastGauge: x)
+    let tenths = value == 0 ? 0 : min(109, (275_000 - x) / 2_500)
+    return HoleScore(value: value, innerTen: x <= micrometres(Target.innerTen), checkWithGauge: check, decimal: Double(tenths) / 10)
+}
+
+/// A value to a tenth, the Swedish way, as a training decimal reads: "9,4", "10,0", "0,0".
+public func tenths(_ decimal: Double) -> String {
+    decimal.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "sv_SE")))
 }
 
 public extension Shot {

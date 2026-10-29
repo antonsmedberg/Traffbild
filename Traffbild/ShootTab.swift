@@ -15,7 +15,7 @@ extension [Shot] {
 /// Skjut: the session on the 3D board. Tap the holes in, a series at a time ("Starta serie",
 /// or the first tap), move them, flag them and take them away; the scoreboard and the strip
 /// keep score, and every change is saved. Shots followed through the camera or a recording
-/// arrive one by one, a series of five on each card; a photo of the card is reviewed, saved as
+/// arrive one by one, a series on each card; a photo of the card is reviewed, saved as
 /// a session and put on the board. "Avsluta session" ends the session.
 struct ShootTab: View {
     /// What Photos or Files is open for: a recording to follow, or a photo to review.
@@ -30,6 +30,8 @@ struct ShootTab: View {
     @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
     @AppStorage(SettingKey.speakScore) private var speakScore = false
+    @AppStorage(SettingKey.shotsPerSeries) private var shotsPerSeries = Target.shotsPerSeries
+    @AppStorage(SettingKey.trainingDecimals) private var decimals = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     /// The card, its session and the following: one state machine for every source.
     @State private var recorder: SessionRecorder
@@ -97,6 +99,7 @@ struct ShootTab: View {
     private var following: some View {
         page
             .onChange(of: storedCaliber) { caliberChoice = nil }
+            .onChange(of: shotsPerSeries, initial: true) { card.capacity = shotsPerSeries }
             .onChange(of: caliber) { card.caliberChanged(to: caliber, in: context) }
             .onChange(of: tracking.shots.count) { old, _ in receiveFollowed(after: old) }
             .onChange(of: ticks) { old, new in say(new.added(since: old)) }
@@ -131,7 +134,7 @@ struct ShootTab: View {
                 board
                 VStack(alignment: .leading, spacing: Space.one) {
                     scoreboard
-                    ScoreStrip(cells: cells)
+                    ScoreStrip(cells: cells, slots: card.capacity)
                     extras
                 }
                 .padding(.horizontal, Space.two)
@@ -214,7 +217,8 @@ struct ShootTab: View {
     private var cells: [StripCell] {
         card.holes.map { hole in
             let score = hole.shot.scored(caliber: caliber)
-            return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || hole.flagged)
+            return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || hole.flagged,
+                             decimal: decimals ? score.decimal : nil)
         }
     }
 
@@ -226,7 +230,7 @@ struct ShootTab: View {
     /// Under the score: the followed shots, and where the card is saved.
     @ViewBuilder private var extras: some View {
         if tracking.isActive {
-            TrackingDetails(tracking: tracking)
+            TrackingDetails(tracking: tracking, seriesLength: card.capacity)
         }
         if let saved = card.savedIn {
             Label("Sparas som serie \(saved.series) i sessionen \(saved.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
@@ -401,8 +405,8 @@ struct ShootTab: View {
         Task { await recorder.watch(caliber: caliber) }
     }
 
-    /// The followed shots after the first `old` go on the card as they come, each series of
-    /// five on a fresh card at the tracked calibre.
+    /// The followed shots after the first `old` go on the card as they come, each series on a
+    /// fresh card at the tracked calibre.
     private func receiveFollowed(after old: Int) {
         if recorder.receiveFollowed(after: old, in: context) {
             selected = nil

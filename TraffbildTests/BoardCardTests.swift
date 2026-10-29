@@ -101,6 +101,18 @@ struct BoardCardTests {
         #expect(!context.hasChanges, "saved")
     }
 
+    @Test("with ten shots a series, followed shots fill a card of ten before the next one starts")
+    func tenShotSeries() throws {
+        let card = BoardCard()
+        card.capacity = 10
+        card.startFollowing()
+        card.receive((1...12).map { followed($0, x: Double($0)) }, origin: .camera, caliber: 5.6, dated: { _ in .now }, in: context)
+        let second = try #require(card.linked)
+        let first = try #require(second.session?.orderedSeries.first)
+        #expect(first.holes.map(\.shot.x) == (1...10).map(Double.init))
+        #expect(second.holes.map(\.shot.x) == [11, 12])
+    }
+
     @Test("a session deleted in Sessioner lets go of the card before anything is written into it")
     func deletedSessionUnlinks() throws {
         let (card, series) = placedPhoto()

@@ -74,13 +74,15 @@ struct TrackingBar: View {
 /// drawn on it; for both a timeline of the shots found, in series of five with their totals.
 struct TrackingDetails: View {
     let tracking: Tracking
+    /// Shots in a series, for the series totals.
+    var seriesLength = Target.shotsPerSeries
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if tracking.source == .camera {
                 LivePreview(picture: tracking.preview, disk: tracking.disk, frameSize: tracking.frameSize)
             }
-            ShotTimeline(shots: tracking.shots, caliber: tracking.caliber, span: span)
+            ShotTimeline(shots: tracking.shots, caliber: tracking.caliber, span: span, seriesLength: seriesLength)
         }
     }
 
@@ -126,14 +128,15 @@ struct LivePreview: View {
     }
 }
 
-/// The shots on a line through time, each series of five in its own colour, and each
-/// series' total.
+/// The shots on a line through time, each series in its own colour, and each series' total.
 struct ShotTimeline: View {
     let shots: [TrackedShot]
     /// Bullet diameter, mm.
     let caliber: Double
     /// The seconds the line spans.
     let span: Double
+    /// Shots in a series, for the series totals.
+    var seriesLength = Target.shotsPerSeries
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -144,7 +147,7 @@ struct ShotTimeline: View {
                 for shot in shots {
                     let x = min(size.width - 5, max(5, shot.appeared / max(1, span) * size.width))
                     let dot = Path(ellipseIn: CGRect(x: x - 5, y: middle - 5, width: 10, height: 10))
-                    context.fill(dot, with: .color(shot.series.isMultiple(of: 2) ? Palette.data : Palette.accent))
+                    context.fill(dot, with: .color(shot.series(of: seriesLength).isMultiple(of: 2) ? Palette.data : Palette.accent))
                 }
             }
             .frame(height: 16)
@@ -165,9 +168,9 @@ struct ShotTimeline: View {
 
     /// "Serie 1: 46 · Serie 2: 28 (3 skott)".
     private var totals: String {
-        Dictionary(grouping: shots, by: \.series).sorted { $0.key < $1.key }.map { series, shots in
+        Dictionary(grouping: shots) { $0.series(of: seriesLength) }.sorted { $0.key < $1.key }.map { series, shots in
             let total = shots.reduce(0) { $0 + scoreShot($1.fit.shot.point, caliber: caliber).value }
-            return "Serie \(series + 1): \(total)" + (shots.count < Target.shotsPerSeries ? " (\(shots.count) skott)" : "")
+            return "Serie \(series + 1): \(total)" + (shots.count < seriesLength ? " (\(shots.count) skott)" : "")
         }.joined(separator: " · ")
     }
 }

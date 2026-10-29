@@ -127,6 +127,7 @@ private struct SeriesCard: View {
     let title: String
     let remove: (Int) -> Void
     let close: () -> Void
+    @AppStorage(SettingKey.trainingDecimals) private var decimals = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.one) {
@@ -149,8 +150,10 @@ private struct SeriesCard: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(card.holes.enumerated()), id: \.element.id) { index, hole in
-                    ShotRow(number: index + 1, cell: cell(hole), clock: clockReading(clockAngle(hole.shot.point)),
-                            spoken: shotSentence(hole.shot, caliber: caliber, number: index + 1, flagged: hole.flagged))
+                    let cell = cell(hole)
+                    ShotRow(number: index + 1, cell: cell, clock: clockReading(clockAngle(hole.shot.point)),
+                            spoken: shotSentence(hole.shot, caliber: caliber, number: index + 1, flagged: hole.flagged)
+                                + (cell.decimal.map { ", träning \(tenths($0))" } ?? ""))
                         .swipeActions {
                             Button("Ta bort", systemImage: "trash", role: .destructive) { remove(hole.id) }
                         }
@@ -163,7 +166,8 @@ private struct SeriesCard: View {
 
     private func cell(_ hole: CardShot) -> StripCell {
         let score = hole.shot.scored(caliber: caliber)
-        return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || hole.flagged)
+        return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || hole.flagged,
+                         decimal: decimals ? score.decimal : nil)
     }
 }
 
@@ -199,6 +203,12 @@ private struct ShotRow: View {
                     Image(systemName: "flag.fill")
                         .font(.footnote)
                         .foregroundStyle(Palette.accentText)
+                }
+                if let decimal = cell.decimal {
+                    Text("träning \(tenths(decimal))")
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.muted)
                 }
             }
             if !typeSize.isAccessibilitySize {

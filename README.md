@@ -30,7 +30,8 @@ The interface is Swedish.
   On glass above the tab bar: Ångra, Flagga (the hole being checked, else the
   last), the series as a pill that opens into its card (each shot a row to swipe
   away) and Starta serie or Avsluta serie. A series starts with Starta serie or
-  the first tap and ends when its five holes are in, each saved as you go as the
+  the first tap and ends when its card is full (5 or 10 shots, set in
+  Inställningar), each saved as you go as the
   next series of the session; Avsluta session in the toolbar ends it and sums it
   up (the total, inner tens, holes to check with a gauge, the group's centre in
   mm and as a clock, its size outside to outside, its mean radius, and how far to
@@ -38,7 +39,7 @@ The interface is Swedish.
   holes is not kept. Källa in the toolbar follows the card live through
   the camera (its picture with the card's lock drawn, pause and resume, a tap of
   the phone for each new hole) or reads a recording from Photos or Files: each new
-  hole lands on the board as it is found, each series of five on a card of its
+  hole lands on the board as it is found, each series on a card of its
   own, saved as the next series of the session, which is dated when it was shot,
   with a timeline of the shots and the series totals. In debug builds Källa also
   starts demo shots: a seeded shooter's shots come in every two seconds, series
@@ -57,8 +58,12 @@ The interface is Swedish.
   fitted. "Spara session" saves it as a session dated when it was taken (from its
   EXIF), each change kept beside what was found, and puts its holes on the board;
   the sample's holes only go on the board.
-- **Inställningar**: the calibre, the card on the board, and whether new shots
-  are read aloud.
+- **Inställningar**: the calibre, the card on the board, 5 or 10 shots a series,
+  the training decimals (shown on the scoreboard and in the series card, labelled
+  "träning": 11 − (d − r_g)/25 mm to a tenth, at most 10,9 and 0,0 for a miss),
+  whether new shots are read aloud, and the sight's click value at 25 m, which
+  the summary turns into clicks. Handedness, the target type and the language
+  wait for what uses them: the error hints, more targets, English.
 - **Sessioner**: the sessions by week, newest first; a swipe deletes one. A
   session opens on all its holes on one target with the group's centre, each
   series on its score strip, and the same summary as when it ended.

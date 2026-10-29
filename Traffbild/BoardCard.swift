@@ -159,9 +159,9 @@ final class BoardCard {
         following = false
     }
 
-    /// Followed shots onto the card as they come; each series of five starts a fresh card,
-    /// saved as the next series of one session dated when its first shot was fired. True when
-    /// a fresh card was started.
+    /// Followed shots onto the card as they come; each series (a card's `capacity` of shots)
+    /// starts a fresh card, saved as the next series of one session dated when its first shot
+    /// was fired. True when a fresh card was started.
     @discardableResult
     func receive(_ followed: some Sequence<TrackedShot>, origin: ShotOrigin, caliber: Double, dated date: (TrackedShot) -> Date,
                  in context: ModelContext) -> Bool {
@@ -169,9 +169,10 @@ final class BoardCard {
         var started = false
         for shot in followed {
             letGoOfDeleted()
-            if shot.series != trackedSeries {
+            let series = shot.series(of: capacity)
+            if series != trackedSeries {
                 clear()
-                trackedSeries = shot.series
+                trackedSeries = series
                 started = true
             }
             append(shot.shot, origin: origin)

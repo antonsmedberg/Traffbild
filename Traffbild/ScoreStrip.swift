@@ -9,6 +9,8 @@ struct StripCell: Hashable {
     var checkWithGauge: Bool
     /// Found in a photo, not yet confirmed.
     var pending = false
+    /// The training decimal, where it is to be shown.
+    var decimal: Double?
 }
 
 extension [Shot] {
