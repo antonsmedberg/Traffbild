@@ -109,4 +109,40 @@ struct StoreTests {
         #expect((put.fromX, put.fromY, put.toX, put.toY) == (nil, nil, 40_000, 0))
         #expect(session.addSeries().number == 2)
     }
+
+    @Test("a reviewed photo is saved as one series: found holes where found, a moved one with where it was, one put in by hand, one taken away, a flag")
+    func reviewedPhotoSaves() async throws {
+        let container = SessionStore.inMemory()
+        let context = container.mainContext
+        let photo = PhotoSession()
+        await photo.read(try #require(ReviewRequest.sample.photo))
+        #expect(photo.phase == .scored)
+        let found = photo.numbered
+        try #require(found.count >= 3)
+        let (moved, gone, flagged) = (found[0], found[1], found[2])
+        photo.move(moved.id, to: Point(x: moved.fit.fitted.x + 1, y: moved.fit.fitted.y))
+        photo.remove(gone.id)
+        photo.toggleFlag(flagged.id)
+        await photo.add(at: Point(x: -40, y: 60))
+        let series = photo.save(in: context, at: .now)
+        try context.save()
+
+        #expect(series.holes.count == found.count, "one taken away, one put in")
+        #expect(series.shots.count == found.count + 1, "the one taken away stays, removed")
+        let removed = series.shots.filter(\.removed)
+        #expect(removed.count == 1)
+        #expect(removed.first?.edits.map(\.toX) == [nil])
+        let missed = series.shots.filter { $0.origin == .tapped }
+        #expect(missed.count == 1)
+        #expect(missed.first?.edits.map(\.fromX) == [nil])
+        let original = try #require(moved.found)
+        let move = try #require(series.holes.flatMap(\.edits).first { $0.fromX != nil && $0.toX != nil })
+        #expect((move.fromX, move.fromY) == (micrometres(original.x), micrometres(original.y)))
+        let final = try #require(photo.holes.first { $0.id == moved.id })
+        #expect((move.toX, move.toY) == (micrometres(final.fit.x), micrometres(final.fit.y)))
+        #expect(series.holes.filter(\.flagged).count == 1)
+        #expect(series.holes.filter { $0.origin == .photo }.allSatisfy { stored in
+            stored.edits.isEmpty || stored.edits.allSatisfy { $0.fromX != nil && $0.toX != nil }
+        })
+    }
 }

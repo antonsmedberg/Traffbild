@@ -49,14 +49,14 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all)
     }
 
+    /// The review of the bundled photo once it is read and its holes found (`-samplePhoto`
+    /// opens it over Skjut).
     @MainActor
-    func testPhotoTab() throws {
-        let app = launch()
-        open("Foto", in: app)
-        try app.performAccessibilityAudit(for: .all)
-        // And with the bundled photo read and its holes found.
-        app.buttons["Prova med exempelfoto"].tap()
-        XCTAssertTrue(app.buttons["Visa på tavlan"].waitForExistence(timeout: 120), "the sample photo was not scored")
+    func testImageReview() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-samplePhoto", "-AppleLanguages", "(sv)", "-AppleLocale", "sv_SE"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Lägg på tavlan"].waitForExistence(timeout: 120), "the sample photo was not scored")
         try app.performAccessibilityAudit(for: .all)
     }
 

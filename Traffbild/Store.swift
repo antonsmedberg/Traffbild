@@ -119,7 +119,11 @@ extension Session {
     }
 
     var stats: SessionStats {
-        sessionStats(orderedSeries.map { $0.holes.map(\.shot) }, caliber: caliber)
+        let holes = orderedSeries.map(\.holes)
+        var stats = sessionStats(holes.map { $0.map(\.shot) }, caliber: caliber)
+        // The shooter's own flags count too, where the gauge check has not flagged the hole already.
+        stats.flagged += holes.joined().filter { $0.flagged && !$0.shot.scored(caliber: caliber).checkWithGauge }.count
+        return stats
     }
 }
 
@@ -149,6 +153,16 @@ extension Series {
         for shot in shots { modelContext?.delete(shot) }
         shots = []
         for hole in holes { add(hole, origin: origin) }
+    }
+}
+
+extension [StoredShot] {
+    /// The score strip's boxes, flagged where the gauge check or the shooter flagged them.
+    func cells(caliber: Double) -> [StripCell] {
+        map { stored in
+            let score = stored.shot.scored(caliber: caliber)
+            return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || stored.flagged)
+        }
     }
 }
 

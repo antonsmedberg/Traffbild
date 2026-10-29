@@ -26,7 +26,7 @@ struct SessionDetail: View {
                     VStack(alignment: .leading, spacing: Space.one) {
                         Text("Serie \(one.number)")
                             .font(.subheadline.weight(.semibold))
-                        ScoreStrip(cells: one.holes.map(\.shot).cells(caliber: session.caliber))
+                        ScoreStrip(cells: one.holes.cells(caliber: session.caliber))
                     }
                     .padding(.vertical, Space.half)
                 }

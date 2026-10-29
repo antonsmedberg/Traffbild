@@ -25,7 +25,7 @@ struct TraffbildApp: App {
 }
 
 /// Launch arguments: `-demo` (an in-memory store with demo data and a series on the
-/// card), `-tab <skjut|foto|sessioner|installningar>` and `-samplePhoto` (score the bundled photo).
+/// card), `-tab <skjut|sessioner|installningar>` and `-samplePhoto` (review the bundled photo on Skjut).
 struct LaunchOptions {
     var demo = false
     var tab = AppTab.shoot
@@ -42,7 +42,6 @@ struct LaunchOptions {
 
 enum AppTab: String, Hashable {
     case shoot = "skjut"
-    case photo = "foto"
     case sessions = "sessioner"
     case settings = "installningar"
 }
@@ -50,8 +49,6 @@ enum AppTab: String, Hashable {
 struct RootView: View {
     let launch: LaunchOptions
     @State private var tab: AppTab
-    /// Holes on their way to the board from Foto.
-    @State private var delivery: BoardDelivery?
     @State private var showsStoreFailure: Bool
 
     init(launch: LaunchOptions, storeFailed: Bool = false) {
@@ -62,12 +59,6 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Foto", systemImage: "camera.viewfinder", value: AppTab.photo) {
-                PhotoTab(loadSample: launch.samplePhoto) { holes in
-                    delivery = holes
-                    tab = .shoot
-                }
-            }
             Tab("Sessioner", systemImage: "list.bullet.rectangle", value: AppTab.sessions) {
                 SessionsTab()
             }
@@ -76,7 +67,7 @@ struct RootView: View {
             }
             // The main tab, at the bottom trailing edge.
             Tab("Skjut", systemImage: "scope", value: AppTab.shoot, role: .prominent) {
-                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], delivery: delivery)
+                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto)
             }
         }
         .tint(Palette.foreground)

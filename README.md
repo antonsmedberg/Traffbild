@@ -33,15 +33,17 @@ The interface is Swedish.
   totals. Moving, adding or taking away a hole on a saved card is kept as an edit
   beside where the hole was. If the board can't
   load, the tab falls back to the drawn target.
-- **Foto**: a photo of the card (camera, Photos or Files) is straightened on the
-  black disk and the printed rings, the holes are found and fitted, and shown as
-  thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a
-  loupe). Each scored photo is saved as a session dated when it was taken (from
-  its EXIF) and kept in step with every change; "Visa på tavlan" puts its holes,
-  with their uncertainty, on the Skjut board. A bundled sample photo shows the
-  flow and is never saved. The camera shows the black's outline as it finds it,
-  white until the black is centred, seen square-on, at least 40 % of the
-  picture's short side and sharp, then green, and says in words what to change.
+- **Photo review, on Skjut**: "Foto" in the toolbar takes a photo of the card
+  (the camera shows the black's outline as it finds it, white until the black is
+  centred, seen square-on, at least 40 % of the picture's short side and sharp,
+  then green, and says in words what to change), or picks one from Photos or
+  Files (JPEG, HEIC, PNG), or the bundled sample. It is straightened on the black
+  disk and the printed rings, the holes are found and fitted and shown as thin
+  gauge-size outlines to confirm, flag, remove, add (tap) or move (hold and drag,
+  with a loupe), with the printed rings to compare and how closely they were
+  fitted. "Spara session" saves it as a session dated when it was taken (from its
+  EXIF), each change kept beside what was found, and puts its holes on the board;
+  the sample's holes only go on the board.
 - **Inställningar**: the calibre and the card on the board.
 - **Sessioner**: the sessions by week, newest first; a swipe deletes one. A
   session opens on all its holes on one target with the group's centre, each
@@ -123,7 +125,8 @@ cd Packages/TraffbildCore && TRAFFBILD_SEQUENCES=~/Developer/Sandbox/skjuttavla/
 ```
 
 App unit tests (Swift Testing, in the app on a simulator): the session store
-(a bad file, deletes, edits), following shots from a recording or the camera,
+(a bad file, deletes, edits, a reviewed photo saved with its changes), following
+shots from a recording or the camera,
 stopped or started again while it waits, and the score strip's layout.
 
 ```sh
@@ -141,11 +144,11 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
   -collect-test-diagnostics never \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testShootTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testHoleCheck \
-  -only-testing:TraffbildUITests/AccessibilityAuditTests/testPhotoTab \
+  -only-testing:TraffbildUITests/AccessibilityAuditTests/testImageReview \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSessionsTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSettingsTab
 ```
 
 Launch arguments: `-demo` (an in-memory store with seeded sessions and a series on
-the card), `-tab skjut|foto|sessioner|installningar` and `-samplePhoto` (read the
-bundled photo on the Foto tab).
+the card), `-tab skjut|sessioner|installningar` and `-samplePhoto` (open the photo
+review on Skjut with the bundled photo).

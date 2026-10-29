@@ -1,23 +1,29 @@
 import CoreImage
 import Foundation
 import Observation
+import SwiftData
 import TraffbildCore
 
-/// A hole found in or placed on the photo.
+/// A hole found in or placed on the photo, with what the finder found there (nil for a hole
+/// put in by hand) and whether the shooter flagged it to check with a gauge.
 struct PhotoHole: Identifiable, Hashable {
     let id: UUID
     var fit: HoleFit
     var confirmed: Bool
+    let found: HoleFit?
+    var flagged = false
 
-    init(_ fit: HoleFit, confirmed: Bool) {
+    init(_ fit: HoleFit, confirmed: Bool, found: HoleFit? = nil) {
         id = UUID()
         self.fit = fit
         self.confirmed = confirmed
+        self.found = found
     }
 }
 
 /// One photo from picking to scored holes: the black disk found (or tapped), the card
-/// straightened, the holes found and fitted, then confirmed, removed, added or moved.
+/// straightened, the holes found and fitted, then confirmed, flagged, removed, added or
+/// moved, and saved as a session with each change kept beside what was found.
 @MainActor
 @Observable
 final class PhotoSession {
@@ -40,10 +46,13 @@ final class PhotoSession {
     /// When the photo was taken (its EXIF), for the series it is saved as; nil when it says nothing.
     private(set) var date: Date?
     private(set) var holes: [PhotoHole] = []
+    /// Holes the finder found that were taken away, kept for the edits they make.
+    private(set) var removed: [PhotoHole] = []
+    /// How far the printed rings lie off the circles they were fitted to, mm RMS.
+    private(set) var ringError: Double?
     /// Holes being fitted after a tap.
     private(set) var fitting = 0
     private var source: PhotoSource?
-    private var hint: PhotoHint?
     private var measurement: PhotoMeasurement?
 
     /// The holes numbered the way the strip lists them: highest value first.
@@ -61,6 +70,7 @@ final class PhotoSession {
     func read(_ data: Data) async {
         phase = .reading
         holes = []
+        removed = []
         card = nil
         do {
             let (source, hint) = try await Self.prepare(data)
@@ -95,26 +105,15 @@ final class PhotoSession {
         }
     }
 
-    /// Reads the same photo again, for another calibre.
-    func change(to caliber: Caliber) async {
-        self.caliber = caliber
-        guard let hint, phase == .scored else { return }
-        phase = .reading
-        do {
-            try await analyze(hint)
-        } catch {
-            phase = .failed("Kunde inte läsa fotot igen.")
-        }
-    }
-
     private func analyze(_ hint: PhotoHint) async throws {
         guard let source else { return }
         let result = try await Self.analyze(source, hint: hint, caliber: caliber.diameter)
-        self.hint = hint
         measurement = result.measurement
         card = result.card
         frameMM = result.measurement.rectified.frameMM
-        holes = result.holes.map { PhotoHole($0, confirmed: false) }
+        ringError = result.measurement.rectified.rms
+        holes = result.holes.map { PhotoHole($0, confirmed: false, found: $0) }
+        removed = []
         phase = .scored
     }
 
@@ -136,7 +135,14 @@ final class PhotoSession {
     }
 
     func remove(_ id: PhotoHole.ID) {
-        holes.removeAll { $0.id == id }
+        guard let index = holes.firstIndex(where: { $0.id == id }) else { return }
+        let hole = holes.remove(at: index)
+        if hole.found != nil { removed.append(hole) }
+    }
+
+    func toggleFlag(_ id: PhotoHole.ID) {
+        guard let index = holes.firstIndex(where: { $0.id == id }) else { return }
+        holes[index].flagged.toggle()
     }
 
     func confirm(_ id: PhotoHole.ID) {
@@ -148,15 +154,29 @@ final class PhotoSession {
         for index in holes.indices { holes[index].confirmed = true }
     }
 
-    func reset() {
-        phase = .idle
-        holes = []
-        card = nil
-        photo = nil
-        source = nil
-        hint = nil
-        measurement = nil
-        date = nil
+    /// Saves the holes as a session of one series, dated when the photo was taken (else
+    /// `date`), numbered as the strip lists them: each found hole where the finder put it,
+    /// then moved by hand if it was; each hole put in by hand as a missed one; each found hole
+    /// taken away as removed.
+    func save(in context: ModelContext, at date: Date) -> Series {
+        let stored = Session(date: self.date ?? date, caliber: caliber.diameter)
+        context.insert(stored)
+        let series = stored.addSeries()
+        for hole in numbered {
+            let shot: StoredShot
+            if let found = hole.found {
+                shot = series.add(found.shot, origin: .photo)
+                shot.move(to: hole.fit.shot, at: date)
+            } else {
+                shot = series.addMissed(hole.fit.shot, at: date)
+            }
+            shot.flagged = hole.flagged
+        }
+        for hole in removed {
+            if let found = hole.found { series.add(found.shot, origin: .photo).remove(at: date) }
+        }
+        context.saveNow()
+        return series
     }
 
     @concurrent

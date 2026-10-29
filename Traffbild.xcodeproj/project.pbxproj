@@ -26,8 +26,8 @@
 		6A677397861E1D795B4E6ED8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B504FCCAE39478252ACC90B0 /* Assets.xcassets */; };
 		7295837937F4B97F229D583D /* Exempeltavla.jpg in Resources */ = {isa = PBXBuildFile; fileRef = F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */; };
 		88513EE26AD46EEFDDD2E0CF /* TraffbildCore in Frameworks */ = {isa = PBXBuildFile; productRef = 729BA86066839F06A18CCFEE /* TraffbildCore */; };
-		88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD13D47656EC4A0541896803 /* PhotoTab.swift */; };
 		906D70FBDD04AB8D888CB3C1 /* SessionsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = D006BF74F40E69B3BB416189 /* SessionsTab.swift */; };
+		A4E0FCB6FAEC4D35364EF73A /* ImageReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 122EEDD4232A758250DC664E /* ImageReview.swift */; };
 		A7E538762154AC0A315D9479 /* TraffbildApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */; };
 		CB3024DFD64266C2B29F5DE8 /* ScoreboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5F3F87322521E386390190 /* ScoreboardView.swift */; };
 		D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7360551A781835D33920266F /* Models.swift */; };
@@ -62,6 +62,7 @@
 		03D64942677C4211D7676EE8 /* ImageCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCapture.swift; sourceTree = "<group>"; };
 		09BEBA12CC9664732F6DC2B5 /* TraffbildCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TraffbildCore; path = Packages/TraffbildCore; sourceTree = SOURCE_ROOT; };
 		1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetCanvas.swift; sourceTree = "<group>"; };
+		122EEDD4232A758250DC664E /* ImageReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageReview.swift; sourceTree = "<group>"; };
 		1FD890AC422AF63649ABC17C /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		25EB7FE8388681BBF3BD0299 /* ShootBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShootBar.swift; sourceTree = "<group>"; };
 		437E5D3E2F4BA3EE489B3861 /* TraffbildUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TraffbildUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -91,7 +92,6 @@
 		F56DC40E765444C4F0E442BF /* Exempeltavla.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Exempeltavla.jpg; sourceTree = "<group>"; };
 		F621864480E94873F456A302 /* HoleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoleCheck.swift; sourceTree = "<group>"; };
 		F7526E42D59CA0E1AEECE13B /* TraffbildApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraffbildApp.swift; sourceTree = "<group>"; };
-		FD13D47656EC4A0541896803 /* PhotoTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoTab.swift; sourceTree = "<group>"; };
 		FE8DAA26AD03D4B0946E0D1D /* BoardModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardModelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -128,9 +128,9 @@
 				517B634725CD25A596E4DAC7 /* DesignTokens.swift */,
 				F621864480E94873F456A302 /* HoleCheck.swift */,
 				03D64942677C4211D7676EE8 /* ImageCapture.swift */,
+				122EEDD4232A758250DC664E /* ImageReview.swift */,
 				7360551A781835D33920266F /* Models.swift */,
 				48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */,
-				FD13D47656EC4A0541896803 /* PhotoTab.swift */,
 				7A5F3F87322521E386390190 /* ScoreboardView.swift */,
 				6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */,
 				72314AF70B30D8E9EFC2D7B0 /* SessionDetail.swift */,
@@ -333,9 +333,9 @@
 				4B314B8B2DFD0971BF2317BA /* DesignTokens.swift in Sources */,
 				322CDF8F2F06956C9B6D19C2 /* HoleCheck.swift in Sources */,
 				6148234EEA58F6FEAFBA93B3 /* ImageCapture.swift in Sources */,
+				A4E0FCB6FAEC4D35364EF73A /* ImageReview.swift in Sources */,
 				D3988B36AE4074E0EA23BC80 /* Models.swift in Sources */,
 				0C0D33DDA2A45C3BB607534F /* PhotoSession.swift in Sources */,
-				88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */,
 				D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */,
 				CB3024DFD64266C2B29F5DE8 /* ScoreboardView.swift in Sources */,
 				D8094929CEEFBE0D2B2BD257 /* SessionDetail.swift in Sources */,

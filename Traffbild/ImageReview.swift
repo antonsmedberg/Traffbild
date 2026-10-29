@@ -1,104 +1,64 @@
-import PhotosUI
 import SwiftData
 import SwiftUI
 import TraffbildCore
 import UIKit
-import UniformTypeIdentifiers
 
-/// Foto: a photo of the card (camera, Photos or Files), straightened, its holes found and
-/// shown as thin gauge outlines to confirm, remove, add (tap) or move (drag, with a loupe);
-/// then the scores. A scored photo is saved as a session of one series, dated when it was
-/// taken, and kept in step with every change; one tap puts its holes on the board.
-struct PhotoTab: View {
-    var loadSample = false
-    /// Puts holes on the board, on Skjut.
-    var showOnBoard: (BoardDelivery) -> Void = { _ in }
+/// A photo to review, as it came from the camera, Photos or Files; nil when it could not be
+/// opened. The bundled sample is reviewed but never saved.
+struct ReviewRequest: Identifiable {
+    let id = UUID()
+    let photo: Data?
+    var isSample = false
+
+    /// The photo bundled with the app, to try the review on.
+    static var sample: ReviewRequest {
+        ReviewRequest(photo: Bundle.main.url(forResource: "Exempeltavla", withExtension: "jpg").flatMap { try? Data(contentsOf: $0) }, isSample: true)
+    }
+}
+
+/// Granska fotot: a photo of the card straightened, its holes found and shown as thin gauge
+/// outlines to confirm, flag, remove, add (tap) or move (hold and drag, with a loupe), with
+/// the printed rings to compare and how closely they were fitted. Then it is saved as a
+/// session of one series dated when the photo was taken, each change kept beside what was
+/// found, and its holes go on the board.
+struct ImageReview: View {
+    let request: ReviewRequest
+    /// The holes for the board, at their calibre, and the series they are saved as (none for the sample).
+    let done: (_ holes: [Shot], _ caliber: Caliber, _ series: Series?) -> Void
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @State private var session = PhotoSession()
-    @State private var pickerItem: PhotosPickerItem?
-    @State private var showsCamera = false
-    @State private var showsFiles = false
     @State private var selected: PhotoHole.ID?
-    /// The series this photo is saved as, the only one of its session.
-    @State private var saved: Series?
-    /// Whether this photo is saved as a series: not the bundled sample, nor a photo whose
-    /// series was taken away.
-    @State private var keepsSeries = true
-    @State private var isSample = false
-    @State private var prepared = false
+    @State private var showsRings = false
 
     var body: some View {
         NavigationStack {
             page
-                .navigationTitle("Foto")
+                .navigationTitle("Granska fotot")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if session.phase != .reading {
-                        ToolbarItem(placement: .topBarLeading) {
-                            CaliberMenu(caliber: session.caliber, change: changeCaliber)
-                                .accessibilityHint(session.phase == .scored ? "Läser fotot igen med en annan kaliber." : "")
-                        }
-                    }
-                    if session.phase != .idle && session.phase != .reading {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Nytt foto", systemImage: "arrow.counterclockwise") {
-                                selected = nil
-                                saved = nil
-                                session.reset()
-                            }
-                        }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Avbryt") { dismiss() }
                     }
                 }
-        }
-        .onChange(of: pickerItem) {
-            guard let item = pickerItem else { return }
-            pickerItem = nil
-            Task {
-                // A photo that cannot be loaded (iCloud offline, unknown format) says so.
-                guard let data = try? await item.loadTransferable(type: Data.self) else {
-                    session.couldNotOpen()
-                    return
-                }
-                read(data)
-            }
-        }
-        .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.image]) { result in
-            // A file from another app is lent: read it while access is granted.
-            guard case .success(let url) = result else { return }
-            let granted = url.startAccessingSecurityScopedResource()
-            defer { if granted { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else {
-                session.couldNotOpen()
-                return
-            }
-            read(data)
-        }
-        .onChange(of: session.holes) { keepSeries() }
-        .onChange(of: session.caliber) { keepSeries() }
-        .fullScreenCover(isPresented: $showsCamera) {
-            ImageCaptureView { data in read(data) }
-                .ignoresSafeArea()
         }
         .task {
-            // Once: the calibre setting to start from, and the sample if asked for.
-            guard !prepared else { return }
-            prepared = true
             session.caliber = storedCaliber
-            if loadSample { readSample() }
+            if let photo = request.photo {
+                await session.read(photo)
+            } else {
+                session.couldNotOpen()
+            }
         }
     }
 
-    /// One way in, the photo it read edge to edge, and once it is scored the actions on glass
-    /// above the tab bar.
+    /// The photo as it is read, edge to edge, and once it is scored the actions on glass at the bottom.
     private var page: some View {
         ScrollView {
             VStack(spacing: 16) {
                 switch session.phase {
-                case .idle:
-                    PhotoStart(pickerItem: $pickerItem, takePhoto: { showsCamera = true }, chooseFile: { showsFiles = true }, trySample: readSample)
-                        .padding(.horizontal, 16)
-                case .reading:
+                case .idle, .reading:
                     ProgressView("Rätar upp kortet och letar hål …")
                         .frame(maxWidth: .infinity, minHeight: 300)
                 case .needsTap:
@@ -107,9 +67,9 @@ struct PhotoTab: View {
                             .padding(.horizontal, 16)
                     }
                 case .scored:
-                    PhotoResult(session: session, selected: $selected, savedOn: saved?.session?.date, isSample: isSample, removeSeries: removeSeries)
+                    PhotoResult(session: session, selected: $selected, showsRings: $showsRings, isSample: request.isSample)
                 case .failed(let message):
-                    PhotoFailure(message: message, retry: session.reset)
+                    PhotoFailure(message: message) { dismiss() }
                         .padding(.horizontal, 16)
                 }
             }
@@ -119,142 +79,33 @@ struct PhotoTab: View {
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
             if session.phase == .scored {
-                PhotoBar(found: session.numbered.count, pending: session.hasPending, confirmAll: session.confirmAll, showOnBoard: deliver)
+                ReviewBar(found: session.numbered.count, pending: session.hasPending, isSample: request.isSample,
+                          confirmAll: session.confirmAll, finish: finish)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
             }
         }
     }
 
-    /// Another calibre: a scored photo is read again with it.
-    private func changeCaliber(_ caliber: Caliber) {
-        selected = nil
-        Task { await session.change(to: caliber) }
-    }
-
-    private func readSample() {
-        guard let url = Bundle.main.url(forResource: "Exempeltavla", withExtension: "jpg"), let data = try? Data(contentsOf: url) else {
-            session.couldNotOpen()
-            return
-        }
-        session.caliber = .twentyTwo
-        read(data, sample: true)
-    }
-
-    /// Reads a new photo; its series, if it gets one, is its own.
-    private func read(_ data: Data, sample: Bool = false) {
-        selected = nil
-        saved = nil
-        isSample = sample
-        keepsSeries = !sample
-        Task { await session.read(data) }
-    }
-
-    /// Saves the scored photo's holes as a session of one series dated when it was taken, or
-    /// brings the saved series up to date; a session with no holes left goes.
-    private func keepSeries() {
-        guard keepsSeries, session.phase == .scored else { return }
-        let shots = session.numbered.map(\.fit.shot)
-        if let saved {
-            guard !shots.isEmpty else {
-                removeSaved()
-                return
-            }
-            saved.replaceHoles(with: shots, origin: .photo)
-            saved.session?.caliber = session.caliber.diameter
-        } else if !shots.isEmpty {
-            let photoSession = Session(date: session.date ?? .now, caliber: session.caliber.diameter)
-            context.insert(photoSession)
-            let series = photoSession.addSeries()
-            for shot in shots { series.add(shot, origin: .photo) }
-            saved = series
-        }
-        context.saveNow()
-    }
-
-    /// The photo's session taken away: this photo is not saved again.
-    private func removeSeries() {
-        removeSaved()
-        keepsSeries = false
-    }
-
-    private func removeSaved() {
-        if let photoSession = saved?.session { context.delete(photoSession) }
-        saved = nil
-        context.saveNow()
-    }
-
-    /// Confirms the holes and puts them on the board, with their sd, as the series they are saved as.
-    private func deliver() {
+    /// Saves the photo as a session, unless it is the sample, and puts its holes on the board.
+    private func finish() {
         session.confirmAll()
-        showOnBoard(BoardDelivery(shots: session.numbered.map(\.fit.shot), caliber: session.caliber, series: saved))
+        let series = request.isSample ? nil : session.save(in: context, at: .now)
+        done(session.numbered.map(\.fit.shot), session.caliber, series)
+        dismiss()
     }
 }
 
-/// Before a photo: what to photograph and one clear way in, Photos first, with the camera and
-/// Files beside it and the sample to try it out.
-private struct PhotoStart: View {
-    @Binding var pickerItem: PhotosPickerItem?
-    let takePhoto: () -> Void
-    let chooseFile: () -> Void
-    let trySample: () -> Void
-
-    var body: some View {
-        VStack(spacing: 20) {
-            TargetCanvas(half: 140)
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 220)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .accessibilityHidden(true)
-            VStack(spacing: 6) {
-                Text("Läs in din tavla")
-                    .font(.title2.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                Text("Fotografera den rakt framifrån, med hela det svarta i bild. Hålen hittas och poängen räknas.")
-                    .font(.callout)
-                    .foregroundStyle(Palette.muted)
-                    .multilineTextAlignment(.center)
-            }
-            VStack(spacing: 10) {
-                PhotosPicker(selection: $pickerItem, matching: .images) {
-                    Label("Välj foto", systemImage: "photo.on.rectangle")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                HStack(spacing: 10) {
-                    if Camera.isAvailable {
-                        Button(action: takePhoto) {
-                            Label("Ta foto", systemImage: "camera")
-                                .frame(maxWidth: .infinity)
-                        }
-                    }
-                    Button(action: chooseFile) {
-                        Label("Från Filer", systemImage: "folder")
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .buttonStyle(SecondaryButtonStyle())
-            }
-            // The frame and shape inside the label: outside it, only the words take a tap.
-            Button(action: trySample) {
-                Text("Prova med exempelfoto")
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .font(.subheadline.weight(.semibold))
-        }
-        .padding(.top, 8)
-    }
-}
-
+/// A photo that could not be read: what happened, and a way back to choose another.
 private struct PhotoFailure: View {
     let message: String
-    let retry: () -> Void
+    let close: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(message, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(Palette.foreground)
-            Button("Försök igen", action: retry)
+            Button("Stäng", action: close)
                 .buttonStyle(SecondaryButtonStyle())
         }
         .sheetStyle()
@@ -288,26 +139,26 @@ private struct TapTheBlack: View {
 }
 
 /// The straightened card with its holes, edge to edge, then the strip, what was found, the
-/// picked hole and whether the photo is saved.
+/// printed rings to compare, and the picked hole.
 private struct PhotoResult: View {
     let session: PhotoSession
     @Binding var selected: PhotoHole.ID?
-    /// The date of the session the photo is saved as.
-    let savedOn: Date?
+    @Binding var showsRings: Bool
     let isSample: Bool
-    let removeSeries: () -> Void
 
     var body: some View {
         let numbered = session.numbered
         if let card = session.card {
-            PhotoCard(card: card, frameMM: session.frameMM, holes: numbered, caliber: session.caliber.diameter, selected: $selected,
+            PhotoCard(card: card, frameMM: session.frameMM, holes: numbered, caliber: session.caliber.diameter, showsRings: showsRings,
+                      selected: $selected,
                       add: { point in Task { await session.add(at: point) } },
                       move: { id, point in session.move(id, to: point) })
         }
         VStack(alignment: .leading, spacing: 12) {
             ScoreStrip(cells: numbered.map { hole in
                 let score = hole.fit.shot.scored(caliber: session.caliber.diameter)
-                return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge, pending: !hole.confirmed)
+                return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || hole.flagged,
+                                 pending: !hole.confirmed)
             })
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
@@ -321,24 +172,27 @@ private struct PhotoResult: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
             }
+            Toggle(isOn: $showsRings) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Visa ringarna")
+                    if let error = session.ringError {
+                        Text("Ringarna passar på ± \(millimetres(error)).")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+            .tint(Palette.accent)
             if let id = selected, let index = numbered.firstIndex(where: { $0.id == id }), let card = session.card {
                 HoleInspector(hole: numbered[index], number: index + 1, card: card, frameMM: session.frameMM, caliber: session.caliber.diameter,
                               confirm: { session.confirm(id) },
+                              flag: { session.toggleFlag(id) },
                               remove: {
                                   session.remove(id)
                                   selected = nil
                               })
             }
-            if let savedOn {
-                HStack {
-                    Label("Sparad som session \(savedOn.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
-                        .foregroundStyle(Palette.good)
-                    Spacer(minLength: 8)
-                    Button("Ta bort sessionen", role: .destructive, action: removeSeries)
-                        .frame(minHeight: 44)
-                }
-                .font(.footnote)
-            } else if isSample {
+            if isSample {
                 Text("Exempelfotot sparas inte.")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
@@ -355,37 +209,14 @@ private struct PhotoResult: View {
     }
 }
 
-/// The calibre the holes are scored with; on a photo, another one reads it again.
-struct CaliberMenu: View {
-    let caliber: Caliber
-    let change: (Caliber) -> Void
-
-    var body: some View {
-        Menu {
-            ForEach(Caliber.allCases) { option in
-                Button(option.name) { change(option) }
-            }
-        } label: {
-            // Text and symbol side by side: a Label in a toolbar shows its symbol alone.
-            HStack(spacing: 4) {
-                Text("Kaliber \(caliber.name)")
-                Image(systemName: "chevron.up.chevron.down")
-                    .imageScale(.small)
-            }
-            .font(.subheadline.weight(.semibold))
-            .frame(minHeight: 44)
-        }
-        // A toolbar keeps its text from growing past a point: held down, it shows large.
-        .accessibilityShowsLargeContentViewer()
-    }
-}
-
-/// Foto's actions on glass above the tab bar: confirm the holes found, and put them on the board.
-private struct PhotoBar: View {
+/// The review's actions on glass at the bottom: confirm the holes found, then save the session
+/// and put its holes on the board (the sample's holes only go on the board).
+private struct ReviewBar: View {
     let found: Int
     let pending: Bool
+    let isSample: Bool
     let confirmAll: () -> Void
-    let showOnBoard: () -> Void
+    let finish: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -404,8 +235,8 @@ private struct PhotoBar: View {
                 if !wide {
                     Spacer(minLength: 0)
                 }
-                Button(action: showOnBoard) {
-                    Label("Visa på tavlan", systemImage: "scope")
+                Button(action: finish) {
+                    Label(isSample ? "Lägg på tavlan" : "Spara session", systemImage: isSample ? "scope" : "square.and.arrow.down")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Palette.onAccent)
                         .frame(maxWidth: wide ? .infinity : nil)
@@ -428,6 +259,8 @@ private struct PhotoCard: View {
     let frameMM: Double
     let holes: [PhotoHole]
     let caliber: Double
+    /// The scoring rings where the straightened card should have them, to compare with the print.
+    var showsRings = false
     @Binding var selected: PhotoHole.ID?
     let add: (Point) -> Void
     let move: (PhotoHole.ID, Point) -> Void
@@ -439,6 +272,7 @@ private struct PhotoCard: View {
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
                     context.draw(Image(decorative: card, scale: 1).interpolation(.high), in: CGRect(origin: .zero, size: size))
+                    if showsRings { RingsPainter.draw(in: &context, geometry: geometry) }
                     PhotoMarks.draw(holes, in: &context, geometry: geometry, caliber: caliber, selected: selected, moving: dragging?.id,
                                     movingTo: dragging?.point)
                 }
@@ -489,9 +323,21 @@ private struct PhotoCard: View {
     }
 }
 
+/// The scoring rings and the inner ten at their radii, thin and blue, over a straightened card.
+enum RingsPainter {
+    static func draw(in context: inout GraphicsContext, geometry: TargetGeometry) {
+        let centre = geometry.point(.zero)
+        for radius in (1...10).map(ringRadius) + [Target.innerTen] {
+            let r = radius * geometry.scale
+            let ring = Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: 2 * r, height: 2 * r))
+            context.stroke(ring, with: .color(Ink.region), lineWidth: 1)
+        }
+    }
+}
+
 /// Markers on a photo: the gauge's outline at the fitted centre (white with a dark halo,
-/// dashed in the accent when it is to be checked with the gauge, blue until confirmed) and a
-/// small number.
+/// dashed in the accent when it is to be checked with the gauge or flagged, blue until
+/// confirmed) and a small number.
 enum PhotoMarks {
     static func draw(_ holes: [PhotoHole], in context: inout GraphicsContext, geometry: TargetGeometry, caliber: Double, selected: PhotoHole.ID?,
                      moving: PhotoHole.ID?, movingTo: Point?) {
@@ -500,7 +346,7 @@ enum PhotoMarks {
             let at = hole.id == moving ? movingTo ?? hole.fit.fitted : hole.fit.fitted
             let c = geometry.point(at)
             let ring = Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: 2 * radius, height: 2 * radius))
-            let flagged = hole.fit.shot.scored(caliber: caliber).checkWithGauge
+            let flagged = hole.fit.shot.scored(caliber: caliber).checkWithGauge || hole.flagged
             context.stroke(ring, with: .color(.black.opacity(0.6)), lineWidth: 3)
             if flagged {
                 context.stroke(ring, with: .color(Palette.accent), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
@@ -563,6 +409,7 @@ private struct HoleInspector: View {
     let frameMM: Double
     let caliber: Double
     let confirm: () -> Void
+    let flag: () -> Void
     let remove: () -> Void
 
     var body: some View {
@@ -573,7 +420,7 @@ private struct HoleInspector: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Hål \(number): \(score.value)")
                     .font(.headline)
-                if score.checkWithGauge {
+                if score.checkWithGauge || hole.flagged {
                     Label("Kontrollera med mall", systemImage: "flag.fill")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Palette.accentText)
@@ -585,6 +432,7 @@ private struct HoleInspector: View {
                     if !hole.confirmed {
                         Button("Bekräfta", systemImage: "checkmark", action: confirm)
                     }
+                    Button(hole.flagged ? "Ta bort flaggan" : "Flagga", systemImage: hole.flagged ? "flag.slash" : "flag", action: flag)
                     Button("Ta bort", systemImage: "trash", role: .destructive, action: remove)
                 }
                 .buttonStyle(SecondaryButtonStyle())
@@ -594,24 +442,13 @@ private struct HoleInspector: View {
     }
 }
 
-#Preview("Foto, start") {
-    PhotoTab()
+#Preview("Granska exempelfotot") {
+    ImageReview(request: .sample) { _, _, _ in }
         .modelContainer(PreviewData.container)
-}
-
-#Preview("Foto, exempelfoto") {
-    PhotoTab(loadSample: true)
-        .modelContainer(PreviewData.container)
-}
-
-#Preview("Start") {
-    PhotoStart(pickerItem: .constant(nil), takePhoto: {}, chooseFile: {}, trySample: {})
-        .padding()
-        .background(Palette.ground)
 }
 
 #Preview("Fel") {
-    PhotoFailure(message: "Kunde inte läsa fotot. Ta ett nytt rakt framifrån, med hela det svarta i bild.", retry: {})
+    PhotoFailure(message: "Kunde inte läsa fotot. Ta ett nytt rakt framifrån, med hela det svarta i bild.") {}
         .padding()
 }
 
@@ -622,39 +459,35 @@ private struct HoleInspector: View {
     }
 }
 
-#Preview("Kaliber och knappar") {
+#Preview("Knappar") {
     VStack(alignment: .leading, spacing: 12) {
-        CaliberMenu(caliber: .nineMillimetre) { _ in }
-        PhotoBar(found: 5, pending: true, confirmAll: {}, showOnBoard: {})
-        PhotoBar(found: 0, pending: false, confirmAll: {}, showOnBoard: {})
+        ReviewBar(found: 5, pending: true, isSample: false, confirmAll: {}, finish: {})
+        ReviewBar(found: 5, pending: false, isSample: true, confirmAll: {}, finish: {})
+        ReviewBar(found: 0, pending: false, isSample: false, confirmAll: {}, finish: {})
     }
     .padding()
     .background(Palette.ground)
 }
 
-#Preview("Kort, lupp och granskning") {
+#Preview("Kort, ringar, lupp och granskning") {
     @Previewable @State var selected: PhotoHole.ID?
     if let photo = PreviewPhoto.image {
         let hole = PhotoHole(HoleFit(x: 0, y: 0, sd: 0.4, fitted: .zero, correction: 0, method: .fit, score: 0.5), confirmed: false)
         ScrollView {
             VStack(spacing: 12) {
-                PhotoCard(card: photo, frameMM: 280, holes: [hole], caliber: 5.6, selected: $selected, add: { _ in }, move: { _, _ in })
+                PhotoCard(card: photo, frameMM: 280, holes: [hole], caliber: 5.6, showsRings: true, selected: $selected, add: { _ in }, move: { _, _ in })
                 Loupe(card: photo, frameMM: 280, centre: .zero, caliber: 5.6)
                     .frame(width: 128, height: 128)
-                HoleInspector(hole: hole, number: 1, card: photo, frameMM: 280, caliber: 5.6, confirm: {}, remove: {})
+                HoleInspector(hole: hole, number: 1, card: photo, frameMM: 280, caliber: 5.6, confirm: {}, flag: {}, remove: {})
             }
             .padding()
         }
     }
 }
 
-#Preview("Resultat") {
-    PhotoResult(session: PhotoSession(), selected: .constant(nil), savedOn: nil, isSample: true, removeSeries: {})
-}
-
 /// The bundled sample photo, for previews.
 private enum PreviewPhoto {
     static var image: CGImage? {
-        Bundle.main.url(forResource: "Exempeltavla", withExtension: "jpg").flatMap { UIImage(contentsOfFile: $0.path)?.cgImage }
+        ReviewRequest.sample.photo.flatMap { UIImage(data: $0)?.cgImage }
     }
 }
