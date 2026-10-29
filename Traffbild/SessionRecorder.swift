@@ -52,8 +52,10 @@ final class SessionRecorder {
         return card.add(shot, origin: .tapped, caliber: caliber, in: context)
     }
 
-    /// The session ends, saved; following stops with it. A series started and never shot in
-    /// is not kept, nor a session left with no holes. The session, if it is kept.
+    /// The session ends, saved; following stops with it. A tapped series with no holes, never
+    /// shot in or emptied by Ångra, is not kept, nor a session left with no holes; a found
+    /// series whose holes were all taken away stays, its edits being what the finder got
+    /// wrong. The session, if it is kept.
     @discardableResult
     func endSession(in context: ModelContext) -> Session? {
         if isFollowing { tracking.stop() }
@@ -62,7 +64,7 @@ final class SessionRecorder {
         #endif
         seriesOpen = false
         guard let ended = card.endSession() else { return nil }
-        for series in ended.series where series.shots.isEmpty {
+        for series in ended.series where series.holes.isEmpty && series.shots.allSatisfy({ $0.origin == .tapped }) {
             context.delete(series)
         }
         let kept = ended.series.contains { !$0.holes.isEmpty }

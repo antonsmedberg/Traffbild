@@ -54,6 +54,13 @@ struct SessionStatsTests {
         #expect(correction.vertical.direction == .up && correction.vertical.clicks == 3)
     }
 
+    @Test("a series with no holes adds no total: the totals are the series that were shot")
+    func emptySeries() {
+        let stats = sessionStats([first, [], second], caliber: 5.6)
+        #expect(stats.seriesTotals == [45, 18])
+        #expect(stats.total == 63)
+    }
+
     @Test("without shots there is nothing to measure, and one shot has no group")
     func fewShots() throws {
         let empty = sessionStats([], caliber: 5.6)
@@ -62,7 +69,7 @@ struct SessionStatsTests {
         #expect(empty.groupSize == nil && empty.meanRadius == nil)
 
         let one = sessionStats([[Shot(x: 3, y: 4)], []], caliber: 5.6)
-        #expect(one.seriesTotals == [10, 0] && one.total == 10 && one.innerTens == 1)
+        #expect(one.seriesTotals == [10] && one.total == 10 && one.innerTens == 1)
         close(try #require(one.offset), 5)
         #expect(one.groupSize == nil && one.meanRadius == nil)
     }

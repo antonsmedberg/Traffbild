@@ -112,13 +112,14 @@ final class BoardCard {
     }
 
     /// A fresh card for a series tapped in, saved as the next series of the session under way,
-    /// or of a new one started at `date`. A series started and never shot in is gone on with.
+    /// or of a new one started at `date`. A series with no holes yet, or none left after Ångra,
+    /// is gone on with.
     func beginSeries(caliber: Double, at date: Date, in context: ModelContext) {
         letGoOfDeleted()
         // A series tapped in ends any following.
         following = false
         followedCard = false
-        if byHand, let linked, linked.shots.isEmpty { return }
+        if byHand, let linked, linked.holes.isEmpty { return }
         clear()
         let session = session ?? newSession(at: date, caliber: caliber, in: context)
         linked = session.addSeries()

@@ -73,6 +73,37 @@ struct SessionRecorderTests {
         #expect(recorder.session?.orderedSeries.map { $0.holes.count } == [10, 1])
     }
 
+    @Test("a tapped series whose holes were all undone is gone on with, not counted, and not kept")
+    func undoneSeries() throws {
+        let recorder = SessionRecorder()
+        for n in 1...5 { tap(n, on: recorder) }
+        tap(6, on: recorder)
+        let last = try #require(recorder.card.holes.last)
+        recorder.card.remove(last.id, caliber: 5.6, in: context)
+        recorder.endSeries()
+        recorder.startSeries(caliber: 5.6, in: context)
+        #expect(recorder.card.savedIn?.series == 2, "Starta serie goes on with the series emptied by Ångra")
+        let ended = try #require(recorder.endSession(in: context))
+        #expect(ended.orderedSeries.map(\.number) == [1])
+        #expect(ended.stats.seriesTotals.count == 1)
+    }
+
+    @Test("a followed series whose holes were all taken away stays: its edits are what the finder got wrong")
+    func emptiedFoundSeriesStays() throws {
+        let recorder = SessionRecorder()
+        tap(1, on: recorder)
+        recorder.card.startFollowing()
+        let found = [1, 2].map { n in
+            TrackedShot(number: n, fit: HoleFit(x: Double(n), y: 9, sd: 0.3, fitted: Point(x: Double(n), y: 9), correction: 0, method: .fit, score: 1),
+                        appeared: Double(n), confirmed: Double(n) + 0.5)
+        }
+        recorder.card.receive(found, origin: .camera, caliber: 5.6, dated: { _ in .now }, in: context)
+        for hole in recorder.card.holes { recorder.card.remove(hole.id, caliber: 5.6, in: context) }
+        let ended = try #require(recorder.endSession(in: context))
+        #expect(ended.orderedSeries.map { $0.shots.count } == [1, 2])
+        #expect(ended.stats.seriesTotals.count == 1)
+    }
+
     @Test("Starta serie again before a shot goes on with the same series")
     func startedTwice() throws {
         let recorder = SessionRecorder()

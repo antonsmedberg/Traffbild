@@ -29,8 +29,10 @@ public struct SessionStats: Sendable, Hashable {
     public var clock: String? { mpi.map { clockReading(clockAngle($0)) } }
 }
 
-/// The numbers for a session of series, each hole scored in whole micrometres.
+/// The numbers for a session of series, each hole scored in whole micrometres. A series with
+/// no holes (all of them taken away) adds no total.
 public func sessionStats(_ series: [[Shot]], caliber: Double) -> SessionStats {
+    let series = series.filter { !$0.isEmpty }
     let holes = series.flatMap { $0 }
     let scores = holes.map { $0.scored(caliber: caliber) }
     let group = groupStats(holes.map(\.point), caliber: caliber)
