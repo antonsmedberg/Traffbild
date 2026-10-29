@@ -19,16 +19,17 @@ struct TrackingPanel: View {
                     .accessibilityLabel("Läst av filmen")
             }
             ShotTimeline(shots: tracking.shots, caliber: tracking.caliber, span: span)
+            // Closures, not method references: those make the preview's build ambiguous here.
             HStack(spacing: 8) {
                 switch tracking.state {
                 case .watching:
-                    Button("Pausa", systemImage: "pause.fill", action: tracking.pause)
+                    Button("Pausa", systemImage: "pause.fill") { tracking.pause() }
                 case .paused, .interrupted:
-                    Button("Fortsätt", systemImage: "play.fill", action: tracking.resume)
+                    Button("Fortsätt", systemImage: "play.fill") { tracking.resume() }
                 default:
                     EmptyView()
                 }
-                Button(isOver ? "Stäng" : "Avsluta", systemImage: "xmark", action: tracking.stop)
+                Button(isOver ? "Stäng" : "Avsluta", systemImage: "xmark") { tracking.stop() }
             }
             .buttonStyle(SecondaryButtonStyle())
             .labelStyle(.titleAndIcon)

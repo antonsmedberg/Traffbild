@@ -80,96 +80,109 @@ struct ShootTab: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    if boardFailed {
-                        ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
-                    } else {
-                        BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
-                                  holeAt: { point in shots.index(near: point, caliber: caliber).map { card[$0].id } },
-                                  onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
-                            .id(sheet)
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        ScoreStrip(cells: shots.cells(caliber: caliber))
-                        ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
-                        if !tracking.isActive {
-                            FollowMenu(movie: $movieItem, hasCamera: Self.hasCamera, watch: watch, chooseFile: { showsMovieFiles = true })
-                        }
-                        QuickVerdict(points: shots.map(\.point), caliber: caliber)
-                        NextSeries(points: shots.map(\.point), caliber: caliber)
-                        if let linked {
-                            Label("Sparad som serie \(linked.date.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
-                                .font(.footnote)
-                                .foregroundStyle(Palette.good)
-                        } else if let savedAt {
-                            Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
-                                .font(.footnote)
-                                .foregroundStyle(Palette.good)
-                        }
-                    }
-                    .sheetStyle()
-                    if tracking.isActive {
-                        TrackingPanel(tracking: tracking)
-                    }
-                }
-                .padding(16)
-            }
-            .background(Palette.ground)
-            .navigationTitle("Skjut")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }))
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    ProfileMenu(profiles: profiles, activeID: $activeProfileID, distance: distance)
-                }
-            }
-            .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-                if let selected, card.indices.contains(selected) {
-                    HoleCheck(number: selected + 1, shot: card[selected].shot, caliber: caliber) { remove(card[selected].id) }
-                        .presentationDetents([.medium, .large])
-                        // The board stays in reach above: drag the hole and watch the check change.
-                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                }
-            }
-            .onChange(of: activeProfileID) { caliberChoice = nil }
-            .onChange(of: delivery?.id, initial: true) { receive() }
-            .onChange(of: card) { keepLinked() }
-            .onChange(of: caliber) { keepLinked() }
-            .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
-            .onChange(of: movieItem) {
-                guard let item = movieItem else { return }
-                movieItem = nil
-                Task {
-                    // A video that can't be loaded (iCloud offline, unknown format) says so.
-                    guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else {
-                        tracking.couldNotOpen()
-                        return
-                    }
-                    follow(movie.url)
-                }
-            }
-            .fileImporter(isPresented: $showsMovieFiles, allowedContentTypes: [.movie]) { result in
-                // A file from another app is lent: copied while access is granted, read from the copy.
-                guard case .success(let url) = result else { return }
-                let granted = url.startAccessingSecurityScopedResource()
-                defer { if granted { url.stopAccessingSecurityScopedResource() } }
-                let copy = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(url.pathExtension)
-                do {
-                    try FileManager.default.copyItem(at: url, to: copy)
-                } catch {
-                    tracking.couldNotOpen()
-                    return
-                }
-                follow(copy)
-            }
-            // The camera stops when the tab is left; a recording goes on being read.
-            .onDisappear { if tracking.source == .camera { tracking.stop() } }
-            .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
-            .sensoryFeedback(.selection, trigger: valueChanges)
+            // In two parts, and the longer closures in methods: as one expression the preview's
+            // build can't type-check it in time.
+            page
+                .onChange(of: activeProfileID) { caliberChoice = nil }
+                .onChange(of: delivery?.id, initial: true) { receive() }
+                .onChange(of: card) { keepLinked() }
+                .onChange(of: caliber) { keepLinked() }
+                .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
+                .onChange(of: movieItem) { pickMovie() }
+                .fileImporter(isPresented: $showsMovieFiles, allowedContentTypes: [.movie]) { importMovie($0) }
+                // The camera stops when the tab is left; a recording goes on being read.
+                .onDisappear { if tracking.source == .camera { tracking.stop() } }
+                .sensoryFeedback(trigger: card.count) { old, new in new > old ? .impact(weight: .light) : .impact(weight: .medium) }
+                .sensoryFeedback(.selection, trigger: valueChanges)
         }
+    }
+
+    /// The board, the score and the following under it, with the card and profile menus and
+    /// the hole check.
+    private var page: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                if boardFailed {
+                    ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
+                } else {
+                    BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
+                              holeAt: { point in shots.index(near: point, caliber: caliber).map { card[$0].id } },
+                              onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
+                        .id(sheet)
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    ScoreStrip(cells: shots.cells(caliber: caliber))
+                    ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
+                    if !tracking.isActive {
+                        FollowMenu(movie: $movieItem, hasCamera: Self.hasCamera, watch: watch, chooseFile: { showsMovieFiles = true })
+                    }
+                    QuickVerdict(points: shots.map(\.point), caliber: caliber)
+                    NextSeries(points: shots.map(\.point), caliber: caliber)
+                    if let linked {
+                        Label("Sparad som serie \(linked.date.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.good)
+                    } else if let savedAt {
+                        Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.good)
+                    }
+                }
+                .sheetStyle()
+                if tracking.isActive {
+                    TrackingPanel(tracking: tracking)
+                }
+            }
+            .padding(16)
+        }
+        .background(Palette.ground)
+        .navigationTitle("Skjut")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }))
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                ProfileMenu(profiles: profiles, activeID: $activeProfileID, distance: distance)
+            }
+        }
+        .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+            if let selected, card.indices.contains(selected) {
+                HoleCheck(number: selected + 1, shot: card[selected].shot, caliber: caliber) { remove(card[selected].id) }
+                    .presentationDetents([.medium, .large])
+                    // The board stays in reach above: drag the hole and watch the check change.
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
+        }
+    }
+
+    /// A video picked in Photos, read from the app's copy; one that can't be loaded (iCloud
+    /// offline, unknown format) says so.
+    private func pickMovie() {
+        guard let item = movieItem else { return }
+        movieItem = nil
+        Task {
+            guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else {
+                tracking.couldNotOpen()
+                return
+            }
+            follow(movie.url)
+        }
+    }
+
+    /// A file from another app is lent: copied while access is granted, read from the copy.
+    private func importMovie(_ result: Result<URL, any Error>) {
+        guard case .success(let url) = result else { return }
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        let copy = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(url.pathExtension)
+        do {
+            try FileManager.default.copyItem(at: url, to: copy)
+        } catch {
+            tracking.couldNotOpen()
+            return
+        }
+        follow(copy)
     }
 
     private var boardHoles: [BoardHole] {
