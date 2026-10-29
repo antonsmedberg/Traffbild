@@ -35,6 +35,16 @@ final class SessionRecorder {
         cardsStarted += 1
     }
 
+    /// What the scoreboard counts beside the card's own series: while a session is under way,
+    /// its total and its inner tens, the same as its summary; without one, no total and the
+    /// card's inner tens.
+    func sessionFigures(caliber: Double) -> (total: Int?, innerTens: Int) {
+        guard let stats = session?.stats else {
+            return (nil, card.shots.filter { $0.scored(caliber: caliber).innerTen }.count)
+        }
+        return (stats.total, stats.innerTens)
+    }
+
     /// The series ends as it is: the card stays on show, saved, until the next one starts.
     func endSeries() {
         seriesOpen = false

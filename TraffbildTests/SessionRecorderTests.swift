@@ -104,6 +104,21 @@ struct SessionRecorderTests {
         #expect(ended.stats.seriesTotals.count == 1)
     }
 
+    @Test("the scoreboard's inner tens are the session's while one is under way, as the total beside them; the card's without one")
+    func scoreboardInnerTens() throws {
+        let recorder = SessionRecorder()
+        // Series 1: five inner tens, 1 mm out. Series 2: one 8, 60 mm low.
+        for _ in 1...5 { recorder.tap(Shot(x: 1, y: 0), caliber: 5.6, in: context) }
+        recorder.tap(Shot(x: 0, y: -60), caliber: 5.6, in: context)
+        let figures = recorder.sessionFigures(caliber: 5.6)
+        #expect(figures.total == 58)
+        #expect(figures.innerTens == 5, "the session's, not series 2's")
+        // A card that is no session (a photo's, or the demo card): its own inner tens.
+        let card = SessionRecorder([Shot(x: 1, y: 0), Shot(x: 0, y: -60)]).sessionFigures(caliber: 5.6)
+        #expect(card.total == nil)
+        #expect(card.innerTens == 1)
+    }
+
     @Test("Starta serie again before a shot goes on with the same series")
     func startedTwice() throws {
         let recorder = SessionRecorder()

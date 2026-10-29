@@ -223,8 +223,9 @@ struct ShootTab: View {
     }
 
     private var scoreboard: some View {
-        ScoreboardView(last: cells.last, seriesTotal: cells.reduce(0) { $0 + $1.value }, seriesShots: cells.count,
-                       seriesLength: card.capacity, sessionTotal: recorder.session?.stats.total, innerTens: cells.filter(\.innerTen).count)
+        let figures = recorder.sessionFigures(caliber: caliber)
+        return ScoreboardView(last: cells.last, seriesTotal: cells.reduce(0) { $0 + $1.value }, seriesShots: cells.count,
+                              seriesLength: card.capacity, sessionTotal: figures.total, innerTens: figures.innerTens)
     }
 
     /// Under the score: the followed shots, and where the card is saved.
