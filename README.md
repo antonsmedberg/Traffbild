@@ -5,7 +5,8 @@ on the phone and teaches you to read your groups: where the centre sits, how
 large the spread is, whether a pattern is more than chance, and what would gain
 points. It is the native sibling of the Träffbild web page and implements the
 same rules, formulas, wording and look (`~/Developer/Sandbox/skjuttavla/SPEC.md`).
-The interface is Swedish.
+The interface is Swedish. The MVP it is built toward, live scoring from a camera
+box at the firing line, is `docs/MVP.md`.
 
 ## What is in it
 
@@ -67,6 +68,22 @@ The interface is Swedish.
 - **Sessioner**: the sessions by week, newest first; a swipe deletes one. A
   session opens on all its holes on one target with the group's centre, each
   series on its score strip, and the same summary as when it ended.
+
+## Where it differs from the MVP
+
+`docs/MVP.md` is the spec; so far, milestones M0 to M3 are built, and these
+choices differ from it:
+
+- The target is the 3D board, calm and straight, not a flat `Canvas`; the
+  sessions' overview target is drawn with `Canvas`.
+- The scoreboard is drawn in code, dark first with one orange accent, until
+  there are scoreboard graphics to frame it.
+- One package with two targets (`TraffbildCore`, `TraffbildBoard`) and the app,
+  rather than five packages; the Pi link comes with M4, and with it the Box tab.
+- Shots can also be tapped in, followed through the phone's camera or read from
+  a recording.
+- Inställningar has no handedness, target type or language yet: nothing reads
+  them until the error hints (M7), more targets and English.
 
 ## Layout
 
