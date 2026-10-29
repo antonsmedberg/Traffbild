@@ -135,8 +135,10 @@ final class SessionRecorder {
                 } catch {
                     return
                 }
+                // The recorder gone, the demo goes with it.
+                guard let self else { return }
                 let point = simulateShot(shooter, &random)
-                self?.tap(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), caliber: caliber, in: context)
+                tap(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), caliber: caliber, in: context)
             }
         }
     }
