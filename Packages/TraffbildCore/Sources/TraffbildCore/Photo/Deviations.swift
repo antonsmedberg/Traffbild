@@ -16,8 +16,9 @@ func onFigure(radius: Double, angle: Double, half: Double) -> Bool {
     abs(remainder(angle, .pi / 2)) * radius < half && figureRadii.contains { abs(radius - $0) < half }
 }
 
-/// Each pixel's luma minus the running median of its own ring; 0 off the target, on the
-/// black's edge and, unless `figures` is set, where the figures are.
+/// Each pixel's luma minus the running median of its own ring (inside the inner ten, minus
+/// the black's median); 0 off the target, on the black's edge and, unless `figures` is set,
+/// where the figures are. `maxRadiusMM` reaches 60 mm at least.
 func deviations(_ card: Bitmap, pixelsPerMM: Double, maxRadiusMM: Double, figures: Bool = false) -> [Double] {
     let w = card.width, c = Double(w) / 2
     let radialStep = 0.25, angles = 720
@@ -30,12 +31,30 @@ func deviations(_ card: Bitmap, pixelsPerMM: Double, maxRadiusMM: Double, figure
             polar[row * angles + k] = UInt8(card.luma(at: CGPoint(x: c + r * cos(t), y: c + r * sin(t))).map { min(255, max(0, $0)) } ?? 0)
         }
     }
+    // Inside the inner ten's line the print is ink alone, and a ring there is too short for a
+    // median of its own: a hole near the centre fills half of it and would be its own
+    // reference, which pushed its fit outward. There each pixel is compared with the black's
+    // median 30-60 mm out instead.
+    let plainInk = Int((Target.innerTen - 1) / radialStep)
+    let inkRows = Int(30 / radialStep)...min(rows - 1, Int(60 / radialStep))
+    var inkHistogram = [Int](repeating: 0, count: 256)
+    for row in inkRows {
+        for k in 0..<angles { inkHistogram[Int(polar[row * angles + k])] += 1 }
+    }
+    var seenInk = 0
+    let ink = inkHistogram.firstIndex { count in
+        seenInk += count
+        return 2 * seenInk > inkRows.count * angles
+    } ?? 0
     // Running median round each ring, from a 256-bin histogram.
     var deviation = [Int16](repeating: 0, count: rows * angles)
     polar.withUnsafeBufferPointer { polar in
         deviation.withUnsafeMutableBufferPointer { deviation in
             var histogram = [Int](repeating: 0, count: 256)
-            for row in 0..<rows {
+            for row in 0..<plainInk {
+                for k in 0..<angles { deviation[row * angles + k] = Int16(Int(polar[row * angles + k]) - ink) }
+            }
+            for row in plainInk..<rows {
                 let r = max(Double(row) * radialStep, 0.5)
                 let degrees = min(90, max(10, 20 / r * 180 / .pi))
                 let half = Int(degrees * Double(angles) / 360)

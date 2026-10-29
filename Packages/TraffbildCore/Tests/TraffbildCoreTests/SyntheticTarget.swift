@@ -42,11 +42,12 @@ struct SyntheticTarget: Sendable, CustomTestStringConvertible {
         "\(holes.count) holes of \(caliber) mm at \(mmPerPixel) mm per pixel, turned \(turn) rad, blur \(blur) px, noise \(noise), seed \(seed)"
     }
 
-    /// The photo as PNG data.
-    func png(with context: CIContext) throws -> Data {
+    /// The photo's pixels.
+    func bitmap(with context: CIContext) throws -> Bitmap {
         let sharp = CIImage(cgImage: try drawn())
         let blurred = sharp.clampedToExtent().applyingGaussianBlur(sigma: blur).cropped(to: sharp.extent)
         var photo = try pixels(of: blurred, with: context)
+        guard noise > 0 else { return photo }
         var random = SeededRandom(seed: seed)
         for i in stride(from: 0, to: photo.data.count, by: 4) {
             let grain = noise * random.normal()
@@ -54,6 +55,12 @@ struct SyntheticTarget: Sendable, CustomTestStringConvertible {
                 photo.data[channel] = UInt8(min(255, max(0, (Double(photo.data[channel]) + grain).rounded())))
             }
         }
+        return photo
+    }
+
+    /// The photo as PNG data.
+    func png(with context: CIContext) throws -> Data {
+        let photo = try bitmap(with: context)
         let data = NSMutableData()
         guard let image = photo.cgImage(), let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil)
         else { throw PhotoError("Could not encode the synthetic target") }

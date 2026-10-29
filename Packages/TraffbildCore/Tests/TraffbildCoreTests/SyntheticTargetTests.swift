@@ -23,6 +23,22 @@ struct SyntheticTargetTests {
                         blur: 1.2, noise: 6, seed: 7),
     ]
 
+    @Test("a hole near the centre is fitted where it was drawn, on a card drawn straight",
+          arguments: [(5.6, 2.0), (5.6, 3.8), (9.0, 3.8), (9.0, 6.0)])
+    func nearTheCentre(caliber: Double, distance: Double) throws {
+        let pixelsPerMM = 8.0, size = 2240
+        let truth = Point(x: distance * cos(1.1), y: distance * sin(1.1))
+        let target = SyntheticTarget(holes: [truth], caliber: caliber, mmPerPixel: 1 / pixelsPerMM, width: size, height: size, blur: 3, noise: 0)
+        let card = try target.bitmap(with: CIContext())
+        let middle = CGPoint(x: Double(size) / 2, y: Double(size) / 2)
+        let (ink, cardLevel) = levels(card, around: middle, radius: Target.blackRadius * pixelsPerMM)
+        let rectified = Rectified(card: card, ink: ink, cardLevel: cardLevel, pixelsPerMM: pixelsPerMM, residual: (dx: 0, dy: 0), rms: 0,
+                                  sourcePixelsPerMM: pixelsPerMM, edgeRMS: 0)
+        let fit = try #require(PhotoMeasurement(rectified, caliber: caliber).fit([truth]).first)
+        let miss = hypot(fit.x - truth.x, fit.y - truth.y)
+        #expect(miss <= 0.3, "a \(caliber) mm hole \(distance) mm from the centre was fitted \(miss) mm away")
+    }
+
     @Test("the black disk is found where it was drawn, and every hole and no other, each scoring what it was drawn to score",
           arguments: targets)
     func roundTrip(target: SyntheticTarget) throws {
@@ -41,19 +57,9 @@ struct SyntheticTargetTests {
                     "the hole at (\(truth.x), \(truth.y)), found at (\(found.x), \(found.y))")
             misses.append((truth, hypot(found.x - truth.x, found.y - truth.y)))
         }
-        // Every centre within the MVP's 0,3 mm budget. One cause still keeps a hole near the
-        // centre outside it, without changing its score: within 12,7 mm of the centre the
-        // deviations compare a pixel with the median of half its ring, and a hole near the
-        // centre fills half of that on its inner side, so its fit is pushed outward: 1,8 mm
-        // for a .22 hole 2 mm out, 1,6 mm for a 9 mm hole 3,8 mm out, under 0,2 mm from 6
-        // and 9 mm out. Every hole that near is an inner ten worth 10,9.
-        for (truth, miss) in misses where hypot(truth.x, truth.y) > Target.innerTen {
+        // Every centre within the MVP's 0,3 mm budget.
+        for (truth, miss) in misses {
             #expect(miss <= 0.3, "seed \(target.seed): the hole at (\(truth.x), \(truth.y)) was found \(miss) mm away")
-        }
-        withKnownIssue("a hole near the centre pushed outward") {
-            for (truth, miss) in misses where hypot(truth.x, truth.y) <= Target.innerTen {
-                #expect(miss <= 0.3, "seed \(target.seed): the hole at (\(truth.x), \(truth.y)) was found \(miss) mm away")
-            }
         }
     }
 }
