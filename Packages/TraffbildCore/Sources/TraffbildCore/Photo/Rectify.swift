@@ -321,6 +321,8 @@ func uprightTurn(_ e: PixelEllipse) -> Double {
 
 public func rectify(_ photo: CIImage, raw: Bitmap, hint: PhotoHint, pixelsPerMM: Double = 8, frame: Double = 280,
                     with context: CIContext) throws -> Rectified {
+    let interval = photoSignposter.beginInterval("Straighten")
+    defer { photoSignposter.endInterval("Straighten", interval) }
     let found = try blackEllipse(in: raw, hint: hint)
     let e = found.ellipse
     // The ellipse back to the 100 mm circle; the turn that remains comes from the figures.
@@ -345,6 +347,7 @@ public func rectify(_ photo: CIImage, raw: Bitmap, hint: PhotoHint, pixelsPerMM:
     let fit = fitRefinement(sets)
     card = straighten(raw, size: size, affine: map(turn), centre: centre, pixelsPerMM: pixelsPerMM, refine: fit.refinement)
     let check = trueCentre(card, pixelsPerMM: pixelsPerMM)
+    photoLog.debug("Straightened: rings \(fit.rms, format: .fixed(precision: 3)) mm RMS, black's edge \(found.rmsMM, format: .fixed(precision: 3)) mm RMS")
     return Rectified(card: card, ink: ink, cardLevel: cardLevel, pixelsPerMM: pixelsPerMM, residual: check, rms: fit.rms,
                      sourcePixelsPerMM: (e.a * e.b).squareRoot() / Target.blackRadius, edgeRMS: found.rmsMM)
 }

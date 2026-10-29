@@ -1,0 +1,34 @@
+{
+  "title": "Bana 9, närbild",
+  "photo": "range-c-lane9-close",
+  "caliber": 9,
+  "reference": "data/fits/range-c-lane9-close.json, fitted by the web project's photo script; not gauge-checked",
+  "gaugeChecked": false,
+  "holes": [
+    {
+      "x": -25.19,
+      "y": 64.39,
+      "found": true
+    },
+    {
+      "x": 14.99,
+      "y": 18.42,
+      "found": true
+    },
+    {
+      "x": 24.37,
+      "y": 16.22,
+      "found": true
+    },
+    {
+      "x": -1.2,
+      "y": -39.41,
+      "found": false
+    },
+    {
+      "x": -12.41,
+      "y": -57.43,
+      "found": true
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "title": "Grovt foto, .22",
+  "drawn": {
+    "mmPerPixel": 0.65,
+    "width": 900,
+    "height": 800,
+    "offset": [
+      -20,
+      15
+    ],
+    "turn": 0.03,
+    "blur": 1.0,
+    "noise": 6,
+    "seed": 31
+  },
+  "caliber": 5.6,
+  "reference": "drawn: the holes are where they were drawn",
+  "gaugeChecked": true,
+  "holes": [
+    {
+      "x": 4.1,
+      "y": -3.3,
+      "found": true
+    },
+    {
+      "x": -19.0,
+      "y": 13.4,
+      "found": true
+    },
+    {
+      "x": 33.3,
+      "y": 22.9,
+      "found": true
+    },
+    {
+      "x": -52.5,
+      "y": -31.8,
+      "found": true
+    },
+    {
+      "x": 67.2,
+      "y": -58.4,
+      "found": true
+    },
+    {
+      "x": -86.3,
+      "y": 63.9,
+      "found": true
+    }
+  ],
+  "knownIssue": "At 1,5 pixels per mm the hole 107 mm out, in the white, is found 0,33 mm off (outward), inside its own sd of 0,39 mm."
+}

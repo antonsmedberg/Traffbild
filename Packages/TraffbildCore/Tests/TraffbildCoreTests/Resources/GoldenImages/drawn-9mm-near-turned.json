@@ -1,0 +1,56 @@
+{
+  "title": "9 mm, nära och snett",
+  "drawn": {
+    "mmPerPixel": 0.3,
+    "width": 1600,
+    "height": 1300,
+    "offset": [
+      40,
+      -30
+    ],
+    "turn": -0.08,
+    "blur": 1.0,
+    "noise": 5,
+    "seed": 23
+  },
+  "caliber": 9.0,
+  "reference": "drawn: the holes are where they were drawn",
+  "gaugeChecked": true,
+  "holes": [
+    {
+      "x": -3.1,
+      "y": 6.2,
+      "found": true
+    },
+    {
+      "x": 21.4,
+      "y": -9.3,
+      "found": true
+    },
+    {
+      "x": -30.2,
+      "y": -22.7,
+      "found": true
+    },
+    {
+      "x": 44.6,
+      "y": 33.9,
+      "found": true
+    },
+    {
+      "x": -58.8,
+      "y": 52.1,
+      "found": true
+    },
+    {
+      "x": 79.5,
+      "y": -72.3,
+      "found": true
+    },
+    {
+      "x": -90.6,
+      "y": -71.2,
+      "found": true
+    }
+  ]
+}

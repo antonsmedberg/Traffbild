@@ -95,10 +95,17 @@ xcodebuild build -project Traffbild.xcodeproj -scheme Traffbild \
 ```
 
 Core tests (Swift Testing, on the Mac, no simulator): the golden values of
-`core.test.mjs` with the same tolerances, the v4 additions, the photo
-pipeline on two range photos, which must reproduce every fitted shot of the web
-project's `data/fits` within 0.5 mm, and the sequence tracker on a 12 s clip of
-the web project's labelled recordings (`Exports/dataset/sequences`).
+`core.test.mjs` with the same tolerances, scoring in whole micrometres at every
+ring edge for both gauges, the session statistics, the photo pipeline on two
+range photos, which must reproduce every fitted shot of the web project's
+`data/fits` within 0.5 mm, targets drawn with holes at known places, and the
+sequence tracker on a 12 s clip of the web project's labelled recordings
+(`Exports/dataset/sequences`). The golden images (`Resources/GoldenImages`: the
+two range photos, whose references are not gauge-checked, and three drawn
+targets) must give every hole within the MVP's 0,3 mm, its score, and no other
+hole; a case that can't yet says why in its `knownIssue`. The pipeline's
+stages are signposted (`com.antonsmedberg.traffbild`, category `photo`) for
+timing in Instruments.
 
 ```sh
 cd Packages/TraffbildCore && swift test

@@ -1,0 +1,71 @@
+{
+  "title": "Tät grupp runt mitten, .22",
+  "drawn": {
+    "mmPerPixel": 0.5,
+    "width": 1200,
+    "height": 1000,
+    "offset": [
+      0,
+      0
+    ],
+    "turn": 0.0,
+    "blur": 0.8,
+    "noise": 3,
+    "seed": 11
+  },
+  "caliber": 5.6,
+  "reference": "drawn: the holes are where they were drawn",
+  "gaugeChecked": true,
+  "holes": [
+    {
+      "x": 0.8,
+      "y": 1.2,
+      "found": true
+    },
+    {
+      "x": 7.9,
+      "y": 3.6,
+      "found": true
+    },
+    {
+      "x": -6.4,
+      "y": 5.1,
+      "found": true
+    },
+    {
+      "x": 2.2,
+      "y": -7.6,
+      "found": true
+    },
+    {
+      "x": -8.4,
+      "y": -4.0,
+      "found": true
+    },
+    {
+      "x": 10.6,
+      "y": -6.8,
+      "found": true
+    },
+    {
+      "x": -2.6,
+      "y": 12.2,
+      "found": true
+    },
+    {
+      "x": 13.6,
+      "y": 8.2,
+      "found": true
+    },
+    {
+      "x": -12.9,
+      "y": 9.6,
+      "found": true
+    },
+    {
+      "x": 5.2,
+      "y": 16.4,
+      "found": true
+    }
+  ]
+}

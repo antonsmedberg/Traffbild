@@ -229,6 +229,8 @@ public struct PhotoMeasurement: Sendable {
     /// where they were last placed, and with the holes at `masking` (already measured)
     /// masked throughout; then each centre's uncertainty and ring correction.
     public func fit(_ starts: [Point], masking: [Point] = []) -> [HoleFit] {
+        let interval = photoSignposter.beginInterval("Fit holes")
+        defer { photoSignposter.endInterval("Fit holes", interval) }
         let (w, c, r, ppm) = (width, centrePixel, discRadius, pixelsPerMM)
         let search = min(2.5, 0.5 * caliber) * ppm
         let origins = starts.map { (x: c + $0.x * ppm, y: c - $0.y * ppm) }

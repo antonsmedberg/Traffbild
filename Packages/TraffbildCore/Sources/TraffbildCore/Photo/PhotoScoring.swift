@@ -4,6 +4,12 @@
 import CoreGraphics
 import CoreImage
 import Foundation
+import os
+
+/// The photo pipeline's log, and its stages as signpost intervals for Instruments: Load
+/// photo, Straighten, Find holes and Fit holes, inside Read photo.
+let photoLog = Logger(subsystem: "com.antonsmedberg.traffbild", category: "photo")
+let photoSignposter = OSSignposter(logger: photoLog)
 
 /// A photo ready to read: scaled to a workable size, with its pixels and when it was taken.
 public struct PhotoSource: Sendable {
@@ -13,9 +19,13 @@ public struct PhotoSource: Sendable {
     public let date: Date?
 
     public init(_ data: Data, with context: CIContext) throws {
+        let interval = photoSignposter.beginInterval("Load photo")
+        defer { photoSignposter.endInterval("Load photo", interval) }
         image = limited(try loadPhoto(data))
-        raw = try pixels(of: image, with: context)
+        let raw = try pixels(of: image, with: context)
+        self.raw = raw
         date = photoDate(data)
+        photoLog.debug("Loaded a photo of \(raw.width) x \(raw.height) pixels")
     }
 }
 
@@ -52,10 +62,14 @@ public struct PhotoAnalysis: Sendable {
 
     /// Straightens the photo round the black disk at `hint` and fits every hole found.
     public init(_ source: PhotoSource, hint: PhotoHint, caliber: Double, with context: CIContext) throws {
+        let interval = photoSignposter.beginInterval("Read photo")
+        defer { photoSignposter.endInterval("Read photo", interval) }
         self.hint = hint
         let rectified = try rectify(source.image, raw: source.raw, hint: hint, with: context)
         measurement = PhotoMeasurement(rectified, caliber: caliber)
-        holes = measurement.findHoles()
+        let holes = measurement.findHoles()
+        self.holes = holes
+        photoLog.debug("Read a photo: \(holes.count) holes")
     }
 }
 
@@ -102,6 +116,8 @@ extension PhotoMeasurement {
     /// The holes in the photo: every candidate fitted, the ones that found too little or
     /// landed on another hole dropped, and the rest fitted again together.
     public func findHoles() -> [HoleFit] {
+        let interval = photoSignposter.beginInterval("Find holes")
+        defer { photoSignposter.endInterval("Find holes", interval) }
         let first = fit(candidates()).filter { $0.method == .fit }
         var kept: [HoleFit] = []
         for hole in first.sorted(by: { $0.score > $1.score })
