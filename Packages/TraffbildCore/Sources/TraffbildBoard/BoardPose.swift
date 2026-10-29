@@ -15,14 +15,17 @@ public struct BoardPose: Sendable, Hashable {
     public var pitch = 0.0
     /// Turned about its vertical axis, radians; positive brings its left edge toward you.
     public var yaw = 0.0
+    /// Twisted in its own plane, radians; positive turns it anticlockwise as you see it.
+    public var roll = 0.0
     /// 1 frames the whole card.
     public var zoom = 1.0
     /// How far the card is slid across the view, metres (x right, y up).
     public var pan = SIMD2<Double>.zero
 
-    public init(pitch: Double = 0, yaw: Double = 0, zoom: Double = 1, pan: SIMD2<Double> = .zero) {
+    public init(pitch: Double = 0, yaw: Double = 0, roll: Double = 0, zoom: Double = 1, pan: SIMD2<Double> = .zero) {
         self.pitch = pitch
         self.yaw = yaw
+        self.roll = roll
         self.zoom = zoom
         self.pan = pan
     }
@@ -30,7 +33,12 @@ public struct BoardPose: Sendable, Hashable {
     public static let straight = BoardPose()
     /// The most the card tilts either way: 40 degrees.
     public static let maxTilt = 40 * Double.pi / 180
+    /// The most it twists either way: 20 degrees.
+    public static let maxTwist = 20 * Double.pi / 180
     public static let zoomRange = 1.0...8.0
+    /// The furthest the card slides either way: until its edge reaches the middle of the view,
+    /// so every part of it can be looked at close up; metres.
+    public static let reach = SIMD2(BoardPrint.cardWidth, BoardPrint.cardHeight) / 2000
     /// The camera's distance from the card, metres.
     public static let distance = 0.7
     /// The card and a margin round it, half its height and half its width, metres.
@@ -38,18 +46,17 @@ public struct BoardPose: Sendable, Hashable {
 
     /// Within a quarter of a degree, a hundredth of the zoom and a millimetre of straight.
     public var isStraight: Bool {
-        abs(pitch) < 0.004 && abs(yaw) < 0.004 && abs(zoom - 1) < 0.01 && simd_length(pan) < 0.001
+        abs(pitch) < 0.004 && abs(yaw) < 0.004 && abs(roll) < 0.004 && abs(zoom - 1) < 0.01 && simd_length(pan) < 0.001
     }
 
-    /// Within the tilt and zoom limits, slid no further than brings the card's edge to the
-    /// middle of the view, so every part of it can be looked at close up.
+    /// Within the tilt, twist, zoom and slide limits.
     public func clamped() -> BoardPose {
         var pose = self
         pose.pitch = min(Self.maxTilt, max(-Self.maxTilt, pitch))
         pose.yaw = min(Self.maxTilt, max(-Self.maxTilt, yaw))
+        pose.roll = min(Self.maxTwist, max(-Self.maxTwist, roll))
         pose.zoom = min(Self.zoomRange.upperBound, max(Self.zoomRange.lowerBound, zoom))
-        let reach = SIMD2(BoardPrint.cardWidth, BoardPrint.cardHeight) / 2000
-        pose.pan = simd_clamp(pan, -reach, reach)
+        pose.pan = simd_clamp(pan, -Self.reach, Self.reach)
         return pose
     }
 
@@ -60,10 +67,12 @@ public struct BoardPose: Sendable, Hashable {
         return 2 * atan(half / Self.distance / zoom)
     }
 
-    /// The card's placement in the scene: turned about its centre, then slid.
+    /// The card's placement in the scene: twisted in its plane and turned about its centre,
+    /// then slid.
     public var transform: simd_double4x4 {
         let slide = simd_double4x4(translation: SIMD3(pan.x, pan.y, 0))
-        let turn = simd_double4x4(simd_quatd(angle: yaw, axis: [0, 1, 0]) * simd_quatd(angle: pitch, axis: [1, 0, 0]))
+        let turn = simd_double4x4(simd_quatd(angle: yaw, axis: [0, 1, 0]) * simd_quatd(angle: pitch, axis: [1, 0, 0])
+                                      * simd_quatd(angle: roll, axis: [0, 0, 1]))
         return slide * turn
     }
 
@@ -102,10 +111,11 @@ public struct BoardPose: Sendable, Hashable {
         return CGPoint(x: (x + 1) / 2 * size.width, y: (1 - y) / 2 * size.height)
     }
 
-    /// Zoomed by `factor` about `location`: the card point under it stays under it.
+    /// Zoomed by `factor` about `location`: the card point under it stays under it. Not held
+    /// within `zoomRange`: the fingers' rubber band and the pose the card rests at do that.
     public func zoomed(by factor: Double, about location: CGPoint, in size: CGSize) -> BoardPose {
         var pose = self
-        pose.zoom = min(Self.zoomRange.upperBound, max(Self.zoomRange.lowerBound, zoom * factor))
+        pose.zoom = zoom * factor
         guard let anchor = cardPoint(at: location, in: size) else { return pose }
         let held = transform * SIMD4(anchor.x / 1000, anchor.y / 1000, CardSurface.height(at: anchor) / 1000, 1)
         let aspect = size.width / size.height
@@ -113,17 +123,6 @@ public struct BoardPose: Sendable, Hashable {
         let depth = Self.distance - held.z
         let wanted = SIMD2(t * aspect * (2 * location.x / size.width - 1), t * (1 - 2 * location.y / size.height)) * depth
         pose.pan += wanted - SIMD2(held.x, held.y)
-        return pose
-    }
-
-    /// `fraction` (0-1) of the way to `other`: the angles and the slide evenly, the zoom by its
-    /// logarithm so that each doubling takes as long.
-    public func eased(toward other: BoardPose, by fraction: Double) -> BoardPose {
-        var pose = self
-        pose.pitch += (other.pitch - pitch) * fraction
-        pose.yaw += (other.yaw - yaw) * fraction
-        pose.zoom = exp(log(zoom) + (log(other.zoom) - log(zoom)) * fraction)
-        pose.pan += (other.pan - pan) * fraction
         return pose
     }
 

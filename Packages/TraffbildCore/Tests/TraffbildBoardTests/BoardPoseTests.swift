@@ -22,12 +22,12 @@ struct BoardPoseTests {
         #expect(abs(top.y - 195 * (1 - 1 / 1.05)) < 0.1)
     }
 
-    @Test("view points and card points map onto each other at any tilt, zoom and pan (seeded)")
+    @Test("view points and card points map onto each other at any tilt, twist, zoom and pan (seeded)")
     func roundTrip() throws {
         var random = SeededRandom(seed: 27)
         for _ in 0..<500 {
-            let pose = BoardPose(pitch: random.next(in: -0.7, 0.7), yaw: random.next(in: -0.7, 0.7), zoom: random.next(in: 1, 8),
-                                 pan: SIMD2(random.next(in: -0.05, 0.05), random.next(in: -0.05, 0.05)))
+            let pose = BoardPose(pitch: random.next(in: -0.7, 0.7), yaw: random.next(in: -0.7, 0.7), roll: random.next(in: -0.35, 0.35),
+                                 zoom: random.next(in: 1, 8), pan: SIMD2(random.next(in: -0.05, 0.05), random.next(in: -0.05, 0.05)))
             let point = Point(x: random.next(in: -126, 126), y: random.next(in: -129.5, 129.5))
             let shown = try #require(pose.viewPoint(of: point, in: view))
             let back = try #require(pose.cardPoint(at: shown, in: view))
@@ -58,17 +58,22 @@ struct BoardPoseTests {
         #expect(abs(after.x - before.x - 40) < 40 * 0.002 && abs(after.y - before.y + 25) < 25 * 0.002)
     }
 
-    @Test("tilt stops at 40 degrees and zoom at 1 and 8; easing gets there")
+    @Test("tilt stops at 40 degrees, twist at 20 and zoom at 1 and 8; a twist is not straight")
     func limits() {
-        let wild = BoardPose(pitch: 2, yaw: -2, zoom: 20, pan: SIMD2(5, -5)).clamped()
-        #expect(wild.pitch == BoardPose.maxTilt && wild.yaw == -BoardPose.maxTilt && wild.zoom == 8)
+        let wild = BoardPose(pitch: 2, yaw: -2, roll: 1, zoom: 20, pan: SIMD2(5, -5)).clamped()
+        #expect(wild.pitch == BoardPose.maxTilt && wild.yaw == -BoardPose.maxTilt && wild.roll == BoardPose.maxTwist && wild.zoom == 8)
         // Slid at most until the card's edge reaches the middle of the view.
         #expect(abs(wild.pan.x - 0.126) < 1e-12 && abs(wild.pan.y + 0.1295) < 1e-12)
         #expect(BoardPose(zoom: 0.2).clamped().zoom == 1)
         let target = BoardPose(pitch: 0.3, yaw: -0.2, zoom: 4, pan: SIMD2(0.01, 0))
-        #expect(BoardPose.straight.eased(toward: target, by: 0) == .straight)
-        let there = BoardPose.straight.eased(toward: target, by: 1)
-        #expect(abs(there.zoom - 4) < 1e-12 && there.pitch == 0.3 && there.yaw == -0.2 && there.pan == target.pan)
-        #expect(!target.isStraight && BoardPose.straight.isStraight)
+        #expect(!target.isStraight && BoardPose.straight.isStraight && !BoardPose(roll: 0.01).isStraight)
+    }
+
+    @Test("a twist turns the card in its plane: anticlockwise, its right edge's middle rises")
+    func twist() throws {
+        let pose = BoardPose(roll: 15 * Double.pi / 180)
+        let edge = try #require(pose.viewPoint(of: Point(x: 100, y: 0), in: view))
+        let straight = try #require(BoardPose.straight.viewPoint(of: Point(x: 100, y: 0), in: view))
+        #expect(edge.y < straight.y - 10 && edge.x < straight.x)
     }
 }

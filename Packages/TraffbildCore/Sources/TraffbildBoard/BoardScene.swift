@@ -167,8 +167,6 @@ public final class BoardScene {
     static let studioExposure: Float = 0.5
     /// The hardboard round the card, metres: large enough to fill the view at any tilt.
     static let backerSide: Float = 1.2
-    /// How fast the card eases toward where it is sent, per second.
-    static let easing = 18.0
     /// The least time between two swaps: `replace(using:)` is not for frame-rate updates,
     /// so a drag shows its hole at most ten times a second.
     static let swapInterval = Duration.milliseconds(100)
@@ -176,15 +174,22 @@ public final class BoardScene {
     @ObservationIgnored public let root = Entity()
     /// The scene's camera: a `RealityView` uses it as it is; a renderer makes it active.
     @ObservationIgnored public let camera = Entity()
-    /// Where the card is sent (by a gesture or a reset); it eases there frame by frame.
+    /// Where the card comes to rest (let go, or reset); it springs there frame by frame.
     @ObservationIgnored public var target = BoardPose.straight {
         didSet {
             target = target.clamped()
-            if target.isStraight != isStraight { isStraight = target.isStraight }
+            if !held { showStraight(target) }
         }
     }
-    /// Where the card is drawn now: hits are measured against this.
+    /// Where the card is drawn now, the phone's lean included: hits are measured against this.
     @ObservationIgnored public private(set) var pose = BoardPose.straight
+    /// Where the fingers and the spring have the card, before the phone's lean.
+    @ObservationIgnored public private(set) var motion = BoardMotion()
+    /// How the card springs to rest: `BoardSpring.reduced` with Reduce Motion.
+    @ObservationIgnored public var spring = BoardSpring.standard
+    /// The phone's lean (pitch, yaw), radians, added to the card as it is drawn from the next
+    /// frame.
+    @ObservationIgnored public var lean = SIMD2<Double>.zero
     /// The view's size in points; the card is framed for its shape.
     @ObservationIgnored public var viewSize = CGSize(width: 1, height: 1)
     /// Whether the card is, or is on its way back to, straight and whole.
@@ -217,6 +222,8 @@ public final class BoardScene {
     @ObservationIgnored private var drawing = false
     @ObservationIgnored private var drawer: Task<Void, Never>?
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// The card is in the fingers: drawn where they hold it, and the spring waits.
+    @ObservationIgnored private var held = false
 
     private var aspect: Double { viewSize.height > 0 ? viewSize.width / viewSize.height : 1 }
 
@@ -306,16 +313,48 @@ public final class BoardScene {
         place()
     }
 
-    /// Moves the card on toward `target` and frames it: call once per frame.
+    /// Springs the card on toward `target`, unless it is held, and frames it: call once per frame.
     public func advance(by seconds: Double) {
-        pose = pose.eased(toward: target, by: 1 - exp(-Self.easing * max(0, seconds)))
+        if !held { motion.advance(toward: target, by: seconds, spring: spring) }
         place()
     }
 
     /// Puts the card at `target` at once.
     public func settle() {
-        pose = target
+        motion = BoardMotion(pose: target)
         place()
+    }
+
+    /// The card in the fingers: drawn at `pose` as it is, past the limits it gives way at,
+    /// until `release`.
+    public func hold(_ pose: BoardPose) {
+        held = true
+        motion = BoardMotion(pose: pose)
+        showStraight(pose)
+        place()
+    }
+
+    /// Let go: the card springs from where it was held to `target`, starting at `velocity`.
+    public func release(velocity: SIMD8<Double> = .zero) {
+        held = false
+        motion.velocity = velocity
+        showStraight(target)
+    }
+
+    /// Carries on where `other` left off, held or springing, with its lean: for another card's
+    /// scene taking its place.
+    public func takeOver(from other: BoardScene) {
+        held = other.held
+        target = other.target
+        motion = other.motion
+        spring = other.spring
+        lean = other.lean
+        showStraight(held ? motion.pose : target)
+        place()
+    }
+
+    private func showStraight(_ pose: BoardPose) {
+        if pose.isStraight != isStraight { isStraight = pose.isStraight }
     }
 
     /// Draws these holes, off the main actor; a newer call replaces one not yet drawn.
@@ -409,6 +448,9 @@ public final class BoardScene {
     }
 
     private func place() {
+        pose = motion.pose
+        pose.pitch += lean.x
+        pose.yaw += lean.y
         let m = pose.transform
         pivot.transform = Transform(matrix: simd_float4x4(SIMD4<Float>(m.columns.0), SIMD4<Float>(m.columns.1),
                                                           SIMD4<Float>(m.columns.2), SIMD4<Float>(m.columns.3)))

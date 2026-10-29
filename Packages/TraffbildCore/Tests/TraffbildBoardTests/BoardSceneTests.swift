@@ -191,6 +191,29 @@ struct BoardSceneTests {
         }
     }
 
+    @Test("held, the card is drawn where the fingers have it; let go, it springs to rest; the phone's lean is added as drawn")
+    func holdAndRelease() async throws {
+        let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
+        let held = BoardPose(pitch: 0.5, roll: -0.3, zoom: 9)
+        scene.hold(held)
+        for _ in 0..<30 { scene.advance(by: 1.0 / 60) }
+        #expect(scene.pose == held && !scene.isStraight)
+        scene.target = .straight
+        scene.release()
+        #expect(scene.isStraight)
+        for _ in 0..<120 { scene.advance(by: 1.0 / 60) }
+        #expect(scene.pose == .straight)
+        scene.lean = SIMD2(0.02, -0.01)
+        scene.advance(by: 1.0 / 60)
+        #expect(scene.pose == BoardPose(pitch: 0.02, yaw: -0.01) && scene.motion.pose == .straight)
+        // Another card's scene carries on where this one is.
+        let next = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
+        scene.hold(BoardPose(yaw: 0.3, zoom: 2))
+        next.takeOver(from: scene)
+        next.advance(by: 1.0 / 60)
+        #expect(abs(next.pose.pitch - 0.02) < 1e-12 && abs(next.pose.yaw - 0.29) < 1e-12 && next.pose.zoom == 2 && !next.isStraight)
+    }
+
     @Test("once stopped, the board draws nothing more, and waiting for it returns")
     func stop() async throws {
         let scene = try await BoardScene(assets: boardAssets, highlightColour: testHighlight)
