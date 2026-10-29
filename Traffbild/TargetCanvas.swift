@@ -36,55 +36,6 @@ extension [Shot] {
     }
 }
 
-/// The group's marks: its centre (red cross), where its true centre lies with 95 %
-/// certainty (blue, filled) and where 95 % of the next shots land (blue, dashed).
-struct GroupMarks: Hashable {
-    var centre: Point
-    var region: TargetEllipse?
-    var prediction: TargetEllipse?
-
-    init(centre: Point, test: CentreTest?) {
-        self.centre = centre
-        region = test?.region
-        prediction = test?.prediction
-    }
-}
-
-/// A heat map ready to draw: the density as an image over ±130 mm and its 50, 80 and 95 %
-/// contours (the levels that hold that share of the shots), from 10 shots up.
-struct HeatOverlay {
-    static let half = 130.0
-    let image: CGImage
-    let contours: [Path]
-
-    init?(shots: [Point]) {
-        guard shots.count >= heatMapMinimumShots else { return nil }
-        let grid = heatGrid(shots, half: Self.half, cell: 2)
-        var pixels = [UInt8](repeating: 0, count: grid.size * grid.size * 4)
-        for i in 0..<(grid.size * grid.size) {
-            let color = heatColor(grid.max > 0 ? grid.values[i] / grid.max : 0)
-            pixels[i * 4] = color.red
-            pixels[i * 4 + 1] = color.green
-            pixels[i * 4 + 2] = color.blue
-            pixels[i * 4 + 3] = color.alpha
-        }
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
-              let image = CGImage(width: grid.size, height: grid.size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: grid.size * 4,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        else { return nil }
-        self.image = image
-        contours = hitLevels(grid, shots).map { level in
-            Path { path in
-                for segment in contourSegments(grid, level: level) {
-                    path.move(to: CGPoint(x: segment.from.x, y: -segment.from.y))
-                    path.addLine(to: CGPoint(x: segment.to.x, y: -segment.to.y))
-                }
-            }
-        }
-    }
-}
-
 /// Target millimetres (x right, y up) to view points and back.
 struct TargetGeometry {
     var size: CGSize
@@ -133,11 +84,11 @@ enum PrintedFigures {
 }
 
 /// Draws the target from its geometry in SPEC.md, crisp at any zoom: the card, the black,
-/// the rings and the figures, then the heat map, the group's marks and the holes.
+/// the rings and the figures, then the group's centre and the holes.
 struct TargetCanvas: View {
     var holes: [HoleMark] = []
-    var group: GroupMarks?
-    var heat: HeatOverlay?
+    /// The group's centre, marked with a cross.
+    var centre: Point?
     var half = 108.0
     var zoom = 1.0
     var pan = CGSize.zero
@@ -150,14 +101,7 @@ struct TargetCanvas: View {
             mm.translateBy(x: geometry.origin.x, y: geometry.origin.y)
             mm.scaleBy(x: geometry.scale, y: geometry.scale)
             TargetPrint.draw(in: &mm)
-            if let heat {
-                mm.draw(Image(decorative: heat.image, scale: 1).interpolation(.high),
-                        in: CGRect(x: -HeatOverlay.half, y: -HeatOverlay.half, width: 2 * HeatOverlay.half, height: 2 * HeatOverlay.half))
-                for (path, width) in zip(heat.contours, [1.4, 1.1, 0.8]) {
-                    mm.stroke(path, with: .color(.white.opacity(0.9)), lineWidth: width / geometry.scale)
-                }
-            }
-            if let group { GroupPainter.draw(group, in: &mm, scale: geometry.scale) }
+            if let centre { CentrePainter.draw(centre, in: &mm, scale: geometry.scale) }
             HolePainter.draw(holes, in: &mm, scale: geometry.scale)
             HolePainter.label(holes, in: &context, geometry: geometry)
         }
@@ -198,30 +142,12 @@ enum TargetPrint {
     }
 }
 
-enum GroupPainter {
-    static func ellipse(_ e: TargetEllipse) -> Path {
-        Path { path in
-            let points = e.points().map { CGPoint(x: $0.x, y: -$0.y) }
-            path.addLines(points)
-            path.closeSubpath()
-        }
-    }
-
-    static func draw(_ group: GroupMarks, in mm: inout GraphicsContext, scale: Double) {
+/// The group's centre: a cross in the accent with a white halo, the same size at any zoom.
+enum CentrePainter {
+    static func draw(_ centre: Point, in mm: inout GraphicsContext, scale: Double) {
         let point = 1 / scale
-        if let prediction = group.prediction {
-            let path = ellipse(prediction)
-            mm.stroke(path, with: .color(.white.opacity(0.5)), lineWidth: 2.4 * point)
-            mm.stroke(path, with: .color(Ink.region), style: StrokeStyle(lineWidth: 1.2 * point, dash: [5 * point, 3.5 * point]))
-        }
-        if let region = group.region {
-            let path = ellipse(region)
-            mm.fill(path, with: .color(Ink.region.opacity(0.12)))
-            mm.stroke(path, with: .color(.white.opacity(0.5)), lineWidth: 2.4 * point)
-            mm.stroke(path, with: .color(Ink.region), lineWidth: 1.2 * point)
-        }
         let arm = 7 * point
-        let c = CGPoint(x: group.centre.x, y: -group.centre.y)
+        let c = CGPoint(x: centre.x, y: -centre.y)
         let cross = Path { path in
             path.move(to: CGPoint(x: c.x - arm, y: c.y))
             path.addLine(to: CGPoint(x: c.x + arm, y: c.y))
@@ -272,17 +198,15 @@ enum HolePainter {
 #Preview("Target with a series") {
     let shots = [Shot(x: -20.1, y: 18.56, sd: 0.39), Shot(x: 0.33, y: 16.17, sd: 0.44), Shot(x: -60.26, y: -16.48, sd: 0.43),
                  Shot(x: -61.75, y: -26.12, sd: 0.37), Shot(x: -100.72, y: 23.38, sd: 0.38)]
-    let points = shots.map(\.point)
-    TargetCanvas(holes: shots.marks(caliber: 5.6, live: 4),
-                 group: GroupMarks(centre: Point(x: -48.5, y: 3.1), test: centreTest(points)))
+    TargetCanvas(holes: shots.marks(caliber: 5.6, live: 4), centre: Point(x: -48.5, y: 3.1))
         .aspectRatio(1, contentMode: .fit)
         .padding()
 }
 
-#Preview("Heat map, zoomed") {
+#Preview("9 mm, zoomed") {
     var random = SeededRandom(seed: 4)
     let shots = (0..<30).map { _ in simulateShot(ShooterModel(sigma: 22, bias: Point(x: 8, y: -5)), &random) }
-    TargetCanvas(holes: shots.map { Shot($0) }.marks(caliber: 9), heat: HeatOverlay(shots: shots), zoom: 1.8)
+    TargetCanvas(holes: shots.map { Shot($0) }.marks(caliber: 9), zoom: 1.8)
         .aspectRatio(1, contentMode: .fit)
         .padding()
 }

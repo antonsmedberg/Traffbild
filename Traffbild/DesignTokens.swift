@@ -59,27 +59,6 @@ enum Ink {
     static let region = Color(hex: 0x3B82C4)
 }
 
-extension Verdict {
-    /// Signal orange, amber or neutral grey (SPEC v4), as text and as the pill's tint.
-    var text: Color {
-        switch self {
-        case .sure: Color(light: 0xA83C04, dark: 0xFF9A62)
-        // Darker than SPEC's amber text in light: on its pill it measures 6.7:1, where
-        // #85560C measured 5.0:1 and failed Xcode's audit of the rendered caption.
-        case .likely: Color(light: 0x6B4400, dark: 0xEDBE6A)
-        case .nothingSure: Color(light: 0x58544D, dark: 0xB8B3A8)
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .sure: Color(hex: 0xE8590C)
-        case .likely: Color(hex: 0xD99A2B)
-        case .nothingSure: Color(hex: 0x8A857B)
-        }
-    }
-}
-
 extension Font {
     /// SF Pro, condensed and bold: the numbers.
     static func display(_ style: Font.TextStyle) -> Font {

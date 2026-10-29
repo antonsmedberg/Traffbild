@@ -187,26 +187,11 @@ private struct StripTotal: View {
     }
 }
 
-/// A test result as one plain word (SPEC v4).
-struct VerdictPill: View {
-    let verdict: Verdict
-
-    var body: some View {
-        Text(verdict.word)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .foregroundStyle(verdict.text)
-            .background(verdict.tint.opacity(0.18), in: Capsule())
-    }
-}
-
 #Preview("Strip") {
     VStack(spacing: 16) {
         ScoreStrip(cells: [StripCell(value: 10, innerTen: true, checkWithGauge: false), StripCell(value: 9, innerTen: false, checkWithGauge: true),
                            StripCell(value: 8, innerTen: false, checkWithGauge: false)])
         ScoreStrip(cells: [])
-        HStack { ForEach(Verdict.allCases, id: \.self) { VerdictPill(verdict: $0) } }
     }
     .padding()
     .background(Palette.surface)
