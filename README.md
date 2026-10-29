@@ -9,8 +9,8 @@ The interface is Swedish.
 
 ## What is in it
 
-- **Skjut**: a fresh centre card on a 3D board (RealityKit) that sits straight
-  like a print: GESAB by default, or SPORTEC, Krüger orange or GES grey, each with
+- **Skjut**: a session, a series at a time, on a centre card on a 3D board
+  (RealityKit) that sits straight like a print: GESAB by default, or SPORTEC, Krüger orange or GES grey, each with
   its own size, corner cuts and paper (SPEC.md), picked with the calibre in
   Inställningar. One finger tilts the card, freely to 25 degrees and then giving
   way like a scroll view pulled past its end (never past 35); two fingers twist it
@@ -22,18 +22,24 @@ The interface is Swedish.
   card to add a hole or check one, hold a hole a moment to lift it and drag it
   where it goes, or take it away in the check. The holes are torn through to the
   hardboard behind; the only mark on the card is a thin ring round the hole being
-  checked. The score strip keeps score, with a flag on a hole to check with a
-  gauge (within 0,15 mm of a ring's edge, or twice its measured uncertainty). Ångra
-  and Följ sit on glass above the tab bar, and Ny tavla starts a fresh card.
-  "Följ" follows the card live through the camera (its picture with the card's
-  lock drawn, pause and resume, a tap of the phone for each new hole) or reads a
-  recording from Photos or Files: each new hole lands on the board as it is found,
-  each series of five on a card of its own, saved as the next series of one
-  session dated when it was shot, with a timeline of the shots and the series
-  totals. Moving, adding or taking away a hole on a saved card is kept as an edit
-  beside where the hole was. If the board can't
+  checked. The scoreboard shows the last shot, the series and the session, and
+  the score strip keeps score, with a flag on a hole to check with a gauge (within
+  0,15 mm of a ring's edge, or twice its measured uncertainty) or flagged by you.
+  On glass above the tab bar: Ångra, Flagga (the hole being checked, else the
+  last), the series as a pill that opens into its card (each shot a row to swipe
+  away) and Starta serie or Avsluta serie. A series starts with Starta serie or
+  the first tap and ends when its five holes are in, each saved as you go as the
+  next series of the session; Avsluta session in the toolbar ends it, and one
+  with no holes is not kept. Källa in the toolbar follows the card live through
+  the camera (its picture with the card's lock drawn, pause and resume, a tap of
+  the phone for each new hole) or reads a recording from Photos or Files: each new
+  hole lands on the board as it is found, each series of five on a card of its
+  own, saved as the next series of the session, which is dated when it was shot,
+  with a timeline of the shots and the series totals. On a found card (followed,
+  or a photo's) a tap adds a hole the finder missed; moving, adding or taking away
+  a hole on it is kept as an edit beside where the hole was. If the board can't
   load, the tab falls back to the drawn target.
-- **Photo review, on Skjut**: "Foto" in the toolbar takes a photo of the card
+- **Photo review, on Skjut**: Källa in the toolbar takes a photo of the card
   (the camera shows the black's outline as it finds it, white until the black is
   centred, seen square-on, at least 40 % of the picture's short side and sharp,
   then green, and says in words what to change), or picks one from Photos or
@@ -85,7 +91,7 @@ The interface is Swedish.
   The icon is rendered in Blender by the web project's
   `scripts/blender/store_renders.py -- icon`.
 - `TraffbildUITests/`: the accessibility audit over each tab and the hole check,
-  and the board's flows.
+  the board's flows, and a session from Starta serie to Sessioner.
 
 ## Build and run
 
@@ -125,9 +131,10 @@ cd Packages/TraffbildCore && TRAFFBILD_SEQUENCES=~/Developer/Sandbox/skjuttavla/
 ```
 
 App unit tests (Swift Testing, in the app on a simulator): the session store
-(a bad file, deletes, edits, a reviewed photo saved with its changes), following
-shots from a recording or the camera,
-stopped or started again while it waits, and the score strip's layout.
+(a bad file, deletes, edits, a reviewed photo saved with its changes), a session
+on Skjut series by series and the card kept in step with its saved series,
+following shots from a recording or the camera, stopped or started again while
+it waits, the board's card changes, and the score strip's layout.
 
 ```sh
 xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
@@ -150,5 +157,6 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
 ```
 
 Launch arguments: `-demo` (an in-memory store with seeded sessions and a series on
-the card), `-tab skjut|sessioner|installningar` and `-samplePhoto` (open the photo
-review on Skjut with the bundled photo).
+the card), `-tab skjut|sessioner|installningar`, `-samplePhoto` (open the photo
+review on Skjut with the bundled photo) and, while the two layouts are tried,
+`-layoutB` (Skjut with the scoreboard on top and the strip in the series card).

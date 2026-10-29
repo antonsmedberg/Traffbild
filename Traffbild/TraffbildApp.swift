@@ -25,15 +25,18 @@ struct TraffbildApp: App {
 }
 
 /// Launch arguments: `-demo` (an in-memory store with demo data and a series on the
-/// card), `-tab <skjut|sessioner|installningar>` and `-samplePhoto` (review the bundled photo on Skjut).
+/// card), `-tab <skjut|sessioner|installningar>`, `-samplePhoto` (review the bundled photo on
+/// Skjut) and, while the two are tried, `-layoutB` (Skjut's scoreboard on top).
 struct LaunchOptions {
     var demo = false
     var tab = AppTab.shoot
     var samplePhoto = false
+    var layoutB = false
 
     init(_ arguments: [String]) {
         demo = arguments.contains("-demo")
         samplePhoto = arguments.contains("-samplePhoto")
+        layoutB = arguments.contains("-layoutB")
         if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count, let tab = AppTab(rawValue: arguments[index + 1]) {
             self.tab = tab
         }
@@ -67,7 +70,7 @@ struct RootView: View {
             }
             // The main tab, at the bottom trailing edge.
             Tab("Skjut", systemImage: "scope", value: AppTab.shoot, role: .prominent) {
-                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto)
+                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto, layoutB: launch.layoutB)
             }
         }
         .tint(Palette.foreground)

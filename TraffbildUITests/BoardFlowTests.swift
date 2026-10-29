@@ -36,9 +36,9 @@ final class BoardFlowTests: XCTestCase {
     @MainActor
     func testFollowFromPhotosOpensPicker() throws {
         let app = launch()
-        let follow = app.buttons["Följ skotten"]
-        XCTAssertTrue(follow.waitForExistence(timeout: 10), "no follow menu")
-        follow.tap()
+        let source = app.buttons["Var skotten kommer från"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "no source menu")
+        source.tap()
         let photos = app.buttons["Film från Bilder"]
         XCTAssertTrue(photos.waitForExistence(timeout: 5), "no Photos item in the menu")
         photos.tap()
@@ -67,11 +67,11 @@ final class BoardFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testHoleCheckLocksToolbar() throws {
+    func testHoleCheckLocksSourceMenu() throws {
         let app = launch()
         let board = board(in: app)
-        let newCard = app.buttons["Ny tavla"]
-        XCTAssertTrue(newCard.waitForExistence(timeout: 10) && newCard.isEnabled, "no new card button to lock")
+        let source = app.buttons["Var skotten kommer från"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10) && source.isEnabled, "no source menu to lock")
         let done = app.buttons["Klar"]
         // The board takes a moment to load; until then a tap does nothing.
         for _ in 0..<5 where !done.exists {
@@ -79,6 +79,6 @@ final class BoardFlowTests: XCTestCase {
             _ = done.waitForExistence(timeout: 3)
         }
         XCTAssertTrue(done.exists, "the hole check did not open")
-        XCTAssertFalse(newCard.isEnabled, "a new card can be started under the hole check")
+        XCTAssertFalse(source.isEnabled, "a photo or a recording can replace the card under the hole check")
     }
 }

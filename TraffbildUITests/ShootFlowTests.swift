@@ -1,0 +1,51 @@
+import XCTest
+
+/// A session run on Skjut by hand, from Starta serie to Avsluta session, and found in Sessioner
+/// (`-demo`: an in-memory store with the demo sessions, and the demo card on the board).
+final class ShootFlowTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testTappedSessionIsListed() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-AppleLanguages", "(sv)", "-AppleLocale", "sv_SE"]
+        app.launch()
+        let tab = app.tabBars.buttons["Skjut"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no Skjut tab")
+        tab.tap()
+        let board = app.descendants(matching: .any)["Tavla"]
+        XCTAssertTrue(board.waitForExistence(timeout: 10), "no board")
+
+        // The board takes a moment to load; until then a tap does nothing. Once the demo
+        // card's hole 1, at (-20.1, 18.56) mm, opens its check, the board has loaded.
+        let done = app.buttons["Klar"]
+        let holeOne = board.coordinate(withNormalizedOffset: CGVector(dx: 0.5 - 20.1 / 271.95, dy: 0.5 - 18.56 / 271.95))
+        for _ in 0..<5 where !done.exists {
+            holeOne.tap()
+            _ = done.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(done.exists, "the board did not load")
+        done.tap()
+
+        let start = app.buttons["Starta serie"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "no Starta serie")
+        start.tap()
+        XCTAssertTrue(app.buttons["Avsluta serie"].waitForExistence(timeout: 5), "the series did not start")
+        // Five holes about 27 mm apart, each well clear of the others.
+        let spots = [(0.5, 0.5), (0.6, 0.5), (0.4, 0.5), (0.5, 0.6), (0.5, 0.4)]
+        for (n, spot) in spots.enumerated() {
+            board.coordinate(withNormalizedOffset: CGVector(dx: spot.0, dy: spot.1)).tap()
+            let counted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "\(n + 1) skott"), object: board)
+            XCTAssertEqual(XCTWaiter.wait(for: [counted], timeout: 5), .completed, "hole \(n + 1) did not go on the card")
+        }
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "the full card did not end the series")
+
+        app.buttons["Avsluta session"].tap()
+        app.tabBars.buttons["Sessioner"].tap()
+        // "torsdag 29 oktober 14:02, 1 serie, .22, …": the demo sessions have two to four.
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "1 serie,")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the session is not listed")
+    }
+}

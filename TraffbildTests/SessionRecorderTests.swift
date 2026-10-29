@@ -1,0 +1,131 @@
+// A session on Skjut as the shooter runs it, series by series, against an in-memory store.
+
+import Foundation
+import SwiftData
+import Testing
+import TraffbildCore
+@testable import Traffbild
+
+@MainActor
+@Suite("A session on Skjut")
+struct SessionRecorderTests {
+    /// A store in memory; the container is kept, since a context outlives it only to crash.
+    private let container = SessionStore.inMemory()
+    private var context: ModelContext { container.mainContext }
+
+    /// The `n`th tap, `n` mm right of the centre.
+    private func tap(_ n: Int, on recorder: SessionRecorder) {
+        recorder.tap(Shot(x: Double(n), y: 0), caliber: 5.6, in: context)
+    }
+
+    private func sessions() throws -> [Session] {
+        try context.fetch(FetchDescriptor<Session>())
+    }
+
+    @Test("a tapped series is saved as it is tapped, without edits, and ends when the card is full")
+    func tappedSeries() throws {
+        let recorder = SessionRecorder()
+        for n in 1...4 { tap(n, on: recorder) }
+        #expect(recorder.seriesRunning, "the first tap starts the series")
+        tap(5, on: recorder)
+        #expect(!recorder.seriesRunning, "five holes end it")
+        let series = try #require(recorder.session?.orderedSeries.first)
+        #expect(series.holes.map(\.shot.x) == [1, 2, 3, 4, 5])
+        #expect(series.holes.allSatisfy { $0.origin == .tapped })
+        #expect(try context.fetchCount(FetchDescriptor<ShotEdit>()) == 0, "the shooter's own shots, not corrections")
+        #expect(!context.hasChanges, "saved")
+    }
+
+    @Test("the tap after a full card starts the session's next series on a fresh card")
+    func nextSeries() throws {
+        let recorder = SessionRecorder()
+        for n in 1...6 { tap(n, on: recorder) }
+        let session = try #require(recorder.session)
+        #expect(session.orderedSeries.map { $0.holes.count } == [5, 1])
+        #expect(recorder.card.shots.map(\.x) == [6])
+        #expect(recorder.card.savedIn?.series == 2)
+        #expect(try sessions().count == 1)
+        #expect(recorder.cardsStarted == 2)
+    }
+
+    @Test("Ångra on a full card makes room in the same series: the next tap goes into it")
+    func undoOnAFullCard() throws {
+        let recorder = SessionRecorder()
+        for n in 1...5 { tap(n, on: recorder) }
+        let last = try #require(recorder.card.holes.last)
+        recorder.card.remove(last.id, caliber: 5.6, in: context)
+        #expect(recorder.seriesRunning)
+        tap(6, on: recorder)
+        let series = try #require(recorder.session?.orderedSeries)
+        #expect(series.count == 1)
+        #expect(series.first?.holes.map(\.shot.x) == [1, 2, 3, 4, 6])
+        #expect(recorder.cardsStarted == 1)
+    }
+
+    @Test("Starta serie again before a shot goes on with the same series")
+    func startedTwice() throws {
+        let recorder = SessionRecorder()
+        recorder.startSeries(caliber: 5.6, in: context)
+        recorder.endSeries()
+        recorder.startSeries(caliber: 5.6, in: context)
+        #expect(recorder.session?.series.count == 1)
+    }
+
+    @Test("Avsluta session keeps the session without a series never shot in, and deletes one with no holes")
+    func endSession() throws {
+        let recorder = SessionRecorder()
+        recorder.startSeries(caliber: 5.6, in: context)
+        #expect(recorder.endSession(in: context) == nil)
+        #expect(try sessions().isEmpty, "nothing was shot")
+
+        tap(1, on: recorder)
+        tap(2, on: recorder)
+        recorder.endSeries()
+        recorder.startSeries(caliber: 5.6, in: context)
+        let ended = try #require(recorder.endSession(in: context))
+        #expect(ended.orderedSeries.map { $0.holes.count } == [2])
+        #expect(try sessions().count == 1)
+        #expect(recorder.session == nil)
+        #expect(!context.hasChanges, "saved")
+    }
+
+    @Test("a flag is saved with the hole, counted in the session, and taken off again")
+    func flag() throws {
+        let recorder = SessionRecorder()
+        tap(1, on: recorder)
+        let hole = try #require(recorder.card.holes.first)
+        recorder.card.toggleFlag(hole.id, in: context)
+        let stored = try #require(recorder.session?.orderedSeries.first?.holes.first)
+        #expect(stored.flagged)
+        #expect(recorder.session?.stats.flagged == 1)
+        recorder.card.toggleFlag(hole.id, in: context)
+        #expect(!stored.flagged)
+        #expect(!context.hasChanges, "saved")
+    }
+
+    @Test("a reviewed photo ends the session under way; a tap on it is a hole the finder missed, and a full one stays as it is")
+    func placedPhoto() throws {
+        let recorder = SessionRecorder()
+        tap(1, on: recorder)
+        tap(2, on: recorder)
+        let tapped = try #require(recorder.session)
+
+        let photo = Session(date: .now, caliber: 5.6)
+        context.insert(photo)
+        let series = photo.addSeries()
+        let holes = [Shot(x: 10, y: 20, sd: 0.3), Shot(x: -30, y: 4, sd: 0.4), Shot(x: 55, y: -12, sd: 0.3)]
+        for hole in holes { series.add(hole, origin: .photo) }
+        _ = context.saveOrRollback()
+        recorder.place(holes, series: series, in: context)
+        #expect(recorder.session == nil)
+        #expect(tapped.orderedSeries.first?.holes.count == 2, "the tapped session is kept")
+
+        tap(3, on: recorder)
+        tap(4, on: recorder)
+        #expect(series.holes.map(\.origin) == [.photo, .photo, .photo, .tapped, .tapped])
+        #expect(try context.fetchCount(FetchDescriptor<ShotEdit>()) == 2, "each kept as a correction")
+        tap(5, on: recorder)
+        #expect(recorder.card.shots.count == 5, "a tap on a full photo card starts nothing")
+        #expect(try sessions().count == 2)
+    }
+}

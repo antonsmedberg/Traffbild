@@ -12,11 +12,11 @@ extension [Shot] {
     }
 }
 
-/// Skjut: a fresh card on the 3D board. Tap the holes in, move them and take them away; the
-/// strip keeps score. A photo of the card (camera, Photos or Files) is reviewed and saved as
-/// a session, and its holes come onto the board; shots followed through the camera or a
-/// recording arrive one by one, each series of five on a card of its own and all of them in
-/// one session.
+/// Skjut: the session on the 3D board. Tap the holes in, a series at a time ("Starta serie",
+/// or the first tap), move them, flag them and take them away; the scoreboard and the strip
+/// keep score, and every change is saved. Shots followed through the camera or a recording
+/// arrive one by one, a series of five on each card; a photo of the card is reviewed, saved as
+/// a session and put on the board. "Avsluta session" ends the session.
 struct ShootTab: View {
     /// What Photos or Files is open for: a recording to follow, or a photo to review.
     private enum Picking {
@@ -26,11 +26,14 @@ struct ShootTab: View {
 
     /// Open the review on the bundled photo at launch (`-samplePhoto`).
     var reviewSample = false
+    /// Layout B, on trial (`-layoutB`): the scoreboard on top like a range display, the board
+    /// under it, and the strip in the series card behind the pill.
+    var layoutB = false
     @Environment(\.modelContext) private var context
     @AppStorage(SettingKey.caliber) private var storedCaliber = Caliber.twentyTwo
     @AppStorage(SettingKey.sheet) private var sheet = BoardSheet.gesab
-    /// The card on the board, and the series it is saved as.
-    @State private var card: BoardCard
+    /// The card, its session and the following: one state machine for every source.
+    @State private var recorder: SessionRecorder
     /// Where this card starts in the atlas's torn shapes, so cards differ.
     @State private var firstShape = Int.random(in: 0..<BoardAssets.variants)
     /// A calibre picked for this card; nil follows the setting.
@@ -40,7 +43,6 @@ struct ShootTab: View {
     @State private var boardFailed = false
     /// Counts the times a moved hole changed value, for a tick under the finger.
     @State private var valueChanges = 0
-    @State private var tracking = Tracking()
     @State private var picking = Picking.movie
     @State private var pickedItem: PhotosPickerItem?
     @State private var showsPhotos = false
@@ -51,11 +53,14 @@ struct ShootTab: View {
     @State private var review: ReviewRequest?
     @State private var reviewedSample = false
 
-    init(startShots: [Shot] = [], reviewSample: Bool = false) {
-        card = BoardCard(startShots)
+    init(startShots: [Shot] = [], reviewSample: Bool = false, layoutB: Bool = false) {
+        recorder = SessionRecorder(startShots)
         self.reviewSample = reviewSample
+        self.layoutB = layoutB
     }
 
+    private var card: BoardCard { recorder.card }
+    private var tracking: Tracking { recorder.tracking }
     private var chosenCaliber: Caliber { caliberChoice ?? storedCaliber }
     private var caliber: Double { chosenCaliber.diameter }
     private var shots: [Shot] { card.shots }
@@ -87,12 +92,14 @@ struct ShootTab: View {
         }
     }
 
-    /// The page, kept in step with the calibre setting, the saved series and the followed shots.
+    /// The page, kept in step with the calibre setting and the followed shots.
     private var following: some View {
         page
             .onChange(of: storedCaliber) { caliberChoice = nil }
             .onChange(of: caliber) { card.caliberChanged(to: caliber, in: context) }
-            .onChange(of: tracking.shots.count) { old, _ in receiveTracked(after: old) }
+            .onChange(of: tracking.shots.count) { old, _ in receiveFollowed(after: old) }
+            // A fresh card gets torn shapes of its own.
+            .onChange(of: recorder.cardsStarted) { firstShape = Int.random(in: 0..<BoardAssets.variants) }
             .onChange(of: pickedItem) { pick() }
     }
 
@@ -101,43 +108,61 @@ struct ShootTab: View {
         new > old ? .impact(weight: .light) : .impact(weight: .medium)
     }
 
-    /// The board edge to edge, the score and what it says under it, and the actions on glass
-    /// above the tab bar, with the card menu and the hole check. The page scrolls
-    /// only when it has to: at large text sizes, or with the camera's picture.
+    /// Layout A: the board edge to edge, the scoreboard and the strip under it. Layout B: the
+    /// scoreboard on top, the board under it, the strip in the series card. The controls on
+    /// glass at the bottom, the source and the session's end in the toolbar, and the hole
+    /// check. The page scrolls when it has to: at large text sizes, or with the camera's picture.
     private var page: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                board
-                details
-                    .padding(.horizontal, 16)
+            VStack(spacing: Space.two) {
+                if layoutB {
+                    scoreboard
+                        .padding(.horizontal, Space.two)
+                    board
+                    extras
+                        .padding(.horizontal, Space.two)
+                } else {
+                    board
+                    VStack(alignment: .leading, spacing: Space.one) {
+                        scoreboard
+                        ScoreStrip(cells: cells)
+                        extras
+                    }
+                    .padding(.horizontal, Space.two)
+                }
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, Space.two)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
-            ShootBar(count: card.holes.count, tracking: tracking, hasCamera: Camera.isAvailable, undo: undo, watch: watch,
-                     choosePhoto: { choose(.movie, files: false) }, chooseFile: { choose(.movie, files: true) })
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+            ShootControls(card: card, tracking: tracking, caliber: caliber, seriesRunning: recorder.seriesRunning,
+                          seriesNumber: card.savedIn?.series, stripInCard: layoutB, selected: selected, undo: undo, flag: flag,
+                          remove: remove, toggleSeries: toggleSeries)
+                .padding(.horizontal, Space.two)
+                .padding(.bottom, Space.one)
         }
         .navigationTitle("Skjut")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                // Not while the camera follows the card: the photo camera would want the same
+                // No photo camera while the camera follows the card: it would want the same
                 // camera, and the shooter ends the following first.
-                PhotoMenu(hasCamera: Camera.isAvailable && !(tracking.isActive && tracking.source == .camera), takePhoto: { showsCamera = true },
-                          choosePhoto: { choose(.photo, files: false) }, chooseFile: { choose(.photo, files: true) },
-                          trySample: { review = .sample })
+                SourceMenu(canFollow: !tracking.isActive, hasCamera: Camera.isAvailable,
+                           canTakePhoto: Camera.isAvailable && !(tracking.isActive && tracking.source == .camera), watch: watch,
+                           chooseMovie: { choose(.movie, files: false) }, chooseMovieFile: { choose(.movie, files: true) },
+                           takePhoto: { showsCamera = true }, choosePhoto: { choose(.photo, files: false) },
+                           choosePhotoFile: { choose(.photo, files: true) }, trySample: { review = .sample })
+                    // Locked while a hole is checked: the check would change under the finger.
+                    .disabled(selected != nil)
             }
-            // Locked while a hole is checked: the check would change under the finger.
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Ny tavla", systemImage: "plus.rectangle", action: newBoard)
-                    .disabled(card.holes.isEmpty || selected != nil)
+                Button("Avsluta session", action: endSession)
+                    .disabled(recorder.session == nil)
+                    .accessibilityHint("Nästa serie börjar en ny session. Allt är redan sparat.")
             }
         }
-        .alert("Kunde inte spara kortet", isPresented: $card.saveFailed) {
+        .alert("Kunde inte spara kortet", isPresented: Bindable(card).saveFailed) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Det senaste på kortet sparades inte, och kortet sparas inte längre. Du kan skjuta vidare på det.")
@@ -156,7 +181,7 @@ struct ShootTab: View {
     @ViewBuilder private var board: some View {
         if boardFailed {
             ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Space.two)
         } else {
             BoardView(sheet: sheet, holes: boardHoles, ids: card.holes.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
                       onTap: tap, onMove: move, onDrop: drop, onRemove: remove, onFailure: { boardFailed = true })
@@ -167,7 +192,7 @@ struct ShootTab: View {
                             .font(.footnote.weight(.medium))
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, Space.one)
                             .glassEffect(.regular, in: .capsule)
                             .padding(12)
                             .allowsHitTesting(false)
@@ -177,22 +202,24 @@ struct ShootTab: View {
         }
     }
 
-    /// Under the board: the strip, the followed shots, what the group says, and the series saved.
-    private var details: some View {
-        VStack(alignment: .leading, spacing: Space.one) {
-            let cells = shots.cells(caliber: caliber)
-            ScoreboardView(last: cells.last, seriesTotal: cells.reduce(0) { $0 + $1.value }, seriesShots: cells.count,
-                           seriesLength: Target.shotsPerSeries, innerTens: cells.filter(\.innerTen).count)
-            ScoreStrip(cells: cells)
-            if tracking.isActive {
-                TrackingDetails(tracking: tracking)
-            }
-            saved
+    /// The strip's boxes, flagged where the gauge check or the shooter flagged them.
+    private var cells: [StripCell] {
+        card.holes.map { hole in
+            let score = hole.shot.scored(caliber: caliber)
+            return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || hole.flagged)
         }
     }
 
-    /// Whether this card is saved, and in which session.
-    @ViewBuilder private var saved: some View {
+    private var scoreboard: some View {
+        ScoreboardView(last: cells.last, seriesTotal: cells.reduce(0) { $0 + $1.value }, seriesShots: cells.count,
+                       seriesLength: card.capacity, sessionTotal: recorder.session?.stats.total, innerTens: cells.filter(\.innerTen).count)
+    }
+
+    /// Under the score: the followed shots, and where the card is saved.
+    @ViewBuilder private var extras: some View {
+        if tracking.isActive {
+            TrackingDetails(tracking: tracking)
+        }
         if let saved = card.savedIn {
             Label("Sparas som serie \(saved.series) i sessionen \(saved.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
                   systemImage: "checkmark.circle")
@@ -269,23 +296,22 @@ struct ShootTab: View {
     /// "3 skott. 1: 9 kl 2. 2: 10, kontrollera med mall, kl 11.30. …"
     private var spokenBoard: String {
         guard !shots.isEmpty else { return "Inga skott" }
-        let holes = shots.enumerated().map { index, shot in
-            let score = shot.scored(caliber: caliber)
-            return "\(index + 1): \(score.value)\(score.checkWithGauge ? ", kontrollera med mall," : "") kl \(clockReading(clockAngle(shot.point)))"
+        let holes = card.holes.enumerated().map { index, hole in
+            let score = hole.shot.scored(caliber: caliber)
+            let flag = score.checkWithGauge || hole.flagged ? ", kontrollera med mall," : ""
+            return "\(index + 1): \(score.value)\(flag) kl \(clockReading(clockAngle(hole.shot.point)))"
         }
         return "\(shots.count) skott. " + holes.joined(separator: ". ")
     }
 
+    /// A tap on a hole checks it; elsewhere it puts a hole in.
     private func tap(_ point: Point) {
         if let near = shots.index(near: point, caliber: caliber) {
             selected = near == selected ? nil : near
             return
         }
-        add(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), origin: .tapped)
-    }
-
-    private func add(_ shot: Shot, origin: ShotOrigin) {
-        guard card.add(shot, origin: origin, caliber: caliber, in: context) != nil else { return }
+        guard recorder.tap(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), caliber: caliber, in: context) != nil
+        else { return }
         live = card.holes.count - 1
         selected = nil
     }
@@ -313,45 +339,55 @@ struct ShootTab: View {
         if let last = card.holes.last { remove(last.id) }
     }
 
-    private func newBoard() {
-        card.clear()
+    private func flag(_ id: Int) {
+        card.toggleFlag(id, in: context)
+    }
+
+    /// "Starta serie": a fresh card for the session's next series. "Avsluta serie": the card
+    /// stays as it is.
+    private func toggleSeries() {
+        if recorder.seriesRunning {
+            recorder.endSeries()
+        } else {
+            recorder.startSeries(caliber: caliber, in: context)
+        }
         selected = nil
         live = nil
-        firstShape = Int.random(in: 0..<BoardAssets.variants)
+    }
+
+    /// "Avsluta session": the session ends, saved.
+    private func endSession() {
+        recorder.endSession(in: context)
+        selected = nil
     }
 
     /// A reviewed photo's holes replace the card, at its calibre, linked to the series they
-    /// are saved as. Following the card ends: the photo is the card now.
+    /// are saved as. The session under way ends, and so does following: the photo is the card now.
     private func place(_ holes: [Shot], caliber: Caliber, series: Series?) {
-        if tracking.isActive { tracking.stop() }
-        newBoard()
-        card.place(holes, series: series)
+        recorder.place(holes, series: series, in: context)
+        selected = nil
+        live = nil
         caliberChoice = caliber
     }
 
     /// Reads a recording (the app's own copy) for its shots.
     private func follow(_ url: URL) {
-        card.startFollowing()
-        tracking.read(url, caliber: caliber)
+        recorder.follow(url, caliber: caliber)
     }
 
     private func watch() {
-        card.startFollowing()
-        Task { await tracking.watch(caliber: caliber) }
+        Task { await recorder.watch(caliber: caliber) }
     }
 
     /// The followed shots after the first `old` go on the card as they come, each series of
     /// five on a fresh card at the tracked calibre.
-    private func receiveTracked(after old: Int) {
-        let origin: ShotOrigin = tracking.source == .camera ? .camera : .recording
-        if card.receive(tracking.shots.dropFirst(old), origin: origin, caliber: tracking.caliber, dated: tracking.date(of:), in: context) {
+    private func receiveFollowed(after old: Int) {
+        if recorder.receiveFollowed(after: old, in: context) {
             selected = nil
-            firstShape = Int.random(in: 0..<BoardAssets.variants)
             caliberChoice = Caliber(diameter: tracking.caliber)
         }
         live = card.holes.isEmpty ? nil : card.holes.count - 1
     }
-
 }
 
 /// The drawn target, when the board can't load: tap where a hole is to add it, tap a hole to
@@ -406,80 +442,17 @@ struct ShootTarget: View {
     }
 }
 
-/// Where to follow shots from: the camera, live, or a recording from Photos or Files. The
-/// pickers are presented by the page: one inside a menu goes when the menu closes. Short on
-/// the bar, its symbol alone where words don't fit; read by its full name.
-struct FollowMenu: View {
-    let hasCamera: Bool
-    var compact = false
-    let watch: () -> Void
-    let choosePhoto: () -> Void
-    let chooseFile: () -> Void
-
-    var body: some View {
-        Menu {
-            if hasCamera {
-                Button("Följ med kameran", systemImage: "camera", action: watch)
-            }
-            Button("Film från Bilder", systemImage: "photo.on.rectangle", action: choosePhoto)
-            Button("Film från Filer", systemImage: "folder", action: chooseFile)
-        } label: {
-            if compact {
-                Label("Följ", systemImage: "video")
-                    .labelStyle(.iconOnly)
-            } else {
-                Label("Följ", systemImage: "video")
-            }
-        }
-        .accessibilityLabel("Följ skotten")
-        .accessibilityInputLabels(["Följ", "Följ skotten"])
-        .accessibilityHint("Räknar nya hål med kameran eller i en film.")
-    }
-}
-
-/// Where a photo of the card comes from: the camera, Photos, Files or the bundled sample.
-/// Short in the toolbar; read by its full name.
-struct PhotoMenu: View {
-    let hasCamera: Bool
-    let takePhoto: () -> Void
-    let choosePhoto: () -> Void
-    let chooseFile: () -> Void
-    let trySample: () -> Void
-
-    var body: some View {
-        Menu {
-            if hasCamera {
-                Button("Ta foto", systemImage: "camera", action: takePhoto)
-            }
-            Button("Foto från Bilder", systemImage: "photo.on.rectangle", action: choosePhoto)
-            Button("Foto från Filer", systemImage: "folder", action: chooseFile)
-            Button("Prova med exempelfoto", systemImage: "photo", action: trySample)
-        } label: {
-            Label("Foto", systemImage: "camera.viewfinder")
-        }
-        .accessibilityLabel("Läs in ett foto av tavlan")
-        .accessibilityInputLabels(["Foto", "Läs in ett foto"])
-    }
-}
-
-#Preview("Skjut") {
+#Preview("Skjut, A") {
     ShootTab(startShots: DemoData.laneNineteen)
+        .modelContainer(PreviewData.container)
+}
+
+#Preview("Skjut, B") {
+    ShootTab(startShots: DemoData.laneNineteen, layoutB: true)
         .modelContainer(PreviewData.container)
 }
 
 #Preview("Tavla att trycka på") {
     ShootTarget(holes: DemoData.laneNineteen.marks(caliber: 5.6, live: 4), caliber: 5.6) { _ in }
-        .padding()
-}
-
-#Preview("Foto") {
-    PhotoMenu(hasCamera: true, takePhoto: {}, choosePhoto: {}, chooseFile: {}, trySample: {})
-        .buttonStyle(.glass)
-        .padding()
-}
-
-#Preview("Följ skotten") {
-    FollowMenu(hasCamera: true, watch: {}, choosePhoto: {}, chooseFile: {})
-        .buttonStyle(.glass)
         .padding()
 }

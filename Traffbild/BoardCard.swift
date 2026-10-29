@@ -9,27 +9,35 @@ struct CardShot: Hashable, Identifiable {
     var id: Int
     var shot: Shot
     var origin: ShotOrigin
+    /// Flagged by the shooter to check with a gauge.
+    var flagged = false
 }
 
-/// The card on the board and the series it is saved as. Holes added, moved and taken away
-/// on the card go into the store as edits; a reviewed photo comes in already saved; followed
-/// shots are saved series by series, all in one session. A series deleted in Sessioner, or a
-/// save that fails, lets go of the card before anything more is written; the card goes on.
+/// The card on the board and the series it is saved as. A series tapped in, or followed, is
+/// saved as the next series of the session under way; a reviewed photo comes in already
+/// saved. Holes added, moved and taken away on a found series' card are kept as edits beside
+/// what was found. A series deleted in Sessioner, or a save that fails, lets go of the card
+/// before anything more is written; the card goes on.
 @MainActor
 @Observable
 final class BoardCard {
     private(set) var holes: [CardShot]
-    /// The saved series the card is: a reviewed photo's, or a followed series.
+    /// The saved series the card is: tapped in, followed, or a reviewed photo's.
     private(set) var linked: Series?
+    /// The session the card's series go into; nil until the first series of one starts.
+    private(set) var session: Session?
+    /// The holes a card takes: a series' length.
+    var capacity = Target.shotsPerSeries
     @ObservationIgnored private var nextID: Int
     /// The linked series' holes, by the card's hole ids.
     @ObservationIgnored private var linkedShots: [Int: StoredShot] = [:]
-    /// The session the followed shots are saved in; nil until the first one comes.
-    @ObservationIgnored private var trackedSession: Session?
     /// The series of the followed shots the card shows; nil before the first.
     @ObservationIgnored private var trackedSeries: Int?
     /// Whether followed shots still come onto the card: not once a photo has taken its place.
     @ObservationIgnored private var following = false
+    /// The linked series is the shooter's own, tapped in: a hole tapped in is one of its shots,
+    /// not one a finder missed.
+    @ObservationIgnored private var byHand = false
 
     init(_ shots: [Shot] = []) {
         holes = shots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
@@ -40,6 +48,10 @@ final class BoardCard {
     var saveFailed = false
 
     var shots: [Shot] { holes.map(\.shot) }
+    var isFull: Bool { holes.count >= capacity }
+    /// The card is a found series (a photo's, or followed): a hole tapped in is one the finder
+    /// missed, not the next shot.
+    var isFound: Bool { linked != nil && !byHand }
 
     /// The series the card is saved as and its session's date, while both still exist.
     var savedIn: (series: Int, date: Date)? {
@@ -86,11 +98,46 @@ final class BoardCard {
         unlink()
     }
 
+    /// A fresh card for a series tapped in, saved as the next series of the session under way,
+    /// or of a new one started at `date`. A series started and never shot in is gone on with.
+    func beginSeries(caliber: Double, at date: Date, in context: ModelContext) {
+        letGoOfDeleted()
+        if byHand, let linked, linked.shots.isEmpty { return }
+        clear()
+        let session = session ?? newSession(at: date, caliber: caliber, in: context)
+        linked = session.addSeries()
+        byHand = true
+        save(in: context)
+    }
+
+    /// The session ends; the card stays on show as it is, saved. The session, if it had one.
+    @discardableResult
+    func endSession() -> Session? {
+        letGoOfDeleted()
+        let ended = session
+        session = nil
+        trackedSeries = nil
+        following = false
+        unlink()
+        return ended
+    }
+
+    /// Flags a hole to check with a gauge, or takes the flag off.
+    func toggleFlag(_ id: Int, in context: ModelContext) {
+        guard let index = holes.firstIndex(where: { $0.id == id }) else { return }
+        holes[index].flagged.toggle()
+        letGoOfDeleted()
+        guard let stored = linkedShots[id] else { return }
+        stored.flagged = holes[index].flagged
+        save(in: context)
+    }
+
     /// A reviewed photo's holes in place of the card, linked to the series they are saved as
     /// (its holes in the same order). The following ends: its next shots would land on the photo.
     func place(_ shots: [Shot], series: Series?) {
         endFollowing()
         clear()
+        byHand = false
         holes = shots.enumerated().map { CardShot(id: nextID + $0.offset, shot: $0.element, origin: .photo) }
         nextID += shots.count
         if let series, series.holes.count == holes.count {
@@ -99,16 +146,16 @@ final class BoardCard {
         }
     }
 
-    /// Following starts again: its shots go into a session of their own.
+    /// Following starts: its series go into the session under way, or a new one.
     func startFollowing() {
         trackedSeries = nil
-        trackedSession = nil
         following = true
     }
 
+    /// Following ends, and so does its session: the next series starts a new one.
     func endFollowing() {
         trackedSeries = nil
-        trackedSession = nil
+        session = nil
         following = false
     }
 
@@ -129,12 +176,9 @@ final class BoardCard {
             }
             append(shot.shot, origin: origin)
             if linked == nil {
-                if trackedSession == nil {
-                    let session = Session(date: date(shot), caliber: caliber)
-                    context.insert(session)
-                    trackedSession = session
-                }
-                linked = trackedSession?.addSeries()
+                let session = session ?? newSession(at: date(shot), caliber: caliber, in: context)
+                linked = session.addSeries()
+                byHand = false
             }
             // Saved now, before the next shot can start a fresh card.
             keepLinked(caliber: caliber, in: context)
@@ -142,9 +186,16 @@ final class BoardCard {
         return started
     }
 
+    private func newSession(at date: Date, caliber: Double, in context: ModelContext) -> Session {
+        let session = Session(date: date, caliber: caliber)
+        context.insert(session)
+        self.session = session
+        return session
+    }
+
     @discardableResult
     private func append(_ shot: Shot, origin: ShotOrigin) -> CardShot? {
-        guard holes.count < Target.shotsPerSeries else { return nil }
+        guard !isFull else { return nil }
         let hole = CardShot(id: nextID, shot: shot, origin: origin)
         holes.append(hole)
         nextID += 1
@@ -162,7 +213,9 @@ final class BoardCard {
             if let stored = linkedShots[item.id] {
                 stored.move(to: item.shot, at: now)
             } else {
-                linkedShots[item.id] = item.origin == .tapped ? linked.addMissed(item.shot, at: now) : linked.add(item.shot, origin: item.origin)
+                let stored = item.origin == .tapped && !byHand ? linked.addMissed(item.shot, at: now) : linked.add(item.shot, origin: item.origin)
+                stored.flagged = item.flagged
+                linkedShots[item.id] = stored
             }
         }
         let kept = Set(holes.map(\.id))
@@ -171,16 +224,16 @@ final class BoardCard {
             linkedShots[id] = nil
         }
         linked.session?.caliber = caliber
-        guard context.saveOrRollback() else {
-            // Rolled back: the series, or the session it was going into, may be gone with it.
-            unlink()
-            trackedSession = nil
-            saveFailed = true
-            return
-        }
-        if holes.isEmpty {
-            unlink()
-        }
+        save(in: context)
+    }
+
+    /// Saves, or rolled back: the series, or the session it was going into, may be gone with
+    /// the change, so the card lets go of both and says so.
+    private func save(in context: ModelContext) {
+        guard !context.saveOrRollback() else { return }
+        unlink()
+        session = nil
+        saveFailed = true
     }
 
     private func unlink() {
@@ -193,8 +246,8 @@ final class BoardCard {
         if let linked, !(Self.exists(linked) && linked.session.map(Self.exists) == true) {
             unlink()
         }
-        if let trackedSession, !Self.exists(trackedSession) {
-            self.trackedSession = nil
+        if let session, !Self.exists(session) {
+            self.session = nil
         }
     }
 
