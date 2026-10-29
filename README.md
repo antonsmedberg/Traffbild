@@ -22,28 +22,30 @@ The interface is Swedish.
   card to add a hole or check one, hold a hole a moment to lift it and drag it
   where it goes, or take it away in the check. The holes are torn through to the
   hardboard behind; the only mark on the card is a thin ring round the hole being
-  checked. The score strip keeps score with "?" where a value is in doubt. Ångra
+  checked. The score strip keeps score, with a flag on a hole to check with a
+  gauge (within 0,15 mm of a ring's edge, or twice its measured uncertainty). Ångra
   and Följ sit on glass above the tab bar, and Ny tavla starts a fresh card.
   "Följ" follows the card live through the camera (its picture with the card's
   lock drawn, pause and resume, a tap of the phone for each new hole) or reads a
   recording from Photos or Files: each new hole lands on the board as it is found,
-  each series of five on a card of its own, saved as a series dated when it was
-  shot, with a timeline of the shots and the series totals. If the board can't
+  each series of five on a card of its own, saved as the next series of one
+  session dated when it was shot, with a timeline of the shots and the series
+  totals. Moving, adding or taking away a hole on a saved card is kept as an edit
+  beside where the hole was. If the board can't
   load, the tab falls back to the drawn target.
 - **Foto**: a photo of the card (camera, Photos or Files) is straightened on the
   black disk and the printed rings, the holes are found and fitted, and shown as
   thin gauge-size outlines to confirm, remove, add (tap) or move (drag, with a
-  loupe). Each scored photo is saved as a series dated when it was taken (from
-  its EXIF) and kept in step with every change, so Sessioner follows the progress;
-  "Visa på tavlan" puts its holes, with their uncertainty, on the Skjut board,
-  where Kontrollera gives each value's chance. A bundled sample photo shows the
+  loupe). Each scored photo is saved as a session dated when it was taken (from
+  its EXIF) and kept in step with every change; "Visa på tavlan" puts its holes,
+  with their uncertainty, on the Skjut board. A bundled sample photo shows the
   flow and is never saved.
 - **Inställningar**: the calibre and the card on the board.
-- **Sessioner**: each test as one plain word (Säker, Trolig, Inget säkert), the
-  numbers in a drawer, the heat map from 10 shots, series totals and, from four
-  series on two days spread over at least two weeks, a progress forecast with
-  its 80 % band that looks no further ahead than the series reach back. CSV
-  export.
+- **Sessioner**: the sessions by week, newest first; a swipe deletes one. A
+  session opens on all its holes on one target with the group's centre, each
+  series on its score strip, and its numbers: the total, inner tens, holes to
+  check with a gauge, the group's centre (mm and clock), its size outside to
+  outside, its mean radius and where to move the hits.
 
 ## Layout
 
@@ -72,11 +74,15 @@ The interface is Swedish.
   unchanged: the four centre cards' papers, the hardboard backer, the hole atlas
   (.22 and 9 mm, eight shapes each) and the studio environment.
   `manifest.json` gives each file's scale and colour space.
-- `Traffbild/`: the SwiftUI app (SwiftData for saved series). The
+- `Traffbild/`: the SwiftUI app. SwiftData keeps the sessions in
+  `Sessions.store` in Application Support (`StoreV1`: sessions of series of
+  holes in whole micrometres, each hand edit kept beside the original); a store
+  that won't open leaves the app in memory for that launch, and says so. The
   target is drawn with `Canvas` from the geometry in SPEC.md, not from bitmaps.
   The icon is rendered in Blender by the web project's
   `scripts/blender/store_renders.py -- icon`.
-- `TraffbildUITests/`: the accessibility audit over the five tabs.
+- `TraffbildUITests/`: the accessibility audit over each tab and the hole check,
+  and the board's flows.
 
 ## Build and run
 
@@ -108,8 +114,9 @@ cd Packages/TraffbildCore && TRAFFBILD_SEQUENCES=~/Developer/Sandbox/skjuttavla/
   swift test -c release -Xswiftc -enable-testing --filter evaluation
 ```
 
-App unit tests (Swift Testing, in the app on a simulator): following shots from
-a recording or the camera, stopped or started again while it waits.
+App unit tests (Swift Testing, in the app on a simulator): the session store
+(a bad file, deletes, edits), following shots from a recording or the camera,
+stopped or started again while it waits, and the score strip's layout.
 
 ```sh
 xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
@@ -127,10 +134,10 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testShootTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testHoleCheck \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testPhotoTab \
-  -only-testing:TraffbildUITests/AccessibilityAuditTests/testAnalysisTab \
+  -only-testing:TraffbildUITests/AccessibilityAuditTests/testSessionsTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSettingsTab
 ```
 
-Launch arguments: `-demo` (an in-memory store with seeded series and a series on
+Launch arguments: `-demo` (an in-memory store with seeded sessions and a series on
 the card), `-tab skjut|foto|sessioner|installningar` and `-samplePhoto` (read the
 bundled photo on the Foto tab).

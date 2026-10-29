@@ -11,16 +11,17 @@ import UniformTypeIdentifiers
 struct CardShot: Hashable, Identifiable {
     var id: Int
     var shot: Shot
-    var origin: SavedSeries.Source
+    var origin: ShotOrigin
 }
 
 /// A card sent to the board from another tab: its holes with their sd, their calibre, and
-/// the series they are saved as, which then follows every change on the board.
+/// the series they are saved as (its holes in the same order), which then follows every
+/// change on the board.
 struct BoardDelivery: Identifiable, Equatable {
     let id = UUID()
     let shots: [Shot]
     let caliber: Caliber
-    let series: SavedSeries?
+    let series: Series?
 
     static func == (a: BoardDelivery, b: BoardDelivery) -> Bool { a.id == b.id }
 }
@@ -33,8 +34,9 @@ extension [Shot] {
 }
 
 /// Skjut: a fresh card on the 3D board. Tap the holes in, move them and take them away; the
-/// strip keeps score. A photo's holes arrive here from Foto, and shots followed through the camera or a
-/// recording arrive one by one, each series of five on a card of its own.
+/// strip keeps score. A photo's holes arrive here from Foto, and shots followed through the
+/// camera or a recording arrive one by one, each series of five on a card of its own and all
+/// of them in one session.
 struct ShootTab: View {
     /// The last card sent from another tab; a new one replaces the card.
     var delivery: BoardDelivery?
@@ -49,8 +51,13 @@ struct ShootTab: View {
     @State private var caliberChoice: Caliber?
     @State private var selected: Int?
     @State private var live: Int?
-    /// The saved series this card is (a delivered photo's): changes here change it too.
-    @State private var linked: SavedSeries?
+    /// The saved series this card is (a delivered photo's or a followed one): changes here
+    /// change it too, each kept as an edit.
+    @State private var linked: Series?
+    /// The linked series' holes, by the card's hole ids.
+    @State private var linkedShots: [Int: StoredShot] = [:]
+    /// The session the followed shots are saved in; nil until the first one comes.
+    @State private var trackedSession: Session?
     @State private var boardFailed = false
     /// Counts the times a moved hole changed value, for a tick under the finger.
     @State private var valueChanges = 0
@@ -182,10 +189,11 @@ struct ShootTab: View {
         }
     }
 
-    /// Whether this card is saved as a series.
+    /// Whether this card is saved, and in which session.
     @ViewBuilder private var saved: some View {
-        if let linked {
-            Label("Sparad som serie \(linked.date.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
+        if let linked, let session = linked.session {
+            Label("Sparas som serie \(linked.number) i sessionen \(session.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
+                  systemImage: "checkmark.circle")
                 .font(.footnote)
                 .foregroundStyle(Palette.good)
         }
@@ -224,8 +232,8 @@ struct ShootTab: View {
         card.map { BoardHole(centre: $0.shot.point, caliber: caliber, variant: ($0.id + firstShape) % BoardAssets.variants) }
     }
 
-    /// The one mark on the board: a ring round the hole being checked. Values and doubt are
-    /// read in the strip, the group in Analys.
+    /// The one mark on the board: a ring round the hole being checked. Values and flags are
+    /// read in the strip, the group in Sessioner.
     private var boardHighlight: BoardHighlight? {
         guard let selected, shots.indices.contains(selected) else { return nil }
         return BoardHighlight(centre: shots[selected].point, gauge: gauge(for: caliber) / 2)
@@ -249,7 +257,7 @@ struct ShootTab: View {
         add(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), origin: .tapped)
     }
 
-    private func add(_ shot: Shot, origin: SavedSeries.Source) {
+    private func add(_ shot: Shot, origin: ShotOrigin) {
         guard card.count < Target.shotsPerSeries else { return }
         card.append(CardShot(id: nextID, shot: shot, origin: origin))
         nextID += 1
@@ -282,59 +290,83 @@ struct ShootTab: View {
         selected = nil
         live = nil
         linked = nil
+        linkedShots = [:]
         firstShape = Int.random(in: 0..<BoardAssets.variants)
     }
 
-    /// A card from another tab replaces this one, at its calibre.
+    /// A card from another tab replaces this one, at its calibre, linked to the series its
+    /// holes are saved as.
     private func receive() {
         guard let delivery else { return }
         newBoard()
         card = delivery.shots.enumerated().map { CardShot(id: nextID + $0.offset, shot: $0.element, origin: .photo) }
         nextID += delivery.shots.count
         caliberChoice = delivery.caliber
-        linked = delivery.series
+        if let series = delivery.series, series.holes.count == card.count {
+            linked = series
+            linkedShots = Dictionary(uniqueKeysWithValues: zip(card.map(\.id), series.holes))
+        }
     }
 
     /// Reads a recording (the app's own copy) for its shots.
     private func follow(_ url: URL) {
         trackedSeries = nil
+        trackedSession = nil
         tracking.read(url, caliber: caliber)
     }
 
     private func watch() {
         trackedSeries = nil
+        trackedSession = nil
         Task { await tracking.watch(caliber: caliber) }
     }
 
     /// The followed shots after the first `old` go on the card as they come; each series of
-    /// five starts a fresh card at the tracked calibre, and is saved as a series of its own,
-    /// dated when it was shot, which then follows the card as the series fills.
+    /// five starts a fresh card at the tracked calibre, saved as the next series of one
+    /// session, dated when its first shot was fired. The series then follows the card.
     private func receiveTracked(after old: Int) {
-        let source: SavedSeries.Source = tracking.source == .camera ? .live : .recording
+        let origin: ShotOrigin = tracking.source == .camera ? .camera : .recording
         for shot in tracking.shots.dropFirst(old) {
             if shot.series != trackedSeries {
                 newBoard()
                 trackedSeries = shot.series
                 caliberChoice = Caliber(diameter: tracking.caliber)
             }
-            add(shot.shot, origin: source)
+            add(shot.shot, origin: origin)
             if linked == nil {
-                let series = SavedSeries(date: tracking.date(of: shot), caliber: tracking.caliber, source: source, shots: shots)
-                context.insert(series)
-                linked = series
+                if trackedSession == nil {
+                    let session = Session(date: tracking.date(of: shot), caliber: tracking.caliber)
+                    context.insert(session)
+                    trackedSession = session
+                }
+                linked = trackedSession?.addSeries()
             }
         }
     }
 
-    /// The saved series this card is follows its holes and calibre.
+    /// The saved series this card is follows its holes and calibre: a hole that came in is
+    /// added, one tapped in is kept as a missed hole, and a move or a removal is kept as an
+    /// edit with where the hole was.
     private func keepLinked() {
         guard let linked else { return }
+        let now = Date.now
+        for item in card {
+            if let stored = linkedShots[item.id] {
+                stored.move(to: item.shot, at: now)
+            } else {
+                linkedShots[item.id] = item.origin == .tapped ? linked.addMissed(item.shot, at: now) : linked.add(item.shot, origin: item.origin)
+            }
+        }
+        let kept = Set(card.map(\.id))
+        for (id, stored) in linkedShots where !kept.contains(id) {
+            stored.remove(at: now)
+            linkedShots[id] = nil
+        }
+        linked.session?.caliber = caliber
+        context.saveNow()
         if card.isEmpty {
             self.linked = nil
-            return
         }
-        linked.shots = shots
-        linked.caliber = caliber
     }
 
 }

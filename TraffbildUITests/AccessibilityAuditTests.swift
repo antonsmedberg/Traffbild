@@ -1,7 +1,7 @@
 import XCTest
 
 /// Runs Xcode's accessibility audit over each tab, with the demo data
-/// (`-demo`: an in-memory store, seeded series and a series on the card).
+/// (`-demo`: an in-memory store, seeded sessions and a series on the card).
 final class AccessibilityAuditTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -60,10 +60,17 @@ final class AccessibilityAuditTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all)
     }
 
+    /// The demo sessions by week, then the newest one opened.
     @MainActor
-    func testAnalysisTab() throws {
+    func testSessionsTab() throws {
         let app = launch()
         open("Sessioner", in: app)
+        try app.performAccessibilityAudit(for: .all)
+        // A row reads as one: "torsdag 22 oktober 10:13, 4 serier, .22, 6 inre tior, 190".
+        let newest = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "serier")).firstMatch
+        XCTAssertTrue(newest.waitForExistence(timeout: 10), "no session listed")
+        newest.tap()
+        XCTAssertTrue(app.staticTexts["Serie 1"].waitForExistence(timeout: 10), "the session did not open")
         try app.performAccessibilityAudit(for: .all)
     }
 

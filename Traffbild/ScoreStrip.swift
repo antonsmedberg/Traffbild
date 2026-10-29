@@ -149,7 +149,7 @@ private struct StripBox: View {
             if let cell, cell.innerTen {
                 Text(verbatim: "x")
                     .font(.display(.footnote))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.accentText)
                     .padding(.top, 2)
                     .padding(.trailing, 5)
             }
@@ -165,24 +165,23 @@ private struct StripTotal: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Summa")
-                .font(.caption2)
-                .opacity(0.8)
+            // The inner tens beside the label, as a scorer writes "2x": in the corner they
+            // ran into "Summa" once the total had no room to spare.
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text("Summa")
+                    .opacity(0.8)
+                if innerTens > 0 {
+                    Text(verbatim: "\(innerTens)x")
+                        .fontWeight(.bold)
+                }
+            }
+            .font(.caption2)
             Text(total.map { "\($0)" } ?? "–")
                 .font(.display(.title3))
         }
         .padding(.vertical, Space.half)
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // The inner tens in the corner, like each box's x: they never widen the total.
-        .overlay(alignment: .topTrailing) {
-            if innerTens > 0 {
-                Text(verbatim: "\(innerTens)x")
-                    .font(.display(.footnote))
-                    .padding(.top, 2)
-                    .padding(.trailing, 5)
-            }
-        }
         .foregroundStyle(Palette.ground)
         .background(Palette.foreground)
     }

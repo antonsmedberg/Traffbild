@@ -6,30 +6,21 @@ import TraffbildCore
 struct TraffbildApp: App {
     private let launch = LaunchOptions(ProcessInfo.processInfo.arguments)
     private let container: ModelContainer
+    /// The sessions on disk would not open, so this launch keeps them in memory.
+    private let storeFailed: Bool
 
     init() {
-        container = Self.makeContainer(demo: launch.demo)
+        // For `-demo` (screenshots and UI tests): in memory, with the demo sessions.
+        (container, storeFailed) = SessionStore.open(demo: launch.demo)
+        if launch.demo { DemoData.insertSessions(into: container.mainContext) }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(launch: launch)
+            RootView(launch: launch, storeFailed: storeFailed)
                 .environment(\.locale, Locale(identifier: "sv_SE"))
         }
         .modelContainer(container)
-    }
-
-    /// The store on disk, or for `-demo` (screenshots and UI tests) one in memory with the demo data.
-    private static func makeContainer(demo: Bool) -> ModelContainer {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: demo)
-        let container: ModelContainer
-        do {
-            container = try ModelContainer(for: SavedSeries.self, configurations: configuration)
-        } catch {
-            fatalError("Could not open the store: \(error)")
-        }
-        if demo { DemoData.series().forEach(container.mainContext.insert) }
-        return container
     }
 }
 
@@ -61,10 +52,12 @@ struct RootView: View {
     @State private var tab: AppTab
     /// Holes on their way to the board from Foto.
     @State private var delivery: BoardDelivery?
+    @State private var showsStoreFailure: Bool
 
-    init(launch: LaunchOptions) {
+    init(launch: LaunchOptions, storeFailed: Bool = false) {
         self.launch = launch
         tab = launch.tab
+        showsStoreFailure = storeFailed
     }
 
     var body: some View {
@@ -76,7 +69,7 @@ struct RootView: View {
                 }
             }
             Tab("Sessioner", systemImage: "list.bullet.rectangle", value: AppTab.sessions) {
-                AnalysisTab()
+                SessionsTab()
             }
             Tab("Inställningar", systemImage: "gearshape", value: AppTab.settings) {
                 SettingsTab()
@@ -87,6 +80,11 @@ struct RootView: View {
             }
         }
         .tint(Palette.foreground)
+        .alert("Sessionerna kunde inte öppnas", isPresented: $showsStoreFailure) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Det du sparar nu finns bara kvar tills appen stängs. Starta om appen för att försöka igen.")
+        }
     }
 }
 
@@ -98,17 +96,24 @@ enum DemoData {
         Shot(x: -61.75, y: -26.12, sd: 0.37), Shot(x: -100.72, y: 23.38, sd: 0.38),
     ]
 
-    /// Nine .22 series over five weeks: the spread shrinks, and the group sits a little low and left.
-    static func series() -> [SavedSeries] {
+    /// Six .22 sessions of two to four series over five weeks, the same on every launch: the
+    /// spread shrinks, and the group sits a little low and left. Oldest first.
+    @discardableResult
+    static func insertSessions(into context: ModelContext) -> [Session] {
         var random = SeededRandom(seed: 19)
         let start = Date(timeIntervalSince1970: 1_790_000_000)
-        return (0..<9).map { k in
-            let model = ShooterModel(sigma: 30 - 1.2 * Double(k), aspect: 1.1, bias: Point(x: -6, y: -8), flyerRate: 0.03)
-            let shots = (0..<5).map { _ in
-                let p = simulateShot(model, &random)
-                return Shot(x: (p.x * 10).rounded() / 10, y: (p.y * 10).rounded() / 10)
+        return (0..<6).map { k in
+            let session = Session(date: start.addingTimeInterval(Double(k) * 6 * 86400 + 18 * 3600), caliber: Caliber.twentyTwo.diameter)
+            context.insert(session)
+            let model = ShooterModel(sigma: 30 - 1.5 * Double(k), aspect: 1.1, bias: Point(x: -6, y: -8), flyerRate: 0.03)
+            for _ in 0..<(2 + k % 3) {
+                let series = session.addSeries()
+                for _ in 0..<Target.shotsPerSeries {
+                    let p = simulateShot(model, &random)
+                    series.add(Shot(x: (p.x * 10).rounded() / 10, y: (p.y * 10).rounded() / 10), origin: .tapped)
+                }
             }
-            return SavedSeries(date: start.addingTimeInterval(Double(k) * 4 * 86400), caliber: Caliber.twentyTwo.diameter, source: .simulated, shots: shots)
+            return session
         }
     }
 }
@@ -119,16 +124,15 @@ enum DemoData {
         .environment(\.locale, Locale(identifier: "sv_SE"))
 }
 
-/// An in-memory store with the demo series, for previews.
+/// An in-memory store with the demo sessions, for previews.
 @MainActor
 enum PreviewData {
-    static let container: ModelContainer = {
-        do {
-            let container = try ModelContainer(for: SavedSeries.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-            DemoData.series().forEach(container.mainContext.insert)
-            return container
-        } catch {
-            fatalError("Could not make the preview store: \(error)")
-        }
+    private static let seeded: (container: ModelContainer, sessions: [Session]) = {
+        let container = SessionStore.inMemory()
+        return (container, DemoData.insertSessions(into: container.mainContext))
     }()
+
+    static var container: ModelContainer { seeded.container }
+    /// The newest demo session.
+    static var newestSession: Session { seeded.sessions[seeded.sessions.count - 1] }
 }

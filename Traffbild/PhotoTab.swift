@@ -7,8 +7,8 @@ import UniformTypeIdentifiers
 
 /// Foto: a photo of the card (camera, Photos or Files), straightened, its holes found and
 /// shown as thin gauge outlines to confirm, remove, add (tap) or move (drag, with a loupe);
-/// then the scores. A scored photo is saved as a series dated when it was taken, and kept in
-/// step with every change; one tap puts its holes on the board.
+/// then the scores. A scored photo is saved as a session of one series, dated when it was
+/// taken, and kept in step with every change; one tap puts its holes on the board.
 struct PhotoTab: View {
     var loadSample = false
     /// Puts holes on the board, on Skjut.
@@ -20,8 +20,8 @@ struct PhotoTab: View {
     @State private var showsCamera = false
     @State private var showsFiles = false
     @State private var selected: PhotoHole.ID?
-    /// The series this photo is saved as.
-    @State private var saved: SavedSeries?
+    /// The series this photo is saved as, the only one of its session.
+    @State private var saved: Series?
     /// Whether this photo is saved as a series: not the bundled sample, nor a photo whose
     /// series was taken away.
     @State private var keepsSeries = true
@@ -107,7 +107,7 @@ struct PhotoTab: View {
                             .padding(.horizontal, 16)
                     }
                 case .scored:
-                    PhotoResult(session: session, selected: $selected, savedOn: saved?.date, isSample: isSample, removeSeries: removeSeries)
+                    PhotoResult(session: session, selected: $selected, savedOn: saved?.session?.date, isSample: isSample, removeSeries: removeSeries)
                 case .failed(let message):
                     PhotoFailure(message: message, retry: session.reset)
                         .padding(.horizontal, 16)
@@ -150,31 +150,38 @@ struct PhotoTab: View {
         Task { await session.read(data) }
     }
 
-    /// Saves the scored photo's holes as a series dated when it was taken, or brings the saved
-    /// series up to date; a series with no holes left goes.
+    /// Saves the scored photo's holes as a session of one series dated when it was taken, or
+    /// brings the saved series up to date; a session with no holes left goes.
     private func keepSeries() {
         guard keepsSeries, session.phase == .scored else { return }
         let shots = session.numbered.map(\.fit.shot)
         if let saved {
             guard !shots.isEmpty else {
-                context.delete(saved)
-                self.saved = nil
+                removeSaved()
                 return
             }
-            saved.shots = shots
-            saved.caliber = session.caliber.diameter
+            saved.replaceHoles(with: shots, origin: .photo)
+            saved.session?.caliber = session.caliber.diameter
         } else if !shots.isEmpty {
-            let series = SavedSeries(date: session.date ?? .now, caliber: session.caliber.diameter, source: .photo, shots: shots)
-            context.insert(series)
+            let photoSession = Session(date: session.date ?? .now, caliber: session.caliber.diameter)
+            context.insert(photoSession)
+            let series = photoSession.addSeries()
+            for shot in shots { series.add(shot, origin: .photo) }
             saved = series
         }
+        context.saveNow()
     }
 
-    /// The photo's series taken away: this photo is not saved again.
+    /// The photo's session taken away: this photo is not saved again.
     private func removeSeries() {
-        if let saved { context.delete(saved) }
-        saved = nil
+        removeSaved()
         keepsSeries = false
+    }
+
+    private func removeSaved() {
+        if let photoSession = saved?.session { context.delete(photoSession) }
+        saved = nil
+        context.saveNow()
     }
 
     /// Confirms the holes and puts them on the board, with their sd, as the series they are saved as.
@@ -285,7 +292,7 @@ private struct TapTheBlack: View {
 private struct PhotoResult: View {
     let session: PhotoSession
     @Binding var selected: PhotoHole.ID?
-    /// The date of the series the photo is saved as.
+    /// The date of the session the photo is saved as.
     let savedOn: Date?
     let isSample: Bool
     let removeSeries: () -> Void
@@ -324,15 +331,15 @@ private struct PhotoResult: View {
             }
             if let savedOn {
                 HStack {
-                    Label("Sparad som serie \(savedOn.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
+                    Label("Sparad som session \(savedOn.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
                         .foregroundStyle(Palette.good)
                     Spacer(minLength: 8)
-                    Button("Ta bort serien", role: .destructive, action: removeSeries)
+                    Button("Ta bort sessionen", role: .destructive, action: removeSeries)
                         .frame(minHeight: 44)
                 }
                 .font(.footnote)
             } else if isSample {
-                Text("Exempelfotot sparas inte som serie.")
+                Text("Exempelfotot sparas inte.")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
             }
