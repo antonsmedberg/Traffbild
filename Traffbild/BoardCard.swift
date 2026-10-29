@@ -27,6 +27,8 @@ final class BoardCard {
     @ObservationIgnored private var trackedSession: Session?
     /// The series of the followed shots the card shows; nil before the first.
     @ObservationIgnored private var trackedSeries: Int?
+    /// Whether followed shots still come onto the card: not once a photo has taken its place.
+    @ObservationIgnored private var following = false
 
     init(_ shots: [Shot] = []) {
         holes = shots.enumerated().map { CardShot(id: $0.offset, shot: $0.element, origin: .photo) }
@@ -76,8 +78,9 @@ final class BoardCard {
     }
 
     /// A reviewed photo's holes in place of the card, linked to the series they are saved as
-    /// (its holes in the same order).
+    /// (its holes in the same order). The following ends: its next shots would land on the photo.
     func place(_ shots: [Shot], series: Series?) {
+        endFollowing()
         clear()
         holes = shots.enumerated().map { CardShot(id: nextID + $0.offset, shot: $0.element, origin: .photo) }
         nextID += shots.count
@@ -91,6 +94,13 @@ final class BoardCard {
     func startFollowing() {
         trackedSeries = nil
         trackedSession = nil
+        following = true
+    }
+
+    func endFollowing() {
+        trackedSeries = nil
+        trackedSession = nil
+        following = false
     }
 
     /// Followed shots onto the card as they come; each series of five starts a fresh card,
@@ -99,6 +109,7 @@ final class BoardCard {
     @discardableResult
     func receive(_ followed: some Sequence<TrackedShot>, origin: ShotOrigin, caliber: Double, dated date: (TrackedShot) -> Date,
                  in context: ModelContext) -> Bool {
+        guard following else { return false }
         var started = false
         for shot in followed {
             if shot.series != trackedSeries {

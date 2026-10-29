@@ -314,8 +314,9 @@ struct ShootTab: View {
     }
 
     /// A reviewed photo's holes replace the card, at its calibre, linked to the series they
-    /// are saved as.
+    /// are saved as. Following the card ends: the photo is the card now.
     private func place(_ holes: [Shot], caliber: Caliber, series: Series?) {
+        if tracking.isActive { tracking.stop() }
         newBoard()
         card.place(holes, series: series)
         caliberChoice = caliber

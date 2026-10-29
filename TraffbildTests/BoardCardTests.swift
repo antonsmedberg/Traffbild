@@ -14,14 +14,20 @@ struct BoardCardTests {
     private let container = SessionStore.inMemory()
     private var context: ModelContext { container.mainContext }
 
-    /// A photo's three holes saved as a session of one series, and a card placed from it.
-    private func placedPhoto() -> (card: BoardCard, series: Series) {
+    /// A photo's three holes saved as a session of one series.
+    private func savedPhoto() -> (holes: [Shot], series: Series) {
         let session = Session(date: .now, caliber: 5.6)
         context.insert(session)
         let series = session.addSeries()
         let holes = [Shot(x: 10, y: 20, sd: 0.3), Shot(x: -30, y: 4, sd: 0.4), Shot(x: 55, y: -12, sd: 0.3)]
         for hole in holes { series.add(hole, origin: .photo) }
         context.saveNow()
+        return (holes, series)
+    }
+
+    /// A card placed from a saved photo.
+    private func placedPhoto() -> (card: BoardCard, series: Series) {
+        let (holes, series) = savedPhoto()
         let card = BoardCard()
         card.place(holes, series: series)
         return (card, series)
@@ -63,5 +69,19 @@ struct BoardCardTests {
         #expect(made.first.map { ($0.fromX, $0.toX) } ?? (nil, nil) == (10_000, 15_000))
         #expect(card.holes.first?.shot.x == 15, "the card follows the finger")
         #expect(!context.hasChanges, "saved on the drop")
+    }
+
+    @Test("a photo placed while a recording is read ends the following: none of its next shots come onto the photo")
+    func placedPhotoEndsTheFollowing() throws {
+        let card = BoardCard()
+        card.startFollowing()
+        card.receive([followed(1, x: 10), followed(2, x: 20)], origin: .recording, caliber: 5.6, dated: { _ in .now }, in: context)
+        let followedSeries = try #require(card.linked)
+        let (holes, photo) = savedPhoto()
+        card.place(holes, series: photo)
+        card.receive([followed(3, x: 30)], origin: .recording, caliber: 5.6, dated: { _ in .now }, in: context)
+        #expect(card.shots == holes, "the photo stays on the card")
+        #expect(photo.holes.count == 3)
+        #expect(followedSeries.holes.count == 2)
     }
 }
