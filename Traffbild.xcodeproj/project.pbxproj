@@ -34,6 +34,7 @@
 		D8459CE77A80F0752A0BBDEA /* TrackingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729E7892536C1A0ED70EA754 /* TrackingPanel.swift */; };
 		DEA36A8906F957D1CC04AD8E /* BoardFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B0D8C061A284556399E9039 /* BoardFlowTests.swift */; };
 		E49BD48A6422ED7157F1E034 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EC49011AF909D21E04D2A3 /* AccessibilityAuditTests.swift */; };
+		F645971E87D4C0B02D91A267 /* ShootBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25EB7FE8388681BBF3BD0299 /* ShootBar.swift */; };
 		F9AC8093022AB495BE41472E /* TrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF3A2E4216AD2C039EFAF16 /* TrackingTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -57,6 +58,7 @@
 /* Begin PBXFileReference section */
 		09BEBA12CC9664732F6DC2B5 /* TraffbildCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TraffbildCore; path = Packages/TraffbildCore; sourceTree = SOURCE_ROOT; };
 		1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetCanvas.swift; sourceTree = "<group>"; };
+		25EB7FE8388681BBF3BD0299 /* ShootBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShootBar.swift; sourceTree = "<group>"; };
 		437E5D3E2F4BA3EE489B3861 /* TraffbildUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TraffbildUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShootTab.swift; sourceTree = "<group>"; };
 		48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoSession.swift; sourceTree = "<group>"; };
@@ -124,6 +126,7 @@
 				48C2AF029CF522C6C9043BB0 /* PhotoSession.swift */,
 				FD13D47656EC4A0541896803 /* PhotoTab.swift */,
 				6B7AEC7A1B91D7828D18BC5A /* ScoreStrip.swift */,
+				25EB7FE8388681BBF3BD0299 /* ShootBar.swift */,
 				43ECB0828F8C9E2CDC4D5F6D /* ShootTab.swift */,
 				96BA409545F835886C10904C /* SimulateTab.swift */,
 				1079E945B9C80B8BA26B3BF1 /* TargetCanvas.swift */,
@@ -325,6 +328,7 @@
 				0C0D33DDA2A45C3BB607534F /* PhotoSession.swift in Sources */,
 				88DCC04FB453929FF92F8C35 /* PhotoTab.swift in Sources */,
 				D6B94588C838FC060D5C25A0 /* ScoreStrip.swift in Sources */,
+				F645971E87D4C0B02D91A267 /* ShootBar.swift in Sources */,
 				1B0B935EA862E11157806E3D /* ShootTab.swift in Sources */,
 				21257DA07DEA41E7380D13E7 /* SimulateTab.swift in Sources */,
 				19D86880B9CF9246302300A4 /* TargetCanvas.swift in Sources */,

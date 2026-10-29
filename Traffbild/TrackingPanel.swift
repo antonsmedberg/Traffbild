@@ -1,40 +1,42 @@
 import SwiftUI
 import TraffbildCore
 
-/// While shots are followed, under the board: for the camera its picture with the card's
-/// lock drawn on it, and pause and resume; for a recording how far it has been read; for both
-/// a timeline of the shots found, in series of five with their totals.
-struct TrackingPanel: View {
+/// While shots are followed, in the bar under the board, always in view: what is happening in
+/// a few words, how far a recording has been read, and pause, resume and stop.
+struct TrackingBar: View {
     let tracking: Tracking
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if tracking.source == .camera {
-                LivePreview(picture: tracking.preview, disk: tracking.disk, frameSize: tracking.frameSize)
-            }
-            Text(status)
-                .font(.subheadline.weight(.semibold))
-            if case .reading(let progress) = tracking.state {
-                ProgressView(value: progress)
-                    .accessibilityLabel("Läst av filmen")
-            }
-            ShotTimeline(shots: tracking.shots, caliber: tracking.caliber, span: span)
-            // Closures, not method references: those make the preview's build ambiguous here.
-            HStack(spacing: 8) {
-                switch tracking.state {
-                case .watching:
-                    Button("Pausa", systemImage: "pause.fill") { tracking.pause() }
-                case .paused, .interrupted:
-                    Button("Fortsätt", systemImage: "play.fill") { tracking.resume() }
-                default:
-                    EmptyView()
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(status)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if case .reading(let progress) = tracking.state {
+                    ProgressView(value: progress)
+                        .accessibilityLabel("Läst av filmen")
                 }
-                Button(isOver ? "Stäng" : "Avsluta", systemImage: "xmark") { tracking.stop() }
             }
-            .buttonStyle(SecondaryButtonStyle())
-            .labelStyle(.titleAndIcon)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            .accessibilityElement(children: .combine)
+            // Closures, not method references: those make the preview's build ambiguous here.
+            switch tracking.state {
+            case .watching:
+                Button("Pausa", systemImage: "pause.fill") { tracking.pause() }
+                    .labelStyle(.iconOnly)
+            case .paused, .interrupted:
+                Button("Fortsätt", systemImage: "play.fill") { tracking.resume() }
+                    .labelStyle(.iconOnly)
+            default:
+                EmptyView()
+            }
+            Button(isOver ? "Stäng" : "Avsluta") { tracking.stop() }
         }
-        .sheetStyle()
+        .buttonStyle(.glass)
+        .controlSize(.large)
     }
 
     private var isOver: Bool {
@@ -60,6 +62,21 @@ struct TrackingPanel: View {
                 : tracking.tooSmall ? "Tavlan är för liten i bilden. Zooma in eller gå närmare." : "Följer tavlan · \(count)"
         case .paused: "Pausad · \(count)"
         case .failed(let message): message
+        }
+    }
+}
+
+/// While shots are followed, under the strip: for the camera its picture with the card's lock
+/// drawn on it; for both a timeline of the shots found, in series of five with their totals.
+struct TrackingDetails: View {
+    let tracking: Tracking
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if tracking.source == .camera {
+                LivePreview(picture: tracking.preview, disk: tracking.disk, frameSize: tracking.frameSize)
+            }
+            ShotTimeline(shots: tracking.shots, caliber: tracking.caliber, span: span)
         }
     }
 
@@ -149,9 +166,12 @@ struct ShotTimeline: View {
 }
 
 #Preview("Följer kameran") {
-    TrackingPanel(tracking: Tracking())
-        .padding()
-        .background(Palette.ground)
+    VStack(spacing: 16) {
+        TrackingDetails(tracking: Tracking())
+        TrackingBar(tracking: Tracking())
+    }
+    .padding()
+    .background(Palette.ground)
 }
 
 #Preview("Kamerans bild") {

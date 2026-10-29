@@ -250,13 +250,11 @@ struct BoardView: View {
     private var framed: some View {
         handled
             .aspectRatio(1, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(alignment: .topTrailing) {
                 if let scene = model.scene, !scene.isStraight {
                     IconButton(title: "Räta upp tavlan", symbol: "arrow.counterclockwise") { model.straighten() }
-                        .foregroundStyle(.white)
-                        .background(.black.opacity(0.55), in: Circle())
-                        .padding(8)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .padding(12)
                 }
             }
             .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: model.limitHits)
@@ -374,5 +372,4 @@ struct BoardView: View {
                       BoardHole(centre: Point(x: -60.26, y: -16.48), caliber: 5.6, variant: 2)],
               ids: [0, 1, 2], highlight: BoardHighlight(centre: Point(x: -60.26, y: -16.48), gauge: 2.8),
               spoken: "3 skott", onTap: { _ in }, onMove: { _, _ in }, onRemove: { _ in }, onFailure: {})
-        .padding()
 }

@@ -38,7 +38,7 @@ struct ScoreStrip: View {
             StripTotal(total: cells.isEmpty ? nil : total, innerTens: innerTens, doubtful: cells.contains(where: \.doubtful))
         }
         .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.foreground, lineWidth: 1.5) }
+        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.line, lineWidth: 1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Poäng")
         .accessibilityValue(spoken)

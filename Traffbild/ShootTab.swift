@@ -99,49 +99,32 @@ struct ShootTab: View {
         }
     }
 
-    /// The board, the score and the following under it, with the card and profile menus and
-    /// the hole check.
+    /// The board edge to edge, the score and what it says under it, and the actions on glass
+    /// above the tab bar, with the card and profile menus and the hole check. The page scrolls
+    /// only when it has to: at large text sizes, or with the camera's picture.
     private var page: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                if boardFailed {
-                    ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
-                } else {
-                    BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
-                              onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                    ScoreStrip(cells: shots.cells(caliber: caliber))
-                    ShootButtons(count: card.count, canSave: linked == nil, fire: fire, undo: undo, newBoard: newBoard, save: save)
-                    if !tracking.isActive {
-                        FollowMenu(hasCamera: Self.hasCamera, watch: watch, choosePhoto: { showsMoviePhotos = true }, chooseFile: { showsMovieFiles = true })
-                    }
-                    QuickVerdict(points: shots.map(\.point), caliber: caliber)
-                    NextSeries(points: shots.map(\.point), caliber: caliber)
-                    if let linked {
-                        Label("Sparad som serie \(linked.date.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
-                            .font(.footnote)
-                            .foregroundStyle(Palette.good)
-                    } else if let savedAt {
-                        Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
-                            .font(.footnote)
-                            .foregroundStyle(Palette.good)
-                    }
-                }
-                .sheetStyle()
-                if tracking.isActive {
-                    TrackingPanel(tracking: tracking)
-                }
+            VStack(spacing: 16) {
+                board
+                details
+                    .padding(.horizontal, 16)
             }
-            .padding(16)
+            .padding(.bottom, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
+        .safeAreaBar(edge: .bottom) {
+            ShootBar(count: card.count, tracking: tracking, hasCamera: Self.hasCamera, fire: fire, undo: undo, watch: watch,
+                     choosePhoto: { showsMoviePhotos = true }, chooseFile: { showsMovieFiles = true })
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+        }
         .navigationTitle("Skjut")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Locked while a hole is checked: a menu would open over the check.
             ToolbarItem(placement: .topBarLeading) {
-                CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }))
+                CardMenu(sheet: $sheet, caliber: Binding(get: { chosenCaliber }, set: { caliberChoice = $0 }), hasHoles: !card.isEmpty, newBoard: newBoard)
                     .disabled(selected != nil)
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -153,9 +136,64 @@ struct ShootTab: View {
             if let selected, card.indices.contains(selected) {
                 HoleCheck(number: selected + 1, shot: card[selected].shot, caliber: caliber) { remove(card[selected].id) }
                     .presentationDetents([.medium, .large])
-                    // The board stays in reach above: drag the hole and watch the check change.
+                    // The board stays in reach above: move the hole and watch the check change.
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
+        }
+    }
+
+    /// The board, or the drawn target if it can't load; on an empty card, what to do, on glass.
+    @ViewBuilder private var board: some View {
+        if boardFailed {
+            ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
+                .padding(.horizontal, 16)
+        } else {
+            BoardView(sheet: sheet, holes: boardHoles, ids: card.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
+                      onTap: tap, onMove: move, onRemove: remove, onFailure: { boardFailed = true })
+                .overlay(alignment: .bottom) {
+                    if card.isEmpty {
+                        // The board's own hint says the same to VoiceOver.
+                        Text("Tryck där ett hål sitter, eller skjut med din profil.")
+                            .font(.footnote.weight(.medium))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .glassEffect(.regular, in: .capsule)
+                            .padding(12)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+    }
+
+    /// Under the board: the strip, the followed shots, what the group says, and the series saved.
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScoreStrip(cells: shots.cells(caliber: caliber))
+            if tracking.isActive {
+                TrackingDetails(tracking: tracking)
+            }
+            QuickVerdict(points: shots.map(\.point), caliber: caliber)
+            NextSeries(points: shots.map(\.point), caliber: caliber)
+            saved
+        }
+    }
+
+    /// Whether this card is saved, and when it is full and not yet saved, a button to save it.
+    @ViewBuilder private var saved: some View {
+        if let linked {
+            Label("Sparad som serie \(linked.date.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.circle")
+                .font(.footnote)
+                .foregroundStyle(Palette.good)
+        } else if let savedAt {
+            Label("Sparad \(savedAt.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
+                .font(.footnote)
+                .foregroundStyle(Palette.good)
+        } else if card.count == Target.shotsPerSeries {
+            Button("Spara serien", systemImage: "tray.and.arrow.down", action: save)
+                .buttonStyle(SecondaryButtonStyle())
+                .labelStyle(.titleAndIcon)
         }
     }
 
@@ -377,33 +415,6 @@ struct ShootTarget: View {
     }
 }
 
-private struct ShootButtons: View {
-    let count: Int
-    /// A card that is already a saved series needs no saving.
-    var canSave = true
-    let fire: () -> Void
-    let undo: () -> Void
-    let newBoard: () -> Void
-    let save: () -> Void
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Button(count >= Target.shotsPerSeries ? "Skjut nästa serie" : "Skjut", action: fire)
-                .buttonStyle(PrimaryButtonStyle())
-            HStack(spacing: 8) {
-                Button("Ångra", action: undo)
-                    .disabled(count == 0)
-                Button("Ny tavla", action: newBoard)
-                    .disabled(count == 0)
-                if count == Target.shotsPerSeries && canSave {
-                    Button("Spara", action: save)
-                }
-            }
-            .buttonStyle(SecondaryButtonStyle())
-        }
-    }
-}
-
 /// Under the strip: whether the group's centre sits off the aiming point, in one word.
 struct QuickVerdict: View {
     let points: [Point]
@@ -411,9 +422,11 @@ struct QuickVerdict: View {
 
     var body: some View {
         if points.count < 3 {
-            Text(points.isEmpty ? "Tryck på tavlan där ett hål sitter, eller skjut med din profil." : "\(points.count) av 5 skott")
-                .font(.footnote)
-                .foregroundStyle(Palette.muted)
+            if !points.isEmpty {
+                Text("\(points.count) av 5 skott")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+            }
         } else {
             let test = centreTest(points)
             HStack(spacing: 8) {
@@ -460,13 +473,19 @@ struct NextSeries: View {
 }
 
 /// The card on the board and the calibre its holes are scored with, in one menu: both are
-/// set for a range and seldom changed.
+/// set for a range and seldom changed. A fresh card is here too.
 struct CardMenu: View {
     @Binding var sheet: BoardSheet
     @Binding var caliber: Caliber
+    let hasHoles: Bool
+    let newBoard: () -> Void
 
     var body: some View {
         Menu {
+            Section {
+                Button("Ny tavla", systemImage: "plus.rectangle", action: newBoard)
+                    .disabled(!hasHoles)
+            }
             Section("Tavla") {
                 Picker("Tavla", selection: $sheet) {
                     ForEach(BoardSheet.allCases) { Text($0.name).tag($0) }
@@ -493,9 +512,11 @@ struct CardMenu: View {
 }
 
 /// Where to follow shots from: the camera, live, or a recording from Photos or Files. The
-/// pickers are presented by the page: one inside a menu goes when the menu closes.
+/// pickers are presented by the page: one inside a menu goes when the menu closes. Short on
+/// the bar, its symbol alone where words don't fit; read by its full name.
 struct FollowMenu: View {
     let hasCamera: Bool
+    var compact = false
     let watch: () -> Void
     let choosePhoto: () -> Void
     let chooseFile: () -> Void
@@ -508,10 +529,15 @@ struct FollowMenu: View {
             Button("Film från Bilder", systemImage: "photo.on.rectangle", action: choosePhoto)
             Button("Film från Filer", systemImage: "folder", action: chooseFile)
         } label: {
-            Label("Följ skotten", systemImage: "video")
-                .frame(maxWidth: .infinity)
+            if compact {
+                Label("Följ", systemImage: "video")
+                    .labelStyle(.iconOnly)
+            } else {
+                Label("Följ", systemImage: "video")
+            }
         }
-        .buttonStyle(SecondaryButtonStyle())
+        .accessibilityLabel("Följ skotten")
+        .accessibilityInputLabels(["Följ", "Följ skotten"])
         .accessibilityHint("Räknar nya hål med kameran eller i en film.")
     }
 }
@@ -548,15 +574,9 @@ struct ProfileMenu: View {
         .padding()
 }
 
-#Preview("Knappar") {
-    ShootButtons(count: 5, fire: {}, undo: {}, newBoard: {}, save: {})
-        .padding()
-}
-
-
 #Preview("Snabbt besked") {
     VStack(alignment: .leading, spacing: 12) {
-        QuickVerdict(points: [], caliber: 5.6)
+        QuickVerdict(points: Array(DemoData.laneNineteen.prefix(2)).map(\.point), caliber: 5.6)
         QuickVerdict(points: DemoData.laneNineteen.map(\.point), caliber: 5.6)
     }
     .padding()
@@ -570,12 +590,13 @@ struct ProfileMenu: View {
 #Preview("Tavla och kaliber") {
     @Previewable @State var sheet = BoardSheet.sportec
     @Previewable @State var caliber = Caliber.twentyTwo
-    CardMenu(sheet: $sheet, caliber: $caliber)
+    CardMenu(sheet: $sheet, caliber: $caliber, hasHoles: true, newBoard: {})
         .padding()
 }
 
 #Preview("Följ skotten") {
     FollowMenu(hasCamera: true, watch: {}, choosePhoto: {}, chooseFile: {})
+        .buttonStyle(.glass)
         .padding()
 }
 
