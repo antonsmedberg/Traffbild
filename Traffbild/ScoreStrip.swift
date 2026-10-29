@@ -37,6 +37,9 @@ struct ScoreStrip: View {
             }
             StripTotal(total: cells.isEmpty ? nil : total, innerTens: innerTens, doubtful: cells.contains(where: \.doubtful))
         }
+        // On the score sheet's own colour, wherever it stands: the small box numbers keep their
+        // contrast on the ground too.
+        .background(Palette.surface)
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.line, lineWidth: 1) }
         .accessibilityElement(children: .ignore)
