@@ -23,8 +23,10 @@ struct SessionSummary: View {
                     .monospacedDigit()
             }
             .accessibilityElement(children: .combine)
-            StatRow(label: "Serier", value: stats.seriesTotals.map(String.init).joined(separator: " · "))
-                .accessibilityValue(stats.seriesTotals.map(String.init).joined(separator: ", "))
+            if let perSeries = Self.perSeries(stats) {
+                StatRow(label: "Per serie", value: perSeries)
+                    .accessibilityValue(stats.seriesTotals.map(String.init).joined(separator: ", "))
+            }
         }
         Section {
             StatRow(label: "Inre tior", value: "\(stats.innerTens)")
@@ -44,6 +46,11 @@ struct SessionSummary: View {
         } header: {
             SectionHeading("Siffror")
         }
+    }
+
+    /// "45 · 47 · 44": each series' total, with two series or more; with one it is the sum.
+    nonisolated static func perSeries(_ stats: SessionStats) -> String? {
+        stats.seriesTotals.count >= 2 ? stats.seriesTotals.map(String.init).joined(separator: " · ") : nil
     }
 
     /// "6,0 mm åt höger (2 klick), 8,0 mm uppåt (2 klick)": where the hits should go, which is
