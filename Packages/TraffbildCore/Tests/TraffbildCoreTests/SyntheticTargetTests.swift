@@ -41,19 +41,17 @@ struct SyntheticTargetTests {
                     "the hole at (\(truth.x), \(truth.y)), found at (\(found.x), \(found.y))")
             misses.append((truth, hypot(found.x - truth.x, found.y - truth.y)))
         }
-        // The MVP's budget is 0,3 mm. Two causes keep holes outside it, and neither changes
-        // a score:
-        // - The levelling card is resampled by Core Image, whose pixel centres lie half a
-        //   pixel from those of the black's ellipse fit, so the figures are read off centre
-        //   and the card is left turned by 0,16° at 2 pixels per mm: holes 100 mm out move
-        //   0,3 mm round the centre.
-        // - Within 12,7 mm of the centre the deviations compare a pixel with the median of
-        //   half its ring, and a hole near the centre fills half of that on its inner side,
-        //   so its fit is pushed outward: 1,8 mm for a .22 hole 2 mm out, 1,6 mm for a 9 mm
-        //   hole 3,8 mm out, under 0,2 mm from 6 and 9 mm out. Every hole that near is an
-        //   inner ten worth 10,9.
-        withKnownIssue("holes off by the levelling turn, and a hole near the centre pushed outward") {
-            for (truth, miss) in misses {
+        // Every centre within the MVP's 0,3 mm budget. One cause still keeps a hole near the
+        // centre outside it, without changing its score: within 12,7 mm of the centre the
+        // deviations compare a pixel with the median of half its ring, and a hole near the
+        // centre fills half of that on its inner side, so its fit is pushed outward: 1,8 mm
+        // for a .22 hole 2 mm out, 1,6 mm for a 9 mm hole 3,8 mm out, under 0,2 mm from 6
+        // and 9 mm out. Every hole that near is an inner ten worth 10,9.
+        for (truth, miss) in misses where hypot(truth.x, truth.y) > Target.innerTen {
+            #expect(miss <= 0.3, "seed \(target.seed): the hole at (\(truth.x), \(truth.y)) was found \(miss) mm away")
+        }
+        withKnownIssue("a hole near the centre pushed outward") {
+            for (truth, miss) in misses where hypot(truth.x, truth.y) <= Target.innerTen {
                 #expect(miss <= 0.3, "seed \(target.seed): the hole at (\(truth.x), \(truth.y)) was found \(miss) mm away")
             }
         }

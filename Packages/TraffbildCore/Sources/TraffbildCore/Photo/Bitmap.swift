@@ -80,10 +80,15 @@ func render(_ image: CIImage, _ rect: CGRect, with context: CIContext) throws ->
 }
 
 /// Draws `photo` through `map` (photo pixels, y down, to output pixels, y down) into a
-/// `width` x `height` bitmap. Core Image counts y up, so the map runs between two flips.
+/// `width` x `height` bitmap. Core Image counts y up, so the map runs between two flips. It
+/// also puts a pixel's value at the pixel's centre, half a pixel from where `luma(at:)` and
+/// the black's ellipse fit put it (at the pixel's index), so the photo is moved half a pixel
+/// in and the output half a pixel out: the map then means here what it means everywhere else.
 func resample(_ photo: CIImage, _ map: CGAffineTransform, width: Int, height: Int, with context: CIContext) throws -> Bitmap {
     let placed = photo.transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: photo.extent.height)
+        .concatenating(CGAffineTransform(translationX: -0.5, y: -0.5))
         .concatenating(map)
+        .concatenating(CGAffineTransform(translationX: 0.5, y: 0.5))
         .concatenating(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: Double(height))))
     return try render(placed, CGRect(x: 0, y: 0, width: width, height: height), with: context)
 }
