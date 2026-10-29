@@ -17,7 +17,8 @@ The interface is Swedish.
   twist it (15 degrees, giving way to 20), slide it and pinch it (1 to 8 times,
   giving way a quarter either side). Let go, it springs back straight and keeps its
   zoom, with a light tap of the phone each time it is pushed past a limit; a double
-  tap sets it straight and whole. Tap the card to add a hole or check one, hold a
+  tap sets it straight and whole. It leans up to 3 degrees as the phone tilts, and
+  settles straight when the phone is held still; not with Reduce Motion. Tap the card to add a hole or check one, hold a
   hole a moment to lift it and drag it where it goes, take it away in the check,
   or fire simulated shots one at a time with the active gun and shooter profile. The holes are torn
   through to the hardboard behind; the only mark on the card is a thin ring round

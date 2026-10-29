@@ -1,3 +1,4 @@
+import CoreMotion
 import RealityKit
 import SwiftUI
 import TraffbildBoard
@@ -28,6 +29,7 @@ final class BoardModel {
     isolated deinit {
         frames?.cancel()
         scene?.stop()
+        if leans { PhoneMotion.stop() }
     }
 
     /// Puts the stage in the view, follows its frames, and shows `sheet` once its card shows
@@ -39,7 +41,7 @@ final class BoardModel {
         }
         content.add(stage)
         frames = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { [weak self] event in
-            self?.scene?.advance(by: event.deltaTime)
+            self?.advance(by: event.deltaTime)
         }
         await change(to: sheet)
     }
@@ -84,6 +86,29 @@ final class BoardModel {
         self.highlight = highlight
         scene?.show(holes)
         scene?.highlight = highlight
+    }
+
+    // MARK: The phone's lean
+
+    /// Whether the card leans with the phone: on screen, the app in front, Reduce Motion off.
+    @ObservationIgnored var leans = false {
+        didSet {
+            guard leans != oldValue else { return }
+            if leans { PhoneMotion.start() } else { PhoneMotion.stop() }
+        }
+    }
+    /// A hole is lifted: the card keeps still under the finger.
+    @ObservationIgnored var liftsHole = false
+    @ObservationIgnored private var parallax = BoardParallax()
+
+    /// One frame: the lean follows the phone unless a finger is on the card, and the card
+    /// springs on.
+    private func advance(by seconds: Double) {
+        guard let scene else { return }
+        let still = gestures > 0 || liftsHole
+        parallax.advance(gravity: leans && !still ? PhoneMotion.gravity : nil, by: seconds)
+        scene.lean = parallax.lean
+        scene.advance(by: seconds)
     }
 
     // MARK: The card in the fingers
@@ -138,12 +163,35 @@ final class BoardModel {
     }
 }
 
+/// The app's one motion manager (Core Motion wants no more), read once a frame while the board
+/// is on screen. A phone without the sensors, and the simulator, give no gravity.
+@MainActor
+enum PhoneMotion {
+    private static let manager = CMMotionManager()
+
+    static func start() {
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        manager.deviceMotionUpdateInterval = 1.0 / 60
+        manager.startDeviceMotionUpdates()
+    }
+
+    static func stop() {
+        manager.stopDeviceMotionUpdates()
+    }
+
+    /// Gravity in the phone's axes, g: nil before the first reading.
+    static var gravity: SIMD3<Double>? {
+        manager.deviceMotion.map { SIMD3($0.gravity.x, $0.gravity.y, $0.gravity.z) }
+    }
+}
+
 /// The target as a card you can hold: straight like a print, tilted with one finger, twisted,
 /// slid and zoomed with two. Past its soft limits it gives way, and let go it springs back
-/// straight, keeping its zoom; a double tap sets it straight and whole. Tap the card to add a
-/// hole or to check one; hold a hole a moment to lift it, then drag it where it goes. The hole
-/// being checked, or lifted, is ringed. With VoiceOver each hole has actions to check it and to
-/// take it away. A new `sheet` takes the old card's place once it is drawn.
+/// straight, keeping its zoom; a double tap sets it straight and whole. It leans a few degrees
+/// with the phone, unless Reduce Motion is on. Tap the card to add a hole or to check one;
+/// hold a hole a moment to lift it, then drag it where it goes. The hole being checked, or
+/// lifted, is ringed. With VoiceOver each hole has actions to check it and to take it away. A
+/// new `sheet` takes the old card's place once it is drawn.
 struct BoardView: View {
     let sheet: BoardSheet
     let holes: [BoardHole]
@@ -162,6 +210,9 @@ struct BoardView: View {
     @State private var model = BoardModel()
     /// The hole lifted by a hold, until the finger lets go.
     @State private var lift: Lift?
+    @State private var onScreen = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     /// A lifted hole, and where it sits from the finger on the card, mm: it moves with the
     /// finger without jumping under it.
@@ -220,6 +271,12 @@ struct BoardView: View {
             .onChange(of: ids) { _, ids in
                 if let lift, !ids.contains(lift.id) { self.lift = nil }
             }
+            .onChange(of: lift) { _, lift in model.liftsHole = lift != nil }
+            // The card leans with the phone only while it is seen and motion is welcome.
+            .onAppear { onScreen = true }
+            .onDisappear { onScreen = false }
+            .onChange(of: onScreen && !reduceMotion && scenePhase == .active, initial: true) { _, leans in model.leans = leans }
+            .onChange(of: reduceMotion, initial: true) { _, reduce in model.reducesMotion = reduce }
     }
 
     /// A firm tap as a hole lifts, a light one as it is put down.
