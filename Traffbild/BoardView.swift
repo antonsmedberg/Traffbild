@@ -74,10 +74,12 @@ final class BoardModel {
             stage.children.removeAll()
             stage.addChild(next.root)
             scene = next
-            // Holes changed while it was drawn reach it now.
+            // Holes changed or checked while it was drawn reach it now.
             if let wanted { next.show(wanted) }
+            next.highlight = highlight
         } catch {
-            failed = true
+            // A card no longer asked for leaves the board as it is.
+            if self.sheet == sheet { failed = true }
         }
     }
 
