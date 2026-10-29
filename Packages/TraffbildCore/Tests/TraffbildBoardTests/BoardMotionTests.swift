@@ -1,5 +1,4 @@
-// How the card gives way past its soft limits, springs back once let go, and leans a little
-// with the phone.
+// How the card gives way past its soft limits, and springs back once let go.
 
 import CoreGraphics
 import Foundation
@@ -115,29 +114,5 @@ struct BoardMotionTests {
         #expect(velocity[0] == -BoardHandling.flick && velocity[1] == BoardHandling.flick && velocity[2] == -BoardHandling.flick)
         let gentle = BoardHandling.velocity(tilt: CGPoint(x: 100, y: 0), twist: 0)
         #expect(abs(gentle[1] - 100 * BoardHandling.tiltPerPoint) < 1e-12)
-    }
-
-    @Test("the phone's tilt leans the card at most 3 degrees, a phone held still lets it settle straight, and off it fades")
-    func parallax() {
-        var parallax = BoardParallax()
-        // Held at about 34 degrees from upright.
-        let held = SIMD3(0.0, -cos(0.6), -sin(0.6))
-        for _ in 0..<60 { parallax.advance(gravity: held, by: 1.0 / 60) }
-        #expect(simd_length(parallax.lean) < 1e-9)
-        // Rolled 20 degrees to the side.
-        let rolled = SIMD3(sin(20 * degree), -cos(0.6) * cos(20 * degree), -sin(0.6) * cos(20 * degree))
-        var most = 0.0
-        for _ in 0..<30 {
-            parallax.advance(gravity: rolled, by: 1.0 / 60)
-            most = max(most, abs(parallax.lean.y))
-        }
-        #expect(most > 2 * degree && most <= BoardParallax.limit + 1e-12, "leaned \(most / degree) degrees")
-        for _ in 0..<(6 * 60) { parallax.advance(gravity: rolled, by: 1.0 / 60) }
-        #expect(simd_length(parallax.lean) < 0.1 * degree)
-        // Off (Reduce Motion, a finger down): whatever lean there was fades within half a second.
-        for _ in 0..<10 { parallax.advance(gravity: held, by: 1.0 / 60) }
-        #expect(simd_length(parallax.lean) > 0.5 * degree)
-        for _ in 0..<30 { parallax.advance(gravity: nil, by: 1.0 / 60) }
-        #expect(simd_length(parallax.lean) < 0.05 * degree)
     }
 }

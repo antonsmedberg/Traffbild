@@ -1,4 +1,3 @@
-import CoreMotion
 import RealityKit
 import SwiftUI
 import TraffbildBoard
@@ -14,8 +13,9 @@ final class BoardModel {
     private(set) var scene: BoardScene?
     /// The assets or the scene could not be made: the tab shows the drawn target instead.
     private(set) var failed = false
-    /// Holds the scene on show: added to the view once, its child swapped for a new card.
-    @ObservationIgnored let stage = Entity()
+    /// Holds the scene on show, added to the view once, its child swapped for a new card. Made
+    /// on first use, not with the model, which a view may make and throw away unused.
+    @ObservationIgnored private(set) var stage: Entity?
     @ObservationIgnored var viewSize = CGSize(width: 1, height: 1) {
         didSet { scene?.viewSize = viewSize }
     }
@@ -23,34 +23,53 @@ final class BoardModel {
     @ObservationIgnored private var highlight: BoardHighlight?
     /// The card last asked for: a scene made for an older one is dropped.
     @ObservationIgnored private var sheet: BoardSheet?
+    /// The load of the card last asked for, for whoever else waits on it.
+    @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var frames: EventSubscription?
 
     /// The board went away: no more frames to follow, nothing more to draw.
     isolated deinit {
         frames?.cancel()
         scene?.stop()
-        if leans { PhoneMotion.stop() }
     }
 
-    /// Puts the stage in the view, follows its frames, and shows `sheet` once its card shows
-    /// `holes`, or whatever was asked for since: until then the view keeps its placeholder.
+    /// Puts the stage in the view, follows its frames, and returns once the card last asked for
+    /// shows `holes`, however often it changed meanwhile: until then the view keeps its placeholder.
     func start(in content: inout RealityViewCameraContent, sheet: BoardSheet, showing holes: [BoardHole], highlight: BoardHighlight?) async {
         if wanted == nil {
             wanted = holes
             self.highlight = highlight
         }
-        content.add(stage)
+        content.add(stageMade())
         frames = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { [weak self] event in
             self?.advance(by: event.deltaTime)
         }
         await change(to: sheet)
     }
 
+    /// Shows `sheet`, and returns once the card last asked for is on the stage (or could not be
+    /// made). Back to the card on show, it stays, and a newer load is dropped when it ends;
+    /// asked again for the card being loaded, this waits for that load; any other card is
+    /// loaded and takes the old card's place once it is drawn.
+    func change(to sheet: BoardSheet) async {
+        if let scene, scene.sheet == sheet {
+            self.sheet = sheet
+            loading = nil
+            return
+        }
+        if sheet != self.sheet {
+            self.sheet = sheet
+            loading = Task { await load(sheet) }
+        }
+        while let current = loading, scene?.sheet != self.sheet, !failed {
+            await current.value
+            if loading == current { break }
+        }
+    }
+
     /// Makes the scene for `sheet` and puts it on the stage once its card is drawn, where the
     /// old card was and as it was turned; the old card stays until then.
-    func change(to sheet: BoardSheet) async {
-        guard sheet != self.sheet else { return }
-        self.sheet = sheet
+    private func load(_ sheet: BoardSheet) async {
         do {
             guard let directory = Bundle.main.url(forResource: "Board", withExtension: nil) else {
                 throw BoardAssets.LoadError.missing("the Board folder")
@@ -71,6 +90,7 @@ final class BoardModel {
                 next.takeOver(from: old)
                 old.stop()
             }
+            let stage = stageMade()
             stage.children.removeAll()
             stage.addChild(next.root)
             scene = next
@@ -83,6 +103,13 @@ final class BoardModel {
         }
     }
 
+    private func stageMade() -> Entity {
+        if let stage { return stage }
+        let made = Entity()
+        stage = made
+        return made
+    }
+
     func show(_ holes: [BoardHole], highlight: BoardHighlight?) {
         wanted = holes
         self.highlight = highlight
@@ -90,27 +117,9 @@ final class BoardModel {
         scene?.highlight = highlight
     }
 
-    // MARK: The phone's lean
-
-    /// Whether the card leans with the phone: on screen, the app in front, Reduce Motion off.
-    @ObservationIgnored var leans = false {
-        didSet {
-            guard leans != oldValue else { return }
-            if leans { PhoneMotion.start() } else { PhoneMotion.stop() }
-        }
-    }
-    /// A hole is lifted: the card keeps still under the finger.
-    @ObservationIgnored var liftsHole = false
-    @ObservationIgnored private var parallax = BoardParallax()
-
-    /// One frame: the lean follows the phone unless a finger is on the card, and the card
-    /// springs on.
+    /// One frame: the card springs on.
     private func advance(by seconds: Double) {
-        guard let scene else { return }
-        let still = gestures > 0 || liftsHole
-        parallax.advance(gravity: leans && !still ? PhoneMotion.gravity : nil, by: seconds)
-        scene.lean = parallax.lean
-        scene.advance(by: seconds)
+        scene?.advance(by: seconds)
     }
 
     // MARK: The card in the fingers
@@ -165,32 +174,10 @@ final class BoardModel {
     }
 }
 
-/// The app's one motion manager (Core Motion wants no more), read once a frame while the board
-/// is on screen. A phone without the sensors, and the simulator, give no gravity.
-@MainActor
-enum PhoneMotion {
-    private static let manager = CMMotionManager()
-
-    static func start() {
-        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
-        manager.deviceMotionUpdateInterval = 1.0 / 60
-        manager.startDeviceMotionUpdates()
-    }
-
-    static func stop() {
-        manager.stopDeviceMotionUpdates()
-    }
-
-    /// Gravity in the phone's axes, g: nil before the first reading.
-    static var gravity: SIMD3<Double>? {
-        manager.deviceMotion.map { SIMD3($0.gravity.x, $0.gravity.y, $0.gravity.z) }
-    }
-}
-
 /// The target as a card you can hold: straight like a print, tilted with one finger, twisted,
 /// slid and zoomed with two. Past its soft limits it gives way, and let go it springs back
-/// straight, keeping its zoom; a double tap sets it straight and whole. It leans a few degrees
-/// with the phone, unless Reduce Motion is on. Tap the card to add a hole or to check one;
+/// straight, keeping its zoom; a double tap sets it straight and whole. A new hole ripples in
+/// where it landed (a still ring with Reduce Motion). Tap the card to add a hole or to check one;
 /// hold a hole a moment to lift it, then drag it where it goes. The hole being checked, or
 /// lifted, is ringed. With VoiceOver each hole has actions to check it and to take it away. A
 /// new `sheet` takes the old card's place once it is drawn.
@@ -214,9 +201,15 @@ struct BoardView: View {
     @State private var model = BoardModel()
     /// The hole lifted by a hold, until the finger lets go.
     @State private var lift: Lift?
-    @State private var onScreen = false
+    /// The newest hole, rippling in where it landed.
+    @State private var ripple: Ripple?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
+
+    /// A hole that just came, and where it shows in the view.
+    struct Ripple: Equatable {
+        let id: Int
+        let at: CGPoint
+    }
 
     /// A lifted hole, and where it sits from the finger on the card, mm: it moves with the
     /// finger without jumping under it.
@@ -269,16 +262,33 @@ struct BoardView: View {
             .onChange(of: model.failed || model.scene?.failure != nil) { _, failed in
                 if failed { onFailure() }
             }
-            // The lifted hole was taken away (by Ångra or a new card): it is let go.
-            .onChange(of: ids) { _, ids in
-                if let lift, !ids.contains(lift.id) { self.lift = nil }
+            .onChange(of: ids) { old, new in
+                // The lifted hole was taken away (by Ångra or a new card): it is let go.
+                if let lift, !new.contains(lift.id) { self.lift = nil }
+                rippleIn(after: old, now: new)
             }
-            .onChange(of: lift) { _, lift in model.liftsHole = lift != nil }
-            // The card leans with the phone only while it is seen and motion is welcome.
-            .onAppear { onScreen = true }
-            .onDisappear { onScreen = false }
-            .onChange(of: onScreen && !reduceMotion && scenePhase == .active, initial: true) { _, leans in model.leans = leans }
+            .overlay {
+                if let ripple {
+                    RippleRing(stillness: reduceMotion)
+                        .position(ripple.at)
+                        .id(ripple.id)
+                        .allowsHitTesting(false)
+                }
+            }
+            .task(id: ripple?.id) {
+                // A newer ripple cancels this wait, and stays.
+                guard ripple != nil, (try? await Task.sleep(for: .seconds(1.2))) != nil else { return }
+                ripple = nil
+            }
             .onChange(of: reduceMotion, initial: true) { _, reduce in model.reducesMotion = reduce }
+    }
+
+    /// A hole added at the end, the others still there, ripples in where it shows; a new card
+    /// arriving whole does not.
+    private func rippleIn(after old: [Int], now new: [Int]) {
+        guard new.count == old.count + 1, Array(new.dropLast()) == old, let id = new.last, let hole = holes.last,
+              let at = model.scene?.pose.viewPoint(of: hole.centre, in: model.viewSize) else { return }
+        ripple = Ripple(id: id, at: at)
     }
 
     /// A firm tap as a hole lifts, a light one as it is put down.
@@ -371,6 +381,34 @@ struct BoardView: View {
         guard let lift, ids.contains(lift.id), let point = cardPoint(location) else { return }
         onMove(lift.id, Point(x: point.x + lift.offset.x, y: point.y + lift.offset.y))
     }
+}
+
+/// A new hole's ripple: a ring in the accent that grows from the hole and fades, or with
+/// Reduce Motion stays round it and fades.
+private struct RippleRing: View {
+    let stillness: Bool
+    @State private var spread = false
+
+    var body: some View {
+        Circle()
+            .stroke(Palette.accent, lineWidth: 3)
+            .frame(width: 18, height: 18)
+            .scaleEffect(stillness ? 1.6 : (spread ? 4 : 1))
+            .opacity(spread ? 0 : 1)
+            .onAppear {
+                withAnimation(.easeOut(duration: stillness ? 1.1 : 0.9)) { spread = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+#Preview("Ring") {
+    HStack(spacing: 60) {
+        RippleRing(stillness: false)
+        RippleRing(stillness: true)
+    }
+    .frame(width: 300, height: 160)
+    .background(Ink.backdrop)
 }
 
 #Preview("Tavla med hål") {

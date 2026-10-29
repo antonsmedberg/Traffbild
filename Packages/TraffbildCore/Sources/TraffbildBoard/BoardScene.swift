@@ -181,15 +181,12 @@ public final class BoardScene {
             if !held { showStraight(target) }
         }
     }
-    /// Where the card is drawn now, the phone's lean included: hits are measured against this.
+    /// Where the card is drawn now: hits are measured against this.
     @ObservationIgnored public private(set) var pose = BoardPose.straight
-    /// Where the fingers and the spring have the card, before the phone's lean.
+    /// Where the fingers and the spring have the card.
     @ObservationIgnored public private(set) var motion = BoardMotion()
     /// How the card springs to rest: `BoardSpring.reduced` with Reduce Motion.
     @ObservationIgnored public var spring = BoardSpring.standard
-    /// The phone's lean (pitch, yaw), radians, added to the card as it is drawn from the next
-    /// frame.
-    @ObservationIgnored public var lean = SIMD2<Double>.zero
     /// The view's size in points; the card is framed for its shape.
     @ObservationIgnored public var viewSize = CGSize(width: 1, height: 1)
     /// Whether the card is, or is on its way back to, straight and whole.
@@ -341,14 +338,13 @@ public final class BoardScene {
         showStraight(target)
     }
 
-    /// Carries on where `other` left off, held or springing, with its lean: for another card's
-    /// scene taking its place.
+    /// Carries on where `other` left off, held or springing: for another card's scene taking
+    /// its place.
     public func takeOver(from other: BoardScene) {
         held = other.held
         target = other.target
         motion = other.motion
         spring = other.spring
-        lean = other.lean
         showStraight(held ? motion.pose : target)
         place()
     }
@@ -449,8 +445,6 @@ public final class BoardScene {
 
     private func place() {
         pose = motion.pose
-        pose.pitch += lean.x
-        pose.yaw += lean.y
         let m = pose.transform
         pivot.transform = Transform(matrix: simd_float4x4(SIMD4<Float>(m.columns.0), SIMD4<Float>(m.columns.1),
                                                           SIMD4<Float>(m.columns.2), SIMD4<Float>(m.columns.3)))

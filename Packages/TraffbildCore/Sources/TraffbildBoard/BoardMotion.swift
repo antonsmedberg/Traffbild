@@ -1,6 +1,6 @@
 // How the card gives way and springs back. Past each soft limit it gives, ever less, like a
-// scroll view pulled past its end; let go, it springs to rest; and the phone's tilt leans it a
-// little. Pure maths, tested on the Mac: the app feeds it touches and gravity.
+// scroll view pulled past its end; let go, it springs to rest. Pure maths, tested on the Mac:
+// the app feeds it touches.
 
 import CoreGraphics
 import Foundation
@@ -189,51 +189,5 @@ extension BoardPose {
 
     init(axes: SIMD8<Double>) {
         self.init(pitch: axes[0], yaw: axes[1], roll: axes[2], zoom: exp2(axes[3]), pan: SIMD2(axes[4], axes[5]))
-    }
-}
-
-/// The card's lean with the phone: a few degrees, following how the phone is tilted against how
-/// it was held a moment ago, so that only a movement shows and a phone held still lets the card
-/// settle straight.
-public struct BoardParallax: Sendable {
-    /// Degrees of lean for each degree the phone tilts.
-    public static let gain = 0.25
-    /// The most it leans either way: 3 degrees.
-    public static let limit = 3 * Double.pi / 180
-    /// Seconds for the reference to catch up with a phone held still.
-    public static let settling = 1.5
-    /// Seconds for the lean to follow the phone, or to fade once it is off.
-    public static let smoothing = 0.1
-
-    /// The lean (pitch, yaw), radians.
-    public private(set) var lean = SIMD2<Double>.zero
-    private var reference: SIMD2<Double>?
-
-    public init() {}
-
-    /// One frame: gravity in the phone's axes (g; x right, y up, z out of the screen), or nil
-    /// while the lean is off (no motion data, Reduce Motion, a finger on the board).
-    public mutating func advance(gravity: SIMD3<Double>?, by seconds: Double) {
-        let dt = max(0, seconds)
-        var wanted = SIMD2<Double>.zero
-        if let gravity, let tilt = Self.tilt(of: gravity) {
-            let held = reference ?? tilt
-            var change = tilt - held
-            change.x = remainder(change.x, 2 * Double.pi)
-            wanted = simd_clamp(change * Self.gain, SIMD2(repeating: -Self.limit), SIMD2(repeating: Self.limit))
-            reference = held + change * (1 - exp(-dt / Self.settling))
-        } else {
-            reference = nil
-        }
-        lean += (wanted - lean) * (1 - exp(-dt / Self.smoothing))
-    }
-
-    /// How far the phone is tipped back from upright (0 upright, a quarter turn face up) and
-    /// rolled to the side, radians; nil for no clear direction of gravity.
-    static func tilt(of gravity: SIMD3<Double>) -> SIMD2<Double>? {
-        let length = simd_length(gravity)
-        guard length > 0.5 else { return nil }
-        let g = gravity / length
-        return SIMD2(atan2(-g.z, -g.y), asin(g.x))
     }
 }
