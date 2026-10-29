@@ -44,7 +44,9 @@ extension Verdict {
     var text: Color {
         switch self {
         case .sure: Color(light: 0xA83C04, dark: 0xFF9A62)
-        case .likely: Color(light: 0x85560C, dark: 0xEDBE6A)
+        // Darker than SPEC's amber text in light: on its pill it measures 6.7:1, where
+        // #85560C measured 5.0:1 and failed Xcode's audit of the rendered caption.
+        case .likely: Color(light: 0x6B4400, dark: 0xEDBE6A)
         case .nothingSure: Color(light: 0x58544D, dark: 0xB8B3A8)
         }
     }

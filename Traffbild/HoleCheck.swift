@@ -10,6 +10,7 @@ struct HoleCheck: View {
     let caliber: Double
     let remove: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var margins: EdgeMargins { edgeMargins(shot.point, caliber: caliber) }
     private var score: MeasuredScore { shot.score(caliber: caliber) }
@@ -37,18 +38,16 @@ struct HoleCheck: View {
                     .accessibilityValue(margins.reading)
                 Text(margins.reading)
                     .font(.title3.weight(.semibold))
-                HStack(alignment: .firstTextBaseline, spacing: 18) {
-                    Figure(value: "\(score.value)\(score.doubtful ? "?" : "")", label: "valör")
-                    if let margin = margins.margin {
-                        Figure(value: millimetres(margin), label: "marginal")
-                    }
-                    if shot.sd > 0 {
-                        Figure(value: "\(Int((score.pmf[score.value] * 100).rounded())) %", label: "säkert")
-                    }
-                }
+                    .fixedSize(horizontal: false, vertical: true)
+                // Side by side, and at the accessibility text sizes one under the other, so no
+                // figure is cut short; the same views either way, so each keeps its identity.
+                let figureLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 18))
+                figureLayout { figures }
                 Text(caption)
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button("Ta bort skottet", systemImage: "trash", role: .destructive, action: remove)
                     .buttonStyle(SecondaryButtonStyle())
                     .labelStyle(.titleAndIcon)
@@ -56,6 +55,17 @@ struct HoleCheck: View {
             .padding(16)
         }
         .background(Palette.surface)
+    }
+
+    /// The value, the margin to its line and how sure the value is.
+    @ViewBuilder private var figures: some View {
+        Figure(value: "\(score.value)\(score.doubtful ? "?" : "")", label: "valör")
+        if let margin = margins.margin {
+            Figure(value: millimetres(margin), label: "marginal")
+        }
+        if shot.sd > 0 {
+            Figure(value: "\(Int((score.pmf[score.value] * 100).rounded())) %", label: "säkert")
+        }
     }
 
     /// What the circle is, and the other values a measured hole could have.
