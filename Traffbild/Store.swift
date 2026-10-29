@@ -194,13 +194,18 @@ extension Logger {
 }
 
 extension ModelContext {
-    /// Saves now rather than at the next autosave. A failure is logged and the changes stay
-    /// in the context, for the next save to try again.
-    func saveNow() {
+    /// Saves now rather than at the next autosave; false when the save failed. A failed save
+    /// is logged and rolled back: a store refuses a change for a reason a retry won't mend,
+    /// and kept in the context the change would ride along with every later save and make
+    /// that fail too. The caller tells the shooter what was lost.
+    func saveOrRollback() -> Bool {
         do {
             try save()
+            return true
         } catch {
             Logger.store.error("Could not save the sessions: \(error.localizedDescription, privacy: .public)")
+            rollback()
+            return false
         }
     }
 }

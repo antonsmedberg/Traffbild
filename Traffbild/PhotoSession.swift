@@ -157,8 +157,8 @@ final class PhotoSession {
     /// Saves the holes as a session of one series, dated when the photo was taken (else
     /// `date`), numbered as the strip lists them: each found hole where the finder put it,
     /// then moved by hand if it was; each hole put in by hand as a missed one; each found hole
-    /// taken away as removed.
-    func save(in context: ModelContext, at date: Date) -> Series {
+    /// taken away as removed. Nil when the save failed, which leaves nothing behind.
+    func save(in context: ModelContext, at date: Date) -> Series? {
         let stored = Session(date: self.date ?? date, caliber: caliber.diameter)
         context.insert(stored)
         let series = stored.addSeries()
@@ -175,8 +175,7 @@ final class PhotoSession {
         for hole in removed {
             if let found = hole.found { series.add(found.shot, origin: .photo).remove(at: date) }
         }
-        context.saveNow()
-        return series
+        return context.saveOrRollback() ? series : nil
     }
 
     @concurrent

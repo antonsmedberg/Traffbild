@@ -13,7 +13,8 @@ struct CardShot: Hashable, Identifiable {
 
 /// The card on the board and the series it is saved as. Holes added, moved and taken away
 /// on the card go into the store as edits; a reviewed photo comes in already saved; followed
-/// shots are saved series by series, all in one session.
+/// shots are saved series by series, all in one session. A series deleted in Sessioner, or a
+/// save that fails, lets go of the card before anything more is written; the card goes on.
 @MainActor
 @Observable
 final class BoardCard {
@@ -35,7 +36,16 @@ final class BoardCard {
         nextID = shots.count
     }
 
+    /// A save failed and the card let go of its series: for Skjut to say so, once.
+    var saveFailed = false
+
     var shots: [Shot] { holes.map(\.shot) }
+
+    /// The series the card is saved as and its session's date, while both still exist.
+    var savedIn: (series: Int, date: Date)? {
+        guard let linked, Self.exists(linked), let session = linked.session, Self.exists(session) else { return nil }
+        return (linked.number, session.date)
+    }
 
     /// A hole tapped in or followed, while the card has room for it: the new hole.
     @discardableResult
@@ -73,8 +83,7 @@ final class BoardCard {
     /// A fresh card, saved as nothing.
     func clear() {
         holes = []
-        linked = nil
-        linkedShots = [:]
+        unlink()
     }
 
     /// A reviewed photo's holes in place of the card, linked to the series they are saved as
@@ -112,6 +121,7 @@ final class BoardCard {
         guard following else { return false }
         var started = false
         for shot in followed {
+            letGoOfDeleted()
             if shot.series != trackedSeries {
                 clear()
                 trackedSeries = shot.series
@@ -145,6 +155,7 @@ final class BoardCard {
     /// tapped in is kept as a missed hole, and a move or a removal is kept as an edit with
     /// where the hole was.
     private func keepLinked(caliber: Double, in context: ModelContext) {
+        letGoOfDeleted()
         guard let linked else { return }
         let now = Date.now
         for item in holes {
@@ -160,9 +171,34 @@ final class BoardCard {
             linkedShots[id] = nil
         }
         linked.session?.caliber = caliber
-        context.saveNow()
-        if holes.isEmpty {
-            self.linked = nil
+        guard context.saveOrRollback() else {
+            // Rolled back: the series, or the session it was going into, may be gone with it.
+            unlink()
+            trackedSession = nil
+            saveFailed = true
+            return
         }
+        if holes.isEmpty {
+            unlink()
+        }
+    }
+
+    private func unlink() {
+        linked = nil
+        linkedShots = [:]
+    }
+
+    /// A series or a session deleted since (in Sessioner) is let go of, unread.
+    private func letGoOfDeleted() {
+        if let linked, !(Self.exists(linked) && linked.session.map(Self.exists) == true) {
+            unlink()
+        }
+        if let trackedSession, !Self.exists(trackedSession) {
+            self.trackedSession = nil
+        }
+    }
+
+    private static func exists(_ model: some PersistentModel) -> Bool {
+        !model.isDeleted && model.modelContext != nil
     }
 }

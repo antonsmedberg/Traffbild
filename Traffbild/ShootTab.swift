@@ -135,6 +135,11 @@ struct ShootTab: View {
                     .disabled(card.holes.isEmpty || selected != nil)
             }
         }
+        .alert("Kunde inte spara kortet", isPresented: $card.saveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Det senaste på kortet sparades inte, och kortet sparas inte längre. Du kan skjuta vidare på det.")
+        }
         .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
             if let selected, card.holes.indices.contains(selected) {
                 HoleCheck(number: selected + 1, shot: card.holes[selected].shot, caliber: caliber) { remove(card.holes[selected].id) }
@@ -186,8 +191,8 @@ struct ShootTab: View {
 
     /// Whether this card is saved, and in which session.
     @ViewBuilder private var saved: some View {
-        if let linked = card.linked, let session = linked.session {
-            Label("Sparas som serie \(linked.number) i sessionen \(session.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
+        if let saved = card.savedIn {
+            Label("Sparas som serie \(saved.series) i sessionen \(saved.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
                   systemImage: "checkmark.circle")
                 .font(.footnote)
                 .foregroundStyle(Palette.good)

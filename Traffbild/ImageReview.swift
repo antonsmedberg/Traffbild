@@ -31,6 +31,7 @@ struct ImageReview: View {
     @State private var session = PhotoSession()
     @State private var selected: PhotoHole.ID?
     @State private var showsRings = false
+    @State private var saveFailed = false
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,11 @@ struct ImageReview: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Avbryt") { dismiss() }
                     }
+                }
+                .alert("Kunde inte spara sessionen", isPresented: $saveFailed) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("Fotot och hålen finns kvar här. Försök igen.")
                 }
         }
         .task {
@@ -87,10 +93,18 @@ struct ImageReview: View {
         }
     }
 
-    /// Saves the photo as a session, unless it is the sample, and puts its holes on the board.
+    /// Saves the photo as a session, unless it is the sample, and puts its holes on the board;
+    /// a save that fails says so and leaves the review open.
     private func finish() {
         session.confirmAll()
-        let series = request.isSample ? nil : session.save(in: context, at: .now)
+        var series: Series?
+        if !request.isSample {
+            series = session.save(in: context, at: .now)
+            guard series != nil else {
+                saveFailed = true
+                return
+            }
+        }
         done(session.numbered.map(\.fit.shot), session.caliber, series)
         dismiss()
     }

@@ -21,7 +21,7 @@ struct BoardCardTests {
         let series = session.addSeries()
         let holes = [Shot(x: 10, y: 20, sd: 0.3), Shot(x: -30, y: 4, sd: 0.4), Shot(x: 55, y: -12, sd: 0.3)]
         for hole in holes { series.add(hole, origin: .photo) }
-        context.saveNow()
+        _ = context.saveOrRollback()
         return (holes, series)
     }
 
@@ -99,5 +99,55 @@ struct BoardCardTests {
         #expect(second.holes.map(\.shot.x) == [6])
         #expect(second.session === first.session && second.number == 2)
         #expect(!context.hasChanges, "saved")
+    }
+
+    @Test("a session deleted in Sessioner lets go of the card before anything is written into it")
+    func deletedSessionUnlinks() throws {
+        let (card, series) = placedPhoto()
+        context.delete(try #require(series.session))
+        try context.save()
+        card.remove(card.holes[0].id, caliber: 5.6, in: context)
+        card.add(Shot(x: 0, y: -40), origin: .tapped, caliber: 5.6, in: context)
+        #expect(card.linked == nil)
+        #expect(card.savedIn == nil)
+        #expect(try context.fetchCount(FetchDescriptor<StoredShot>()) == 0)
+        #expect(try edits().isEmpty)
+        #expect(card.holes.count == 3, "the card itself goes on")
+    }
+
+    @Test("a followed session deleted in Sessioner: the next shot is saved in a session of its own")
+    func deletedFollowedSession() throws {
+        let card = BoardCard()
+        card.startFollowing()
+        card.receive([followed(1, x: 1), followed(2, x: 2)], origin: .camera, caliber: 5.6, dated: { _ in .now }, in: context)
+        let gone = try #require(card.linked?.session)
+        context.delete(gone)
+        try context.save()
+        card.receive([followed(3, x: 3)], origin: .camera, caliber: 5.6, dated: { _ in .now }, in: context)
+        let sessions = try context.fetch(FetchDescriptor<Session>())
+        #expect(sessions.count == 1)
+        #expect(sessions.first?.orderedSeries.first?.holes.map(\.shot.x) == [1, 2, 3])
+    }
+
+    @Test("a save that fails is rolled back: the card lets go of its series and says so, and leaves nothing to fail the next save")
+    func failedSaveRollsBack() throws {
+        // A store on disk opened read-only: every save fails.
+        let directory = URL.temporaryDirectory.appending(path: "BoardCardTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        _ = SessionStore.open(in: directory, demo: false)
+        let schema = Schema(versionedSchema: StoreV1.self)
+        let readOnly = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: SessionStore.url(in: directory),
+                                                                                         allowsSave: false))
+        let context = readOnly.mainContext
+        let session = Session(date: .now, caliber: 5.6)
+        context.insert(session)
+        let series = session.addSeries()
+        series.add(Shot(x: 10, y: 20), origin: .photo)
+        let card = BoardCard()
+        card.place([Shot(x: 10, y: 20)], series: series)
+        card.add(Shot(x: 0, y: -40), origin: .tapped, caliber: 5.6, in: context)
+        #expect(card.saveFailed)
+        #expect(card.linked == nil)
+        #expect(!context.hasChanges, "rolled back, not left to fail every later save")
     }
 }

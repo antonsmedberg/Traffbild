@@ -124,8 +124,7 @@ struct StoreTests {
         photo.remove(gone.id)
         photo.toggleFlag(flagged.id)
         await photo.add(at: Point(x: -40, y: 60))
-        let series = photo.save(in: context, at: .now)
-        try context.save()
+        let series = try #require(photo.save(in: context, at: .now))
 
         #expect(series.holes.count == found.count, "one taken away, one put in")
         #expect(series.shots.count == found.count + 1, "the one taken away stays, removed")

@@ -7,6 +7,7 @@ import TraffbildCore
 struct SessionsTab: View {
     @Query(sort: \Session.date, order: .reverse) private var sessions: [Session]
     @Environment(\.modelContext) private var context
+    @State private var deleteFailed = false
 
     var body: some View {
         NavigationStack {
@@ -34,12 +35,18 @@ struct SessionsTab: View {
             .background(Palette.ground)
             .navigationTitle("Sessioner")
             .navigationDestination(for: Session.self) { SessionDetail(session: $0) }
+            .alert("Kunde inte ta bort sessionen", isPresented: $deleteFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Den finns kvar. Försök igen.")
+            }
         }
     }
 
+    /// Deleted for good, or, when the save fails, put back as it was.
     private func delete(_ gone: [Session]) {
         gone.forEach(context.delete)
-        context.saveNow()
+        deleteFailed = !context.saveOrRollback()
     }
 }
 
