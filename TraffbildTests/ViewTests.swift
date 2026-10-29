@@ -1,0 +1,41 @@
+// Views whose fault shows only once they are laid out or drawn: rendered or measured in the
+// app on a simulator.
+
+import SwiftUI
+import Testing
+@testable import Traffbild
+
+@MainActor
+@Suite("Views")
+struct ViewTests {
+    /// The pixels of `view`, drawn at one pixel per point in light mode, row by row as RGBA.
+    private func pixels(of view: some View, width: Double) throws -> (data: [UInt8], width: Int, height: Int) {
+        let renderer = ImageRenderer(content: view.frame(width: width).environment(\.colorScheme, .light))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = try #require(CGContext(data: &data, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return (data, image.width, image.height)
+    }
+
+    @Test("the series totals' bars stay inside their card")
+    func barsInsideCard() throws {
+        let below = 150
+        let image = try pixels(of: VStack(spacing: 0) {
+            SeriesTotals(series: DemoData.series())
+            Color.clear.frame(height: Double(below))
+        }, width: 360)
+        // The bars are the chart's blue (#2A61CF): none of it in the space under the card.
+        var blue = 0
+        for row in (image.height - below)..<image.height {
+            for column in 0..<image.width {
+                let i = (row * image.width + column) * 4
+                let (r, g, b, a) = (image.data[i], image.data[i + 1], image.data[i + 2], image.data[i + 3])
+                if a > 200 && b > 150 && r < 110 && g < 150 { blue += 1 }
+            }
+        }
+        #expect(blue == 0, "\(blue) blue pixels under the card")
+    }
+}

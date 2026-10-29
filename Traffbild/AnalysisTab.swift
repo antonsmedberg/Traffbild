@@ -313,8 +313,9 @@ private struct DetailRow: View {
     }
 }
 
-/// Totals of the full five-shot series, oldest first.
-private struct SeriesTotals: View {
+/// Totals of the full five-shot series, oldest first. The bars stand on the chart's floor,
+/// not on 0: Charts draws a mark past its domain, out of the card.
+struct SeriesTotals: View {
     let series: [SavedSeries]
 
     var body: some View {
@@ -328,7 +329,7 @@ private struct SeriesTotals: View {
             } else {
                 let low = max(0, (full.map(\.total).min() ?? 0) - 5)
                 Chart(Array(full.enumerated()), id: \.offset) { index, entry in
-                    BarMark(x: .value("Serie", index + 1), y: .value("Summa", entry.total))
+                    BarMark(x: .value("Serie", index + 1), yStart: .value("Golv", low), yEnd: .value("Summa", entry.total))
                         .foregroundStyle(Palette.data)
                         .annotation(position: .top) {
                             Text("\(entry.total)").font(.caption2).foregroundStyle(Palette.foreground)
