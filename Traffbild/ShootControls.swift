@@ -215,8 +215,15 @@ private struct ShotRow: View {
     }
 }
 
+/// Demo shots in Källa, debug builds only: whether they are coming in, and what starts or
+/// stops them.
+struct DemoSource {
+    var running: Bool
+    var toggle: () -> Void
+}
+
 /// Where the shots come from: followed through the camera or a recording, or read from a
-/// photo of the card. A toolbar item, read by its full name.
+/// photo of the card; in debug builds, demo shots too. A toolbar item, read by its full name.
 struct SourceMenu: View {
     let canFollow: Bool
     let hasCamera: Bool
@@ -228,6 +235,7 @@ struct SourceMenu: View {
     let choosePhoto: () -> Void
     let choosePhotoFile: () -> Void
     let trySample: () -> Void
+    var demo: DemoSource?
 
     var body: some View {
         Menu {
@@ -246,6 +254,12 @@ struct SourceMenu: View {
                 Button("Foto från Bilder", systemImage: "photo", action: choosePhoto)
                 Button("Foto från Filer", systemImage: "doc.viewfinder", action: choosePhotoFile)
                 Button("Prova med exempelfoto", systemImage: "photo.artframe", action: trySample)
+            }
+            if let demo {
+                Section("Demo") {
+                    Button(demo.running ? "Stoppa demoskott" : "Starta demoskott", systemImage: demo.running ? "stop" : "wand.and.stars",
+                           action: demo.toggle)
+                }
             }
         } label: {
             Label("Källa", systemImage: "plus.viewfinder")
@@ -277,6 +291,6 @@ struct SourceMenu: View {
 
 #Preview("Källa") {
     SourceMenu(canFollow: true, hasCamera: true, canTakePhoto: true, watch: {}, chooseMovie: {}, chooseMovieFile: {}, takePhoto: {},
-               choosePhoto: {}, choosePhotoFile: {}, trySample: {})
+               choosePhoto: {}, choosePhotoFile: {}, trySample: {}, demo: DemoSource(running: false) {})
         .padding()
 }

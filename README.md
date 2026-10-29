@@ -37,7 +37,9 @@ The interface is Swedish.
   the phone for each new hole) or reads a recording from Photos or Files: each new
   hole lands on the board as it is found, each series of five on a card of its
   own, saved as the next series of the session, which is dated when it was shot,
-  with a timeline of the shots and the series totals. On a found card (followed,
+  with a timeline of the shots and the series totals. In debug builds Källa also
+  starts demo shots: a seeded shooter's shots come in every two seconds, series
+  after series, as if live from the box. On a found card (followed,
   or a photo's) a tap adds a hole the finder missed; moving, adding or taking away
   a hole on it is kept as an edit beside where the hole was. If the board can't
   load, the tab falls back to the drawn target.

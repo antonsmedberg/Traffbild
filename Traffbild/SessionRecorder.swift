@@ -57,6 +57,9 @@ final class SessionRecorder {
     @discardableResult
     func endSession(in context: ModelContext) -> Session? {
         if isFollowing { tracking.stop() }
+        #if DEBUG
+        stopDemo()
+        #endif
         seriesOpen = false
         guard let ended = card.endSession() else { return nil }
         for series in ended.series where series.shots.isEmpty {
@@ -71,6 +74,9 @@ final class SessionRecorder {
 
     /// Reads a recording (the app's own copy) for its shots, into the session under way.
     func follow(_ url: URL, caliber: Double) {
+        #if DEBUG
+        stopDemo()
+        #endif
         seriesOpen = false
         card.startFollowing()
         tracking.read(url, caliber: caliber)
@@ -78,6 +84,9 @@ final class SessionRecorder {
 
     /// Follows the card through the camera, into the session under way.
     func watch(caliber: Double) async {
+        #if DEBUG
+        stopDemo()
+        #endif
         seriesOpen = false
         card.startFollowing()
         await tracking.watch(caliber: caliber)
@@ -99,4 +108,41 @@ final class SessionRecorder {
         card.place(holes, series: series)
         cardsStarted += 1
     }
+
+    #if DEBUG
+    /// Demo shots are coming in (debug builds only).
+    private(set) var demoRunning = false
+    @ObservationIgnored private var demo: Task<Void, Never>?
+
+    /// Shots from a seeded shooter, one every `interval`, put in as taps on a fresh series, as
+    /// if they came live from the box: Skjut running without a camera, a recording or a finger.
+    /// They go on, series after series, until stopped, the session ends or another source
+    /// takes over.
+    func startDemo(caliber: Double, in context: ModelContext, every interval: Duration = .seconds(2)) {
+        stopDemo()
+        if isFollowing { tracking.stop() }
+        startSeries(caliber: caliber, in: context)
+        demoRunning = true
+        demo = Task { [weak self] in
+            var random = SeededRandom(seed: .random(in: 1...(.max)))
+            // A little low and left, as a right-handed shooter often is.
+            let shooter = ShooterModel(sigma: 24, aspect: 1.1, bias: Point(x: -5, y: -7), flyerRate: 0.04)
+            while true {
+                do {
+                    try await Task.sleep(for: interval)
+                } catch {
+                    return
+                }
+                let point = simulateShot(shooter, &random)
+                self?.tap(Shot(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10), caliber: caliber, in: context)
+            }
+        }
+    }
+
+    func stopDemo() {
+        demo?.cancel()
+        demo = nil
+        demoRunning = false
+    }
+    #endif
 }

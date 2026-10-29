@@ -155,7 +155,7 @@ struct ShootTab: View {
                            canTakePhoto: Camera.isAvailable && !(tracking.isActive && tracking.source == .camera), watch: watch,
                            chooseMovie: { choose(.movie, files: false) }, chooseMovieFile: { choose(.movie, files: true) },
                            takePhoto: { showsCamera = true }, choosePhoto: { choose(.photo, files: false) },
-                           choosePhotoFile: { choose(.photo, files: true) }, trySample: { review = .sample })
+                           choosePhotoFile: { choose(.photo, files: true) }, trySample: { review = .sample }, demo: demoSource)
                     // Locked while a hole is checked: the check would change under the finger.
                     .disabled(selected != nil)
             }
@@ -354,6 +354,22 @@ struct ShootTab: View {
         }
         selected = nil
         live = nil
+    }
+
+    /// Demo shots in Källa: debug builds only.
+    private var demoSource: DemoSource? {
+        #if DEBUG
+        DemoSource(running: recorder.demoRunning) {
+            if recorder.demoRunning {
+                recorder.stopDemo()
+            } else {
+                recorder.startDemo(caliber: caliber, in: context)
+            }
+            selected = nil
+        }
+        #else
+        nil
+        #endif
     }
 
     /// "Avsluta session": the session ends, saved.

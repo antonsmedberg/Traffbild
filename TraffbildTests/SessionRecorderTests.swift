@@ -103,6 +103,26 @@ struct SessionRecorderTests {
         #expect(!context.hasChanges, "saved")
     }
 
+    #if DEBUG
+    @Test("demo shots come in as the session's taps, series after series, and stop when the session ends")
+    func demoShots() async throws {
+        let recorder = SessionRecorder()
+        recorder.startDemo(caliber: 5.6, in: context, every: .milliseconds(5))
+        #expect(recorder.demoRunning)
+        for _ in 0..<400 where (recorder.session?.series.flatMap(\.holes).count ?? 0) < 7 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let session = try #require(recorder.endSession(in: context))
+        #expect(!recorder.demoRunning)
+        let counts = session.orderedSeries.map { $0.holes.count }
+        #expect(counts.count == 2 && counts.first == 5, "five on the first card, the rest on the next: \(counts)")
+        #expect(session.orderedSeries.flatMap(\.holes).allSatisfy { $0.origin == .tapped })
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(session.orderedSeries.map { $0.holes.count } == counts, "nothing comes in after the session ended")
+        #expect(!context.hasChanges, "saved")
+    }
+    #endif
+
     @Test("a reviewed photo ends the session under way; a tap on it is a hole the finder missed, and a full one stays as it is")
     func placedPhoto() throws {
         let recorder = SessionRecorder()
