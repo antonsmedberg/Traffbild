@@ -210,7 +210,8 @@ final class ShootBar {
 }
 
 /// The series card: its shots as rows, newest last, each swiped away to take it off, in a sheet
-/// that grows out of the series button, on the sheet's own material.
+/// that grows out of the series button, on the sheet's own material, just as tall as its rows
+/// (or the whole screen, for a long series or the largest text).
 struct SeriesCard: View {
     /// The zoom from the series button to the sheet.
     static let transition = "series"
@@ -221,11 +222,23 @@ struct SeriesCard: View {
     let remove: (Int) -> Void
     let close: () -> Void
     @AppStorage(SettingKey.trainingDecimals) private var decimals = false
+    /// The rows' own height, measured off screen; zero until they are laid out.
+    @State private var fitted = 0.0
 
     var body: some View {
+        // The board stays in reach above the sheet while it is no taller than its rows.
+        let rows: PresentationDetent = fitted > 0 ? .height(fitted) : .medium
         // From the sheet's top, however tall the sheet is.
         content
             .frame(maxHeight: .infinity, alignment: .top)
+            .background {
+                content
+                    .fixedSize(horizontal: false, vertical: true)
+                    .hidden()
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { fitted = $0 }
+            }
+            .presentationDetents([rows, .large])
+            .presentationBackgroundInteraction(.enabled(upThrough: rows))
     }
 
     private var content: some View {
@@ -418,7 +431,6 @@ struct SourceMenu: View {
     Palette.ground
         .sheet(isPresented: $opensSheet) {
             SeriesCard(card: card, caliber: 5.6, title: "Serie 2", remove: { _ in }, close: {})
-                .presentationDetents([.medium, .large])
         }
 }
 

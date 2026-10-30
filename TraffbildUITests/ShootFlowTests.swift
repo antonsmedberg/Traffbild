@@ -49,6 +49,14 @@ final class ShootFlowTests: XCTestCase {
         for text in app.scrollViews.firstMatch.staticTexts.allElementsBoundByIndex where text.frame.maxY > controls {
             XCTFail("\"\(text.label)\" lies under the controls, down to \(text.frame.maxY) pt; they start at \(controls) pt")
         }
+        // The series card opens just as tall as its five rows, not half the screen.
+        app.buttons["Serien"].tap()
+        let close = app.buttons["Stäng"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the series card did not open")
+        // It grows out of the series button for a moment.
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(close.frame.minY, app.frame.height * 0.55, "the series card opened taller than its rows")
+        close.tap()
 
         let end = app.buttons["Avsluta session"]
         XCTAssertTrue(end.exists, "no Avsluta session for the session under way")

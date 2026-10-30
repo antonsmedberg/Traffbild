@@ -216,9 +216,8 @@ struct ShootTab: View {
         .sheet(item: over) { over in
             switch over {
             case .series:
+                // Its own height, as tall as its rows: SeriesCard sets it.
                 SeriesCard(card: card, caliber: caliber, title: card.title, remove: remove) { showsCard = false }
-                    .presentationDetents([.medium, .large])
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .navigationTransition(.zoom(sourceID: SeriesCard.transition, in: cardSource))
             case .hole:
                 if let selected, card.holes.indices.contains(selected) {
