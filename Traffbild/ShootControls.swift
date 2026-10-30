@@ -233,7 +233,9 @@ struct SeriesCard: View {
                 }
                 .shadow(color: .black.opacity(0.3), radius: 16, y: 4)
         } else {
+            // In the sheet, from its top, however tall the sheet is.
             content
+                .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
