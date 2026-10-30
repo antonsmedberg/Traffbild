@@ -2,8 +2,8 @@ import SwiftData
 import SwiftUI
 import TraffbildCore
 
-/// One session: all its holes on one target with the group's centre, each series on its own
-/// score strip, and its summary, the same as when it ended.
+/// One session: its total first, then all its holes on one target with the group's centre,
+/// each series on its own score strip, and its figures, the same as when it ended.
 struct SessionDetail: View {
     let session: Session
 
@@ -12,6 +12,7 @@ struct SessionDetail: View {
         let stats = session.stats
         let holes = series.flatMap { $0.holes.map(\.shot) }
         List {
+            SessionTotal(session: session)
             Section {
                 TargetCanvas(holes: holes.marks(caliber: session.caliber, numbered: false), centre: stats.mpi,
                              half: overviewHalf(holes.map(\.point), caliber: session.caliber))
@@ -28,7 +29,8 @@ struct SessionDetail: View {
                     VStack(alignment: .leading, spacing: Space.one) {
                         Text("Serie \(one.number)")
                             .font(.subheadline.weight(.semibold))
-                        ScoreStrip(cells: one.holes.cells(caliber: session.caliber))
+                        // On the card itself: no box round the boxes.
+                        ScoreStrip(cells: one.holes.cells(caliber: session.caliber), framed: false)
                     }
                     .padding(.vertical, Space.half)
                 }
@@ -36,13 +38,25 @@ struct SessionDetail: View {
             } header: {
                 SectionHeading("Serier")
             }
-            SessionSummary(session: session)
+            SessionFigures(session: session)
         }
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
         .navigationTitle(session.date.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "sv_SE"))))
+        .navigationSubtitle(Self.subtitle(date: session.date, caliber: session.caliber))
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    /// "Torsdag 14:02 · .22": the day of the week and the time, and the calibre.
+    nonisolated static func subtitle(date: Date, caliber: Double) -> String {
+        date.formatted(.dateTime.weekday(.wide).hour().minute().locale(Locale(identifier: "sv_SE"))).sentenceCased
+            + " · " + Caliber(diameter: caliber).name
+    }
+}
+
+extension String {
+    /// The first letter a capital, as a line starts: Swedish writes weekdays and months small.
+    var sentenceCased: String { prefix(1).uppercased() + dropFirst() }
 }
 
 #Preview("Session") {

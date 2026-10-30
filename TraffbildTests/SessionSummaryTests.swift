@@ -1,5 +1,6 @@
-// How the summary says where to move the hits.
+// How the summary says where to move the hits, and how a session's page says when it was.
 
+import Foundation
 import Testing
 import TraffbildCore
 @testable import Traffbild
@@ -27,5 +28,11 @@ struct SessionSummaryTests {
     func smallMoves() {
         #expect(SessionSummary.moveText(sightCorrection(Point(x: 0.02, y: 3))) == "3,0 mm nedåt")
         #expect(SessionSummary.moveText(sightCorrection(Point(x: 0.01, y: -0.04))) == "Ingen")
+    }
+
+    @Test("a session's page says its weekday and time under the date, the weekday with a capital, and its calibre")
+    func pageSubtitle() throws {
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 29, hour: 14, minute: 2)))
+        #expect(SessionDetail.subtitle(date: date, caliber: Caliber.twentyTwo.diameter) == "Torsdag 14:02 · .22")
     }
 }

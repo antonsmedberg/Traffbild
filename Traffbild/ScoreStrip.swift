@@ -28,6 +28,9 @@ extension [Shot] {
 struct ScoreStrip: View {
     let cells: [StripCell]
     var slots = Target.shotsPerSeries
+    /// A box of its own, on the card colour; without it, the strip lies on the card it is on,
+    /// with only the lines between its boxes.
+    var framed = true
 
     private var total: Int { cells.reduce(0) { $0 + $1.value } }
     private var innerTens: Int { cells.filter(\.innerTen).count }
@@ -36,15 +39,19 @@ struct ScoreStrip: View {
     var body: some View {
         StripLayout {
             ForEach(0..<count, id: \.self) { index in
-                StripBox(number: index + 1, cell: index < cells.count ? cells[index] : nil)
+                StripBox(number: index + 1, cell: index < cells.count ? cells[index] : nil, framed: framed)
             }
             StripTotal(total: cells.isEmpty ? nil : total, innerTens: innerTens)
         }
         // On the score sheet's own colour, wherever it stands: the small box numbers keep their
         // contrast on the ground too.
-        .background(Palette.surface)
+        .background(framed ? Palette.surface : .clear)
         .clipShape(RoundedRectangle(cornerRadius: Radius.inner))
-        .overlay { RoundedRectangle(cornerRadius: Radius.inner).strokeBorder(Palette.line, lineWidth: 1) }
+        .overlay {
+            if framed {
+                RoundedRectangle(cornerRadius: Radius.inner).strokeBorder(Palette.line, lineWidth: 1)
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Poäng")
         .accessibilityValue(spoken)
@@ -113,17 +120,25 @@ struct StripLayout: Layout {
 }
 
 /// A hairline on a box's trailing and bottom edges; the strip's border covers the outer ones.
+/// Unframed, only the lines between the boxes.
 private struct StripLines: ViewModifier {
+    let framed: Bool
+
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
-            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+            .overlay(alignment: .bottom) {
+                if framed {
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                }
+            }
     }
 }
 
 private struct StripBox: View {
     let number: Int
     let cell: StripCell?
+    var framed = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -158,7 +173,7 @@ private struct StripBox: View {
             }
         }
         .background(cell?.pending == true ? Palette.data.opacity(0.12) : .clear)
-        .modifier(StripLines())
+        .modifier(StripLines(framed: framed))
     }
 }
 
