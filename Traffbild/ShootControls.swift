@@ -30,24 +30,21 @@ struct ShootControls: View {
         }
     }
 
-    /// On glass of their own over the page: one row while it fits; at large text sizes the
-    /// series button goes under the rest.
+    /// On glass of their own over the page, in one row: on a narrower phone the series without
+    /// its chevron, then its button as just "Starta" or "Avsluta" (read in full); at large text
+    /// sizes the series button goes under the rest.
     private var floating: some View {
         GlassEffectContainer(spacing: Space.one) {
             if recorder.tracking.isActive {
                 TrackingBar(tracking: recorder.tracking)
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.one) {
-                        tools
-                            .layoutPriority(1)
-                        Spacer(minLength: 0)
-                        seriesButton
-                            .fixedSize()
-                    }
+                    row(chevron: true, short: false)
+                    row(chevron: false, short: false)
+                    row(chevron: false, short: true)
                     VStack(alignment: .leading, spacing: Space.one) {
-                        tools
-                        seriesButton
+                        tools(chevron: false)
+                        seriesButton(short: false)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -55,6 +52,16 @@ struct ShootControls: View {
             }
         }
         .controlSize(.large)
+    }
+
+    private func row(chevron: Bool, short: Bool) -> some View {
+        HStack(spacing: Space.one) {
+            tools(chevron: chevron)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            seriesButton(short: short)
+                .fixedSize()
+        }
     }
 
     /// On the accessory's glass: no glass of their own, and the series button a solid capsule.
@@ -65,7 +72,7 @@ struct ShootControls: View {
                 undoButton(hitArea: true)
                 flagButton(hitArea: true)
             }
-            seriesPill(hitArea: true)
+            seriesPill(hitArea: true, chevron: true)
             Spacer(minLength: 0)
             Button(seriesTitle, action: toggleSeries)
                 .font(.subheadline.weight(.semibold))
@@ -79,13 +86,13 @@ struct ShootControls: View {
     }
 
     /// Ångra, Flagga and the series, as circles and a capsule of the glass's own height.
-    private var tools: some View {
+    private func tools(chevron: Bool) -> some View {
         HStack(spacing: Space.one) {
             undoButton(hitArea: false)
                 .buttonBorderShape(.circle)
             flagButton(hitArea: false)
                 .buttonBorderShape(.circle)
-            seriesPill(hitArea: false)
+            seriesPill(hitArea: false, chevron: chevron)
                 .buttonBorderShape(.capsule)
         }
     }
@@ -111,14 +118,16 @@ struct ShootControls: View {
         .disabled(target == nil)
     }
 
-    /// The series by its number; it opens the series card.
-    private func seriesPill(hitArea: Bool) -> some View {
+    /// The series by its number, with a chevron where there is room; it opens the series card.
+    private func seriesPill(hitArea: Bool, chevron: Bool) -> some View {
         Button(action: openCard) {
             HStack(spacing: Space.one) {
                 Text(title)
-                Image(systemName: "chevron.up")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.muted)
+                if chevron {
+                    Image(systemName: "chevron.up")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.muted)
+                }
             }
             .font(.body.weight(.semibold))
             .modifier(HitArea(isOn: hitArea))
@@ -129,15 +138,19 @@ struct ShootControls: View {
         .accessibilityHint("Visar seriens skott.")
     }
 
-    private var seriesButton: some View {
-        Button(seriesTitle, action: toggleSeries)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(Palette.onAccent)
-            .buttonStyle(.glassProminent)
-            .tint(Palette.accent)
+    private func seriesButton(short: Bool) -> some View {
+        Button(action: toggleSeries) {
+            Text(short ? shortSeriesTitle : seriesTitle)
+        }
+        .font(.body.weight(.semibold))
+        .foregroundStyle(Palette.onAccent)
+        .buttonStyle(.glassProminent)
+        .tint(Palette.accent)
+        .accessibilityLabel(seriesTitle)
     }
 
     private var seriesTitle: LocalizedStringKey { recorder.seriesRunning ? "Avsluta serie" : "Starta serie" }
+    private var shortSeriesTitle: LocalizedStringKey { recorder.seriesRunning ? "Avsluta" : "Starta" }
 
     private var title: String { card.title }
 
