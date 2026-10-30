@@ -21,6 +21,7 @@ struct SessionDetail: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(holes.count == 1 ? "Tavla med 1 skott" : "Tavla med \(holes.count) skott")
                     .accessibilityValue(stats.mpi == nil ? "" : "Krysset är gruppens mitt")
+                    .listRowBackground(Palette.surface)
             }
             Section {
                 ForEach(series) { one in
@@ -31,6 +32,7 @@ struct SessionDetail: View {
                     }
                     .padding(.vertical, Space.half)
                 }
+                .listRowBackground(Palette.surface)
             } header: {
                 SectionHeading("Serier")
             }

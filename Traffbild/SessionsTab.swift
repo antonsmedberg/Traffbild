@@ -23,9 +23,9 @@ struct SessionsTab: View {
                                     NavigationLink(value: session) { SessionRow(session: session) }
                                 }
                                 .onDelete { offsets in delete(offsets.map { week.sessions[$0] }) }
+                                .listRowBackground(Palette.surface)
                             } header: {
-                                // The system's header grey only nearly passes on this ground.
-                                Text(week.title).foregroundStyle(Palette.muted)
+                                SectionHeading("\(week.title)")
                             }
                         }
                     }

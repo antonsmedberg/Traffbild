@@ -14,35 +14,41 @@ struct SessionSummary: View {
     var body: some View {
         let stats = session.stats
         Section {
-            HStack(alignment: .firstTextBaseline, spacing: Space.two) {
-                Text("Summa")
-                    .font(.headline)
-                Spacer(minLength: 0)
-                Text("\(stats.total)")
-                    .font(.display(.largeTitle))
-                    .monospacedDigit()
+            Group {
+                HStack(alignment: .firstTextBaseline, spacing: Space.two) {
+                    Text("Summa")
+                        .font(.headline)
+                    Spacer(minLength: 0)
+                    Text("\(stats.total)")
+                        .font(.display(.largeTitle))
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+                if let perSeries = Self.perSeries(stats) {
+                    StatRow(label: "Per serie", value: perSeries)
+                        .accessibilityValue(stats.seriesTotals.map(String.init).joined(separator: ", "))
+                }
             }
-            .accessibilityElement(children: .combine)
-            if let perSeries = Self.perSeries(stats) {
-                StatRow(label: "Per serie", value: perSeries)
-                    .accessibilityValue(stats.seriesTotals.map(String.init).joined(separator: ", "))
-            }
+            .listRowBackground(Palette.surface)
         }
         Section {
-            StatRow(label: "Inre tior", value: "\(stats.innerTens)")
-            StatRow(label: "Kontrollera med mall", value: "\(stats.flagged)")
-            if let offset = stats.offset, let clock = stats.clock {
-                StatRow(label: "Gruppens mitt", value: "\(millimetres(offset)) mot kl \(clock)")
+            Group {
+                StatRow(label: "Inre tior", value: "\(stats.innerTens)")
+                StatRow(label: "Kontrollera med mall", value: "\(stats.flagged)")
+                if let offset = stats.offset, let clock = stats.clock {
+                    StatRow(label: "Gruppens mitt", value: "\(millimetres(offset)) mot kl \(clock)")
+                }
+                if let size = stats.groupSize {
+                    StatRow(label: "Gruppstorlek", value: millimetres(size))
+                }
+                if let radius = stats.meanRadius {
+                    StatRow(label: "Medelradie", value: millimetres(radius))
+                }
+                if let mpi = stats.mpi {
+                    StatRow(label: "Flytta träffarna", value: Self.moveText(sightCorrection(mpi, clickMM: clickMM > 0 ? clickMM : nil)))
+                }
             }
-            if let size = stats.groupSize {
-                StatRow(label: "Gruppstorlek", value: millimetres(size))
-            }
-            if let radius = stats.meanRadius {
-                StatRow(label: "Medelradie", value: millimetres(radius))
-            }
-            if let mpi = stats.mpi {
-                StatRow(label: "Flytta träffarna", value: Self.moveText(sightCorrection(mpi, clickMM: clickMM > 0 ? clickMM : nil)))
-            }
+            .listRowBackground(Palette.surface)
         } header: {
             SectionHeading("Siffror")
         }
@@ -73,7 +79,8 @@ struct SessionSummary: View {
     }
 }
 
-/// A section's heading, in the muted colour: the system's header grey only nearly passes on this ground.
+/// A section's heading, in the muted colour: the system's header grey only nearly passes on this
+/// ground. The same in every list.
 struct SectionHeading: View {
     let text: LocalizedStringKey
 
@@ -113,6 +120,7 @@ struct SessionSummarySheet: View {
                     Text("Sessionen är sparad i Sessioner.")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
+                        .listRowBackground(Palette.surface)
                 }
             }
             .scrollContentBackground(.hidden)
