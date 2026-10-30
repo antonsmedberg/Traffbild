@@ -40,7 +40,8 @@ struct ImageReview: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Avbryt") { dismiss() }
+                        // The standard close symbol, read as what it does here.
+                        Button("Avbryt", systemImage: "xmark", role: .cancel) { dismiss() }
                     }
                 }
                 .alert("Kunde inte spara sessionen", isPresented: $saveFailed) {
@@ -62,7 +63,7 @@ struct ImageReview: View {
     /// The photo as it is read, edge to edge, and once it is scored the actions on glass at the bottom.
     private var page: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: Space.two) {
                 switch session.phase {
                 case .idle, .reading:
                     ProgressView("Rätar upp kortet och letar hål …")
@@ -70,16 +71,16 @@ struct ImageReview: View {
                 case .needsTap:
                     if let photo = session.photo {
                         TapTheBlack(photo: photo) { point in Task { await session.useTap(at: point) } }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Space.two)
                     }
                 case .scored:
                     PhotoResult(session: session, selected: $selected, showsRings: $showsRings, isSample: request.isSample)
                 case .failed(let message):
                     PhotoFailure(message: message) { dismiss() }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Space.two)
                 }
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, Space.two)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
@@ -87,8 +88,8 @@ struct ImageReview: View {
             if session.phase == .scored {
                 ReviewBar(found: session.numbered.count, pending: session.hasPending, isSample: request.isSample,
                           confirmAll: session.confirmAll, finish: finish)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, Space.two)
+                    .padding(.bottom, Space.one)
             }
         }
     }
@@ -116,7 +117,7 @@ private struct PhotoFailure: View {
     let close: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.two) {
             Label(message, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(Palette.foreground)
             Button("Stäng", action: close)
@@ -132,7 +133,7 @@ private struct TapTheBlack: View {
     let onTap: (CGPoint) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.one) {
             Text("Hittade inte tavlan. Tryck mitt i det svarta.")
                 .font(.callout)
             GeometryReader { proxy in
@@ -168,14 +169,14 @@ private struct PhotoResult: View {
                       add: { point in Task { await session.add(at: point) } },
                       move: { id, point in session.move(id, to: point) })
         }
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.two) {
             ScoreStrip(cells: numbered.map { hole in
                 let score = hole.fit.shot.scored(caliber: session.caliber.diameter)
                 return StripCell(value: score.value, innerTen: score.innerTen, checkWithGauge: score.checkWithGauge || hole.flagged,
                                  pending: !hole.confirmed)
             })
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.half) {
+                HStack(spacing: Space.one) {
                     Text(found(numbered))
                         .font(.subheadline.weight(.semibold))
                     if session.fitting > 0 {
@@ -187,7 +188,7 @@ private struct PhotoResult: View {
                     .foregroundStyle(Palette.muted)
             }
             Toggle(isOn: $showsRings) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.half) {
                     Text("Visa ringarna")
                     if let error = session.ringError {
                         Text("Ringarna passar på ± \(millimetres(error)).")
@@ -212,7 +213,7 @@ private struct PhotoResult: View {
                     .foregroundStyle(Palette.muted)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Space.two)
     }
 
     /// "5 hål hittade · 2 att granska".
@@ -237,8 +238,8 @@ private struct ReviewBar: View {
         // At the largest text sizes one button under the other, each across the bar, so no
         // word breaks.
         let wide = typeSize.isAccessibilitySize
-        let layout = wide ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        GlassEffectContainer(spacing: 8) {
+        let layout = wide ? AnyLayout(VStackLayout(spacing: Space.one)) : AnyLayout(HStackLayout(spacing: Space.one))
+        GlassEffectContainer(spacing: Space.one) {
             layout {
                 if pending {
                     Button(action: confirmAll) {
@@ -260,7 +261,8 @@ private struct ReviewBar: View {
                 .disabled(found == 0)
             }
             .buttonStyle(.glass)
-            .controlSize(.regular)
+            // The height of Skjut's controls.
+            .controlSize(.large)
         }
     }
 }
@@ -349,9 +351,10 @@ enum RingsPainter {
     }
 }
 
-/// Markers on a photo: the gauge's outline at the fitted centre (white with a dark halo,
-/// dashed in the accent when it is to be checked with the gauge or flagged, blue until
-/// confirmed) and a small number.
+/// Markers on a photo: the gauge's outline at the fitted centre, with a dark halo: blue until
+/// confirmed, then white, dashed when it is to be checked with the gauge or flagged; a white
+/// ring round the one picked; and a small number. Blue is only what the app found and the
+/// shooter has not confirmed, and the rings it fitted.
 enum PhotoMarks {
     static func draw(_ holes: [PhotoHole], in context: inout GraphicsContext, geometry: TargetGeometry, caliber: Double, selected: PhotoHole.ID?,
                      moving: PhotoHole.ID?, movingTo: Point?) {
@@ -362,14 +365,12 @@ enum PhotoMarks {
             let ring = Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: 2 * radius, height: 2 * radius))
             let flagged = hole.fit.shot.scored(caliber: caliber).checkWithGauge || hole.flagged
             context.stroke(ring, with: .color(.black.opacity(0.6)), lineWidth: 3)
-            if flagged {
-                context.stroke(ring, with: .color(Palette.accent), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-            } else {
-                context.stroke(ring, with: .color(hole.confirmed ? .white : Palette.data), lineWidth: 1.5)
-            }
+            context.stroke(ring, with: .color(hole.confirmed ? .white : Ink.region),
+                           style: StrokeStyle(lineWidth: 1.5, dash: flagged ? [3, 2] : []))
             if hole.id == selected {
                 let outer = Path(ellipseIn: CGRect(x: c.x - radius - 5, y: c.y - radius - 5, width: 2 * radius + 10, height: 2 * radius + 10))
-                context.stroke(outer, with: .color(Ink.region), lineWidth: 2)
+                context.stroke(outer, with: .color(.black.opacity(0.6)), lineWidth: 4)
+                context.stroke(outer, with: .color(.white), lineWidth: 2)
             }
             let text = context.resolve(Text(verbatim: "\(index + 1)").font(.caption2.weight(.bold)).foregroundStyle(.white))
             let size = text.measure(in: CGSize(width: 100, height: 100))
@@ -428,30 +429,48 @@ private struct HoleInspector: View {
 
     var body: some View {
         let score = hole.fit.shot.scored(caliber: caliber)
-        HStack(alignment: .top, spacing: 12) {
-            Loupe(card: card, frameMM: frameMM, centre: hole.fit.fitted, caliber: caliber)
-                .frame(width: 104, height: 104)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Hål \(number): \(score.value)")
-                    .font(.headline)
-                if score.checkWithGauge || hole.flagged {
-                    Label("Kontrollera med mall", systemImage: "flag.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Palette.foreground)
-                }
-                Text("± \(hole.fit.sd.formatted(.number.precision(.fractionLength(1)))) mm")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.muted)
-                HStack(spacing: 8) {
-                    if !hole.confirmed {
-                        Button("Bekräfta", systemImage: "checkmark", action: confirm)
+        VStack(alignment: .leading, spacing: Space.two) {
+            HStack(alignment: .top, spacing: Space.two) {
+                Loupe(card: card, frameMM: frameMM, centre: hole.fit.fitted, caliber: caliber)
+                    .frame(width: 104, height: 104)
+                VStack(alignment: .leading, spacing: Space.one) {
+                    Text("Hål \(number): \(score.value)")
+                        .font(.headline)
+                    if score.checkWithGauge || hole.flagged {
+                        Label("Kontrollera med mall", systemImage: "flag.fill")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Palette.foreground)
                     }
-                    Button(hole.flagged ? "Ta bort flaggan" : "Flagga", systemImage: hole.flagged ? "flag.slash" : "flag", action: flag)
-                    Button("Ta bort", systemImage: "trash", role: .destructive, action: remove)
+                    Text("± \(hole.fit.sd.formatted(.number.precision(.fractionLength(1)))) mm")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.muted)
                 }
-                .buttonStyle(SecondaryButtonStyle())
-                .labelStyle(.titleAndIcon)
             }
+            // One even row under the loupe while the words fit; at large text sizes one under
+            // the other, each across the width.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.one) { actions }
+                VStack(spacing: Space.one) { actions }
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .labelStyle(.titleAndIcon)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if !hole.confirmed {
+            Button(action: confirm) {
+                Label("Bekräfta", systemImage: "checkmark")
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        Button(action: flag) {
+            Label(hole.flagged ? "Ta bort flaggan" : "Flagga", systemImage: hole.flagged ? "flag.slash" : "flag")
+                .frame(maxWidth: .infinity)
+        }
+        Button(role: .destructive, action: remove) {
+            Label("Ta bort", systemImage: "trash")
+                .frame(maxWidth: .infinity)
         }
     }
 }
@@ -474,7 +493,7 @@ private struct HoleInspector: View {
 }
 
 #Preview("Knappar") {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: Space.two) {
         ReviewBar(found: 5, pending: true, isSample: false, confirmAll: {}, finish: {})
         ReviewBar(found: 5, pending: false, isSample: true, confirmAll: {}, finish: {})
         ReviewBar(found: 0, pending: false, isSample: false, confirmAll: {}, finish: {})
@@ -488,7 +507,7 @@ private struct HoleInspector: View {
     if let photo = PreviewPhoto.image {
         let hole = PhotoHole(HoleFit(x: 0, y: 0, sd: 0.4, fitted: .zero, correction: 0, method: .fit, score: 0.5), confirmed: false)
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: Space.two) {
                 PhotoCard(card: photo, frameMM: 280, holes: [hole], caliber: 5.6, showsRings: true, selected: $selected, add: { _ in }, move: { _, _ in })
                 Loupe(card: photo, frameMM: 280, centre: .zero, caliber: 5.6)
                     .frame(width: 128, height: 128)
