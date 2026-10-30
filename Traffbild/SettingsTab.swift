@@ -16,24 +16,23 @@ struct SettingsTab: View {
     var body: some View {
         NavigationStack {
             Form {
-                // Notes as rows, not section footers: a footer's text stops growing at the
-                // largest sizes.
+                // Each note sits under its setting's name, inside its row: a section footer's
+                // text stops growing at the largest sizes, and a row of its own reads as a
+                // setting.
                 Section {
                     Group {
-                        Picker("Kaliber", selection: $caliber) {
+                        Picker(selection: $caliber) {
                             ForEach(Caliber.allCases) { Text($0.name).tag($0) }
+                        } label: {
+                            Titled("Kaliber", note: "Grovkaliber mäts med 9,65 mm mall, .22 med 5,6 mm.")
                         }
-                        Note("Grovkaliber mäts med 9,65 mm mall, .22 med 5,6 mm.")
-                    }
-                    .listRowBackground(Palette.surface)
-                }
-                Section {
-                    Picker("Kort", selection: $sheet) {
-                        ForEach(BoardSheet.allCases) { Text($0.name).tag($0) }
+                        Picker("Kort", selection: $sheet) {
+                            ForEach(BoardSheet.allCases) { Text($0.name).tag($0) }
+                        }
                     }
                     .listRowBackground(Palette.surface)
                 } header: {
-                    SectionHeading("Tavlan")
+                    SectionHeading("Vapen och tavla")
                 }
                 Section {
                     Group {
@@ -41,33 +40,47 @@ struct SettingsTab: View {
                             Text("5").tag(5)
                             Text("10").tag(10)
                         }
-                        Toggle("Visa träningsdecimaler", isOn: $decimals)
-                        Note("Ett träningsvärde med en decimal bredvid poängen, högst 10,9 och 0,0 för en miss. Det är inte ISSF-poäng.")
-                        Toggle("Läs upp skotten", isOn: $speakScore)
-                        Note("Varje nytt skott sägs högt, till exempel ”9, lågt till vänster”. Med VoiceOver på säger VoiceOver det i stället.")
-                    }
-                    .listRowBackground(Palette.surface)
-                }
-                Section {
-                    Group {
-                        Stepper(value: $clickMM, in: 0...20, step: 0.5) {
-                            // The value under the name, so neither breaks mid-word at the largest sizes.
-                            VStack(alignment: .leading, spacing: Space.half) {
-                                Text("Klickvärde")
-                                Text(clickMM > 0 ? "\(millimetres(clickMM)) per klick" : "Inte angivet")
-                                    .foregroundStyle(Palette.muted)
-                            }
+                        Toggle(isOn: $decimals) {
+                            Titled("Visa träningsdecimaler",
+                                   note: "Ett träningsvärde med en decimal bredvid poängen, högst 10,9 och 0,0 för en miss. Det är inte ISSF-poäng.")
                         }
-                        Note("Hur långt ett klick på siktet flyttar träffarna på 25 m. Då säger sammanfattningen hur många klick du ska flytta.")
                     }
                     .listRowBackground(Palette.surface)
+                } header: {
+                    SectionHeading("Serier")
                 }
                 Section {
-                    Group {
-                        LabeledContent("Version", value: Self.version)
-                        Note("Träffbild är ett träningsverktyg, inte certifierad poängräkning.")
+                    Toggle(isOn: $speakScore) {
+                        Titled("Läs upp skotten",
+                               note: "Varje nytt skott sägs högt, till exempel ”9, lågt till vänster”. Med VoiceOver på säger VoiceOver det i stället.")
                     }
                     .listRowBackground(Palette.surface)
+                } header: {
+                    SectionHeading("Uppläsning")
+                }
+                Section {
+                    Stepper(value: $clickMM, in: 0...20, step: 0.5) {
+                        // The value under the name, so neither breaks mid-word at the largest sizes.
+                        VStack(alignment: .leading, spacing: Space.half) {
+                            Text("Klickvärde")
+                            Text(clickMM > 0 ? "\(millimetres(clickMM)) per klick" : "Inte angivet")
+                                .foregroundStyle(Palette.muted)
+                            Note("Hur långt ett klick på siktet flyttar träffarna på 25 m. Då säger sammanfattningen hur många klick du ska flytta.")
+                        }
+                    }
+                    .listRowBackground(Palette.surface)
+                } header: {
+                    SectionHeading("Sikte")
+                }
+                Section {
+                    LabeledContent {
+                        Text(Self.version)
+                    } label: {
+                        Titled("Version", note: "Träffbild är ett träningsverktyg, inte certifierad poängräkning.")
+                    }
+                    .listRowBackground(Palette.surface)
+                } header: {
+                    SectionHeading("Om Träffbild")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -81,7 +94,25 @@ struct SettingsTab: View {
     }
 }
 
-/// A quiet line of explanation in a settings section.
+/// A setting's name with its note under it, in the same row.
+private struct Titled: View {
+    let title: LocalizedStringKey
+    let note: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey, note: LocalizedStringKey) {
+        self.title = title
+        self.note = note
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.half) {
+            Text(title)
+            Note(note)
+        }
+    }
+}
+
+/// A quiet line of explanation under a setting's name.
 private struct Note: View {
     let text: LocalizedStringKey
 
