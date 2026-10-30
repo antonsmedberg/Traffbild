@@ -87,11 +87,25 @@ public struct BoardAssets: Sendable {
             else { throw LoadError.unreadable(file) }
             return image
         }
+        // Re-tagged, then drawn once into a bitmap of the same space and kept: the numbers stay
+        // as they are, and every later draw reads pixels. The re-tagged copy alone kept no
+        // decoded pixels, so each redraw of the card (each hole moved or added) inflated its PNG
+        // again: half the CPU time while a hole was dragged (Time Profiler, 30 Oct 2026). The
+        // maps are 8-bit; one with alpha is kept premultiplied, which draws the same.
         func data(_ file: String) throws -> CGImage {
             let decoded = try image(file)
-            let space = decoded.colorSpace?.model == .monochrome ? CGColorSpaceCreateDeviceGray() : CGColorSpaceCreateDeviceRGB()
-            guard let retagged = decoded.copy(colorSpace: space) else { throw LoadError.unreadable(file) }
-            return retagged
+            let gray = decoded.colorSpace?.model == .monochrome
+            let space = gray ? CGColorSpaceCreateDeviceGray() : CGColorSpaceCreateDeviceRGB()
+            let opaque = [.none, .noneSkipFirst, .noneSkipLast].contains(decoded.alphaInfo)
+            let alpha: CGImageAlphaInfo = gray ? .none : opaque ? .noneSkipLast : .premultipliedLast
+            guard let retagged = decoded.copy(colorSpace: space),
+                  let context = CGContext(data: nil, width: retagged.width, height: retagged.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: space, bitmapInfo: alpha.rawValue)
+            else { throw LoadError.unreadable(file) }
+            context.setBlendMode(.copy)
+            context.draw(retagged, in: CGRect(x: 0, y: 0, width: retagged.width, height: retagged.height))
+            guard let bitmap = context.makeImage() else { throw LoadError.unreadable(file) }
+            return bitmap
         }
         let atlas = manifest.holeAtlas
         paperAlbedo = try image(paper.albedo)
