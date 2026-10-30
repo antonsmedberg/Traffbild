@@ -11,6 +11,8 @@ struct ShootControls: View {
     let caliber: Double
     /// The hole being checked, flagged first; else the last one.
     let selected: Int?
+    /// Where the series card's sheet grows from: the series button (design A of the card).
+    var cardSource: Namespace.ID?
     let undo: () -> Void
     let flag: (Int) -> Void
     let toggleSeries: () -> Void
@@ -121,6 +123,7 @@ struct ShootControls: View {
             .font(.body.weight(.semibold))
             .modifier(HitArea(isOn: hitArea))
         }
+        .modifier(CardSource(namespace: cardSource))
         .accessibilityLabel("Serien")
         .accessibilityValue(title)
         .accessibilityHint("Visar seriens skott.")
@@ -169,6 +172,19 @@ private struct HitArea: ViewModifier {
     }
 }
 
+/// The series button as the place the series card's sheet grows from, where there is one.
+private struct CardSource: ViewModifier {
+    let namespace: Namespace.ID?
+
+    func body(content: Content) -> some View {
+        if let namespace {
+            content.matchedTransitionSource(id: SeriesCard.transition, in: namespace)
+        } else {
+            content
+        }
+    }
+}
+
 /// Design B (`-bottom b`, for now): Skjut's controls, handed up from Skjut to the tab bar's
 /// accessory, which belongs to the tab view.
 @MainActor
@@ -177,25 +193,46 @@ final class ShootBar {
     var controls: ShootControls?
 }
 
-/// The series card: its shots as rows, newest last, each swiped away to take it off, on a
-/// solid sheet inside the glass.
+/// The series card: its shots as rows, newest last, each swiped away to take it off. Two
+/// designs while Anton picks (`-card b`): A, a sheet that grows out of the series button, on the
+/// sheet's own material; B, a solid panel that slides up over the page, with no glass at all.
 struct SeriesCard: View {
+    /// The zoom from the series button to the sheet.
+    static let transition = "series"
+
     let card: BoardCard
     let caliber: Double
     let title: String
+    /// The solid panel (design B); else the sheet's own background shows.
+    var solid = false
     let remove: (Int) -> Void
     let close: () -> Void
     @AppStorage(SettingKey.trainingDecimals) private var decimals = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        if solid {
+            content
+                .background(Palette.surface, in: .rect(cornerRadius: Radius.card))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.card)
+                        .strokeBorder(Palette.line, lineWidth: contrast == .increased ? 1 : 0.5)
+                }
+                .shadow(color: .black.opacity(0.3), radius: 16, y: 4)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Space.one) {
             HStack {
                 Text(title)
                     .font(.headline)
                 Spacer()
-                // The whole 44-point square takes the tap, not just the chevron.
+                // The whole 44-point square takes the tap, not just the symbol.
                 Button(action: close) {
-                    Label("Stäng", systemImage: "chevron.down")
+                    Label("Stäng", systemImage: solid ? "chevron.down" : "xmark")
                         .labelStyle(.iconOnly)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
@@ -217,11 +254,6 @@ struct SeriesCard: View {
             }
         }
         .padding(Space.two)
-        // A solid sheet in the glass: over the scoreboard and the strip the rows must read at
-        // both ends of the glass slider and with Reduce Transparency. The glass round it keeps
-        // the pill's morph into the card.
-        .background(Palette.surface, in: .rect(cornerRadius: Radius.card - Space.one))
-        .padding(Space.one)
     }
 
     private var rows: some View {
@@ -366,10 +398,17 @@ struct SourceMenu: View {
 
 #Preview("Seriekortet") {
     @Previewable @State var card = BoardCard(DemoData.laneNineteen)
-    SeriesCard(card: card, caliber: 5.6, title: "Serie 2", remove: { _ in }, close: {})
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
-        .padding()
-        .background(Palette.ground)
+    @Previewable @State var opensSheet = true
+    VStack {
+        Spacer()
+        SeriesCard(card: card, caliber: 5.6, title: "Serie 2", solid: true, remove: { _ in }, close: {})
+            .padding()
+    }
+    .background(Palette.ground)
+    .sheet(isPresented: $opensSheet) {
+        SeriesCard(card: card, caliber: 5.6, title: "Serie 2", remove: { _ in }, close: {})
+            .presentationDetents([.medium, .large])
+    }
 }
 
 #Preview("Källa") {
