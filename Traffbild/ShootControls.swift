@@ -210,8 +210,8 @@ final class ShootBar {
 }
 
 /// The series card: its shots as rows, newest last, each swiped away to take it off, in a sheet
-/// that grows out of the series button, on the sheet's own material, just as tall as its rows
-/// (or the whole screen, for a long series or the largest text).
+/// that grows out of the series button, on a solid surface, just as tall as its rows (or the
+/// whole screen, for a long series or the largest text).
 struct SeriesCard: View {
     /// The zoom from the series button to the sheet.
     static let transition = "series"
@@ -239,6 +239,9 @@ struct SeriesCard: View {
             }
             .presentationDetents([rows, .large])
             .presentationBackgroundInteraction(.enabled(upThrough: rows))
+            // Text that opens out of glass sits on a solid sheet: through the sheet's own glass
+            // the controls and the strip under it showed as blurred shapes behind the rows.
+            .presentationBackground(Palette.surface)
     }
 
     private var content: some View {
