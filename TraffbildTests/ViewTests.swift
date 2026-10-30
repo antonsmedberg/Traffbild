@@ -42,21 +42,28 @@ struct ViewTests {
         #expect(largest.height > narrow.height * 1.5, "at AX5 the scoreboard is \(largest.height) pt tall, at the default size \(narrow.height) pt")
     }
 
-    @Test("Skjut's bottom row keeps its four controls on one row, at least 44 pt tall, on a 375 and a 440 pt iPhone, and wraps at AX5")
+    @Test("Skjut's controls keep one row in the tab bar's accessory on a 375 and a 440 pt iPhone, and the floating row they fall back to wraps at AX5")
     func bottomRowFits() {
         let recorder = SessionRecorder(DemoData.laneNineteen)
-        func height(width: Double, type: DynamicTypeSize) -> Double {
-            let row = ShootControls(recorder: recorder, caliber: 5.6, selected: nil, undo: {}, flag: { _ in }, toggleSeries: {}, openCard: {})
+        func size(width: Double, type: DynamicTypeSize, placement: TabViewBottomAccessoryPlacement?, ideal: Bool = false) -> CGSize {
+            let controls = ShootControls(recorder: recorder, caliber: 5.6, selected: nil, placement: placement, undo: {}, flag: { _ in },
+                                         toggleSeries: {}, openCard: {})
                 .dynamicTypeSize(type)
-            return UIHostingController(rootView: row).sizeThatFits(in: CGSize(width: width, height: 2000)).height
+            let host = ideal ? UIHostingController(rootView: AnyView(controls.fixedSize())) : UIHostingController(rootView: AnyView(controls))
+            return host.sizeThatFits(in: CGSize(width: width, height: 2000))
         }
-        let narrow = height(width: Self.cardWidths[0], type: .large)
-        let wide = height(width: Self.cardWidths[1], type: .large)
-        #expect(narrow >= 44, "the row is \(narrow) pt tall")
-        // Two rows would be two controls tall and the space between them.
-        #expect(narrow < 2 * 44 && abs(narrow - wide) < 0.5, "the row is \(narrow) pt tall at 343 pt, \(wide) pt at 408 pt")
-        let largest = height(width: Self.cardWidths[0], type: .accessibility5)
-        #expect(largest > 2 * narrow, "at AX5 the controls are \(largest) pt tall, at the default size \(narrow) pt")
+        // The accessory spans the tab bar: the screen less about 41 pt (measured on the 402 pt simulator).
+        for width in [375 - 41.0, 440 - 41.0] {
+            let row = size(width: width, type: .large, placement: .expanded)
+            #expect(row.height >= 44 && row.height < 2 * 44, "in the accessory at \(width) pt the controls are \(row.height) pt tall")
+            let needed = size(width: width, type: .large, placement: .expanded, ideal: true).width
+            #expect(needed <= width, "in the accessory the controls need \(needed) pt, and get \(width) pt")
+        }
+        // At AX5 Skjut floats the controls itself: the series button goes under the rest.
+        let floating = size(width: Self.cardWidths[0], type: .large, placement: nil).height
+        let largest = size(width: Self.cardWidths[0], type: .accessibility5, placement: nil).height
+        #expect(floating >= 44, "the floating row is \(floating) pt tall")
+        #expect(largest > 2 * floating, "at AX5 the floating controls are \(largest) pt tall, at the default size \(floating) pt")
     }
 
     @Test("secondary text, hairlines and small orange text stand out more against the ground with Increase Contrast", arguments: [

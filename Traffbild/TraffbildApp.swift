@@ -26,7 +26,7 @@ struct TraffbildApp: App {
 
 /// Launch arguments: `-demo` (an in-memory store with demo data and a series on the
 /// card), `-tab <skjut|sessioner|installningar>`, `-samplePhoto` (review the bundled photo on
-/// Skjut), and for now `-score b`, `-bottom b` and `-card b` (the B designs).
+/// Skjut), and for now `-score b` and `-card b` (the B designs).
 struct LaunchOptions {
     var demo = false
     var tab = AppTab.shoot
@@ -43,13 +43,12 @@ struct LaunchOptions {
             self.tab = tab
         }
         variants.score = value(after: "-score") == "b" ? .b : .a
-        variants.bottom = value(after: "-bottom") == "b" ? .b : .a
         variants.card = value(after: "-card") == "b" ? .b : .a
     }
 }
 
-/// Temporary, while Anton picks between two designs of the scoreboard, Skjut's bottom row and
-/// the series card: A unless the launch arguments ask for B. Gone once he has chosen.
+/// Temporary, while Anton picks between two designs of the scoreboard and the series card: A
+/// unless the launch arguments ask for B. Gone once he has chosen.
 struct DesignVariants: Equatable {
     enum Variant {
         case a
@@ -57,7 +56,6 @@ struct DesignVariants: Equatable {
     }
 
     var score = Variant.a
-    var bottom = Variant.a
     var card = Variant.a
 }
 
@@ -93,13 +91,12 @@ struct RootView: View {
             }
             // The main tab, at the bottom trailing edge.
             Tab("Skjut", systemImage: "target", value: AppTab.shoot, role: .prominent) {
-                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto,
-                         bar: launch.variants.bottom == .b ? shootBar : nil)
+                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto, bar: shootBar)
             }
         }
         // Small while a page scrolls down, so the page has the room.
         .tabBarMinimizeBehavior(.onScrollDown)
-        // Design B: Skjut's controls on the tab bar, as Music's player.
+        // Skjut's controls on the tab bar, as Music's player, where Skjut doesn't keep them itself.
         .tabViewBottomAccessory(isEnabled: tab == .shoot && shootBar.controls != nil) {
             if let controls = shootBar.controls {
                 controls

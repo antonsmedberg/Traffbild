@@ -1,11 +1,12 @@
 import SwiftUI
 import TraffbildCore
 
-/// Skjut's controls, four of one height: Ångra, Flagga, the series ("Serie 2"), which opens
-/// the series card, and "Starta serie" or "Avsluta serie", the one prominent button. On glass,
-/// in one container, floating over the page; in design B (`-bottom b`, for now) in the tab
-/// bar's accessory instead, on its glass, with none of their own. While shots are followed, how
-/// that goes and how to stop take their place.
+/// Skjut's controls: Ångra, Flagga, the series ("Serie 2"), which opens the series card, and
+/// "Starta serie" or "Avsluta serie", the one prominent button. In the tab bar's accessory, on
+/// its glass, with none of their own; where Skjut keeps them itself (the accessibility text
+/// sizes, which the accessory's one height can't hold), four of one height on glass, in one
+/// container, floating over the page. While shots are followed, how that goes and how to stop
+/// take their place, floating.
 struct ShootControls: View {
     let recorder: SessionRecorder
     let caliber: Double
@@ -13,6 +14,8 @@ struct ShootControls: View {
     let selected: Int?
     /// Where the series card's sheet grows from: the series button (design A of the card).
     var cardSource: Namespace.ID?
+    /// Where previews and tests, which have no tab bar, lay the controls out as if in the accessory.
+    var placement: TabViewBottomAccessoryPlacement?
     let undo: () -> Void
     let flag: (Int) -> Void
     let toggleSeries: () -> Void
@@ -23,8 +26,8 @@ struct ShootControls: View {
     private var card: BoardCard { recorder.card }
 
     var body: some View {
-        if let accessory {
-            inAccessory(compact: accessory == .inline)
+        if let placement = placement ?? accessory {
+            inAccessory(compact: placement == .inline)
         } else {
             floating
         }
@@ -198,8 +201,8 @@ private struct CardSource: ViewModifier {
     }
 }
 
-/// Design B (`-bottom b`, for now): Skjut's controls, handed up from Skjut to the tab bar's
-/// accessory, which belongs to the tab view.
+/// Skjut's controls, handed up from Skjut to the tab bar's accessory, which belongs to the tab
+/// view.
 @MainActor
 @Observable
 final class ShootBar {
@@ -412,11 +415,14 @@ struct SourceMenu: View {
 
 #Preview("Kontroller") {
     @Previewable @State var recorder = SessionRecorder(DemoData.laneNineteen)
-    VStack {
+    VStack(spacing: Space.three) {
         Spacer()
+        ShootControls(recorder: recorder, caliber: 5.6, selected: nil, placement: .expanded, undo: {}, flag: { _ in }, toggleSeries: {}, openCard: {})
+            .padding(.vertical, Space.half)
+            .glassEffect(.regular, in: .capsule)
         ShootControls(recorder: recorder, caliber: 5.6, selected: nil, undo: {}, flag: { _ in }, toggleSeries: {}, openCard: {})
-            .padding()
     }
+    .padding()
     .background(Palette.ground)
 }
 
