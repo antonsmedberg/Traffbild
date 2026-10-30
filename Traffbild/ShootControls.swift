@@ -1,13 +1,16 @@
 import SwiftUI
 import TraffbildCore
 
-/// Skjut's controls: Ångra, Flagga, the series ("Serie 2"), which opens the series card, and
-/// "Starta serie" or "Avsluta serie", the one prominent button. In the tab bar's accessory, on
-/// its glass, with none of their own; where Skjut keeps them itself (the accessibility text
-/// sizes, which the accessory's one height can't hold), four of one height on glass, in one
-/// container, floating over the page. While shots are followed, how that goes and how to stop
-/// take their place, floating.
+/// Skjut's controls in the tab bar's accessory, on its glass, with none of their own: Ångra,
+/// Flagga, the series ("Serie 2"), which opens the series card, and "Starta serie" or "Avsluta
+/// serie", the one prominent action, a solid capsule. As the system's own bars do, their text
+/// grows with Dynamic Type only as far as the accessory's one height and the phone's width hold
+/// it, and a long press shows each control large; the page above scales all the way. While shots
+/// are followed, how that goes and how to stop take the accessory's place, floating on glass.
 struct ShootControls: View {
+    /// The text sizes the row tries, largest first: the largest that fits the width is used.
+    static let typeCaps: [DynamicTypeSize] = [.xxxLarge, .xLarge, .large]
+
     let recorder: SessionRecorder
     let caliber: Double
     /// The hole being checked, flagged first; else the last one.
@@ -26,134 +29,98 @@ struct ShootControls: View {
     private var card: BoardCard { recorder.card }
 
     var body: some View {
-        if let placement = placement ?? accessory {
-            inAccessory(compact: placement == .inline)
-        } else {
-            floating
-        }
-    }
-
-    /// On glass of their own over the page, in one row: on a narrower phone the series without
-    /// its chevron, then its button as just "Starta" or "Avsluta" (read in full); at large text
-    /// sizes the series button goes under the rest.
-    private var floating: some View {
-        GlassEffectContainer(spacing: Space.one) {
-            if recorder.tracking.isActive {
+        let placement = placement ?? accessory
+        if recorder.tracking.isActive, placement == nil {
+            GlassEffectContainer(spacing: Space.one) {
                 TrackingBar(tracking: recorder.tracking)
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    row(chevron: true, short: false)
-                    row(chevron: false, short: false)
-                    row(chevron: false, short: true)
-                    VStack(alignment: .leading, spacing: Space.one) {
-                        tools(chevron: false)
-                        seriesButton(short: false)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.glass)
             }
-        }
-        .controlSize(.large)
-    }
-
-    private func row(chevron: Bool, short: Bool) -> some View {
-        HStack(spacing: Space.one) {
-            tools(chevron: chevron)
-                .layoutPriority(1)
-            Spacer(minLength: 0)
-            seriesButton(short: short)
-                .fixedSize()
+            .controlSize(.large)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                ForEach(Self.typeCaps, id: \.self) { cap in
+                    row(compact: placement == .inline)
+                        .dynamicTypeSize(...cap)
+                }
+            }
         }
     }
 
     /// On the accessory's glass: no glass of their own, and the series button a solid capsule.
     /// Beside the small tab bar, only the series and its button.
-    private func inAccessory(compact: Bool) -> some View {
+    private func row(compact: Bool) -> some View {
         HStack(spacing: Space.half) {
             if !compact {
-                undoButton(hitArea: true)
-                flagButton(hitArea: true)
+                undoButton
+                flagButton
             }
-            seriesPill(hitArea: true, chevron: true)
+            seriesPill
             Spacer(minLength: 0)
-            Button(seriesTitle, action: toggleSeries)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Palette.onAccent)
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(Palette.accent)
+            seriesButton
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, Space.one)
     }
 
-    /// Ångra, Flagga and the series, as circles and a capsule of the glass's own height.
-    private func tools(chevron: Bool) -> some View {
-        HStack(spacing: Space.one) {
-            undoButton(hitArea: false)
-                .buttonBorderShape(.circle)
-            flagButton(hitArea: false)
-                .buttonBorderShape(.circle)
-            seriesPill(hitArea: false, chevron: chevron)
-                .buttonBorderShape(.capsule)
-        }
-    }
-
-    /// Without a glass shape round it (`hitArea`), a button takes taps over 44 points square.
-    private func undoButton(hitArea: Bool) -> some View {
+    private var undoButton: some View {
         Button(action: undo) {
             Label("Ångra", systemImage: "arrow.uturn.backward")
                 .labelStyle(.iconOnly)
-                .modifier(HitArea(isOn: hitArea))
+                .modifier(HitArea())
         }
         .disabled(card.holes.isEmpty)
+        .accessibilityShowsLargeContentViewer {
+            Label("Ångra", systemImage: "arrow.uturn.backward")
+        }
     }
 
-    private func flagButton(hitArea: Bool) -> some View {
+    private var flagButton: some View {
         Button {
             if let target { flag(target) }
         } label: {
             Label(flagged ? "Ta bort flaggan" : "Flagga", systemImage: flagged ? "flag.slash" : "flag")
                 .labelStyle(.iconOnly)
-                .modifier(HitArea(isOn: hitArea))
+                .modifier(HitArea())
         }
         .disabled(target == nil)
+        .accessibilityShowsLargeContentViewer {
+            Label(flagged ? "Ta bort flaggan" : "Flagga", systemImage: flagged ? "flag.slash" : "flag")
+        }
     }
 
-    /// The series by its number, with a chevron where there is room; it opens the series card.
-    private func seriesPill(hitArea: Bool, chevron: Bool) -> some View {
+    /// The series by its number; it opens the series card.
+    private var seriesPill: some View {
         Button(action: openCard) {
             HStack(spacing: Space.one) {
                 Text(title)
-                if chevron {
-                    Image(systemName: "chevron.up")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Palette.muted)
-                }
+                Image(systemName: "chevron.up")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.muted)
             }
             .font(.body.weight(.semibold))
-            .modifier(HitArea(isOn: hitArea))
+            .modifier(HitArea())
         }
         .modifier(CardSource(namespace: cardSource))
         .accessibilityLabel("Serien")
         .accessibilityValue(title)
         .accessibilityHint("Visar seriens skott.")
+        .accessibilityShowsLargeContentViewer {
+            Label(title, systemImage: "list.bullet")
+        }
     }
 
-    private func seriesButton(short: Bool) -> some View {
-        Button(action: toggleSeries) {
-            Text(short ? shortSeriesTitle : seriesTitle)
-        }
-        .font(.body.weight(.semibold))
-        .foregroundStyle(Palette.onAccent)
-        .buttonStyle(.glassProminent)
-        .tint(Palette.accent)
-        .accessibilityLabel(seriesTitle)
+    private var seriesButton: some View {
+        Button(seriesTitle, action: toggleSeries)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Palette.onAccent)
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Palette.accent)
+            .accessibilityShowsLargeContentViewer {
+                Label(seriesTitle, systemImage: recorder.seriesRunning ? "stop.fill" : "play.fill")
+            }
     }
 
     private var seriesTitle: LocalizedStringKey { recorder.seriesRunning ? "Avsluta serie" : "Starta serie" }
-    private var shortSeriesTitle: LocalizedStringKey { recorder.seriesRunning ? "Avsluta" : "Starta" }
 
     private var title: String { card.title }
 
@@ -175,16 +142,10 @@ extension BoardCard {
 
 /// A hit area of at least 44 points square, for a button with no shape of its own.
 private struct HitArea: ViewModifier {
-    let isOn: Bool
-
     func body(content: Content) -> some View {
-        if isOn {
-            content
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(.rect)
-        } else {
-            content
-        }
+        content
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
     }
 }
 
@@ -419,10 +380,13 @@ struct SourceMenu: View {
     @Previewable @State var recorder = SessionRecorder(DemoData.laneNineteen)
     VStack(spacing: Space.three) {
         Spacer()
-        ShootControls(recorder: recorder, caliber: 5.6, selected: nil, placement: .expanded, undo: {}, flag: { _ in }, toggleSeries: {}, openCard: {})
-            .padding(.vertical, Space.half)
-            .glassEffect(.regular, in: .capsule)
-        ShootControls(recorder: recorder, caliber: 5.6, selected: nil, undo: {}, flag: { _ in }, toggleSeries: {}, openCard: {})
+        ForEach([DynamicTypeSize.large, .accessibility5], id: \.self) { size in
+            ShootControls(recorder: recorder, caliber: 5.6, selected: nil, placement: .expanded, undo: {}, flag: { _ in }, toggleSeries: {},
+                          openCard: {})
+                .padding(.vertical, Space.half)
+                .glassEffect(.regular, in: .capsule)
+                .dynamicTypeSize(size)
+        }
     }
     .padding()
     .background(Palette.ground)

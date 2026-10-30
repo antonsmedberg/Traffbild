@@ -61,7 +61,6 @@ struct ShootTab: View {
     @Namespace private var cardSource
     /// Where the controls go: the tab bar's accessory. Nil in previews, which have no tab bar.
     var bar: ShootBar?
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(startShots: [Shot] = [], reviewSample: Bool = false, bar: ShootBar? = nil) {
         recorder = SessionRecorder(startShots)
@@ -125,10 +124,10 @@ struct ShootTab: View {
         var caliber: Double
     }
 
-    /// The controls sit in the tab bar's accessory, except at the accessibility text sizes, which
-    /// its one height can't hold, and while shots are followed, whose bar says more.
+    /// The controls sit in the tab bar's accessory, at every text size, except while shots are
+    /// followed, whose bar says more.
     private var controlsInAccessory: Bool {
-        bar != nil && !typeSize.isAccessibilitySize && !tracking.isActive
+        bar != nil && !tracking.isActive
     }
 
     private var controls: ShootControls {
