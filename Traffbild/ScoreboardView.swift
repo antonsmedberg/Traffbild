@@ -4,7 +4,7 @@ import TraffbildCore
 /// The score at a glance, on one solid panel: the last shot largest, the session's total and its
 /// inner tens, and under them the series on the score strip, its total in the strip's own box.
 /// Solid, never glass; every number is live text with even digits that rolls to a new value.
-/// On an empty card it says where to tap. Two designs while Anton picks (`-score b`): A puts the
+/// On an empty card it says where to tap, where the last shot's label goes. Two designs while Anton picks (`-score b`): A puts the
 /// figures in a small table beside the last shot, B centres the last shot over a line of them.
 /// At the accessibility text sizes the figures go under the shot either way.
 struct ScoreboardView: View {
@@ -30,13 +30,6 @@ struct ScoreboardView: View {
             .accessibilityLabel("Resultat")
             .accessibilityValue(spoken)
             ScoreStrip(cells: cells, slots: slots)
-            if cells.isEmpty {
-                // The board's own hint says the same to VoiceOver.
-                Label("Tryck där ett hål sitter.", systemImage: "hand.tap")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.muted)
-                    .accessibilityHidden(true)
-            }
         }
         .sheetStyle()
         .accessibilityElement(children: .contain)
@@ -59,7 +52,8 @@ struct ScoreboardView: View {
 }
 
 /// The last shot: its value as large as the screen allows, an x for an inner ten, a flag to
-/// check it with the gauge, and the training decimal under it.
+/// check it with the gauge, and the training decimal under it. Before the first, in the
+/// label's place, where to tap (the board's own hint says the same to VoiceOver).
 private struct LastShot: View {
     let last: StripCell?
     var alignment = HorizontalAlignment.leading
@@ -67,7 +61,7 @@ private struct LastShot: View {
 
     var body: some View {
         VStack(alignment: alignment, spacing: 0) {
-            Text("Senaste")
+            Text(last == nil ? "Tryck där ett hål sitter." : "Senaste")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.muted)
             HStack(alignment: .firstTextBaseline, spacing: Space.half) {
