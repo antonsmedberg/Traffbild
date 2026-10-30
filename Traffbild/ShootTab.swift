@@ -59,7 +59,6 @@ struct ShootTab: View {
     /// The series card is open.
     @State private var showsCard = false
     @Namespace private var cardSource
-    @Environment(\.designVariants) private var variants
     /// Where the controls go: the tab bar's accessory. Nil in previews, which have no tab bar.
     var bar: ShootBar?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -133,7 +132,7 @@ struct ShootTab: View {
     }
 
     private var controls: ShootControls {
-        ShootControls(recorder: recorder, caliber: caliber, selected: selected, cardSource: variants.card == .a ? cardSource : nil,
+        ShootControls(recorder: recorder, caliber: caliber, selected: selected, cardSource: cardSource,
                       undo: undo, flag: flag, toggleSeries: toggleSeries) {
             withAnimation(.snappy) { showsCard = true }
         }
@@ -175,13 +174,6 @@ struct ShootTab: View {
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: Space.one) {
-                // Design B of the card: a solid panel over the page, above the controls.
-                if showsCard, variants.card == .b {
-                    SeriesCard(card: card, caliber: caliber, title: card.title, solid: true, remove: remove) {
-                        withAnimation(.snappy) { showsCard = false }
-                    }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
                 if !controlsInAccessory {
                     controls
                 }
@@ -239,7 +231,7 @@ struct ShootTab: View {
         }
     }
 
-    /// What is open over the board: the series card (design A) or the check of a hole. The hole
+    /// What is open over the board: the series card or the check of a hole. The hole
     /// is `selected`, so that tapping another one changes the check rather than opens a new one.
     private enum Over: Identifiable {
         case series
@@ -251,11 +243,11 @@ struct ShootTab: View {
     private var over: Binding<Over?> {
         Binding {
             if selected != nil { return .hole }
-            return showsCard && variants.card == .a ? .series : nil
+            return showsCard ? .series : nil
         } set: { over in
             guard over == nil else { return }
             selected = nil
-            if variants.card == .a { showsCard = false }
+            showsCard = false
         }
     }
 

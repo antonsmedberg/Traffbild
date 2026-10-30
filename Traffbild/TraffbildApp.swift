@@ -25,40 +25,19 @@ struct TraffbildApp: App {
 }
 
 /// Launch arguments: `-demo` (an in-memory store with demo data and a series on the
-/// card), `-tab <skjut|sessioner|installningar>`, `-samplePhoto` (review the bundled photo on
-/// Skjut), and for now `-card b` (the B design of the series card).
+/// card), `-tab <skjut|sessioner|installningar>` and `-samplePhoto` (review the bundled photo on Skjut).
 struct LaunchOptions {
     var demo = false
     var tab = AppTab.shoot
     var samplePhoto = false
-    var variants = DesignVariants()
 
     init(_ arguments: [String]) {
-        func value(after flag: String) -> String? {
-            arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
-        }
         demo = arguments.contains("-demo")
         samplePhoto = arguments.contains("-samplePhoto")
-        if let tab = value(after: "-tab").flatMap(AppTab.init(rawValue:)) {
+        if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count, let tab = AppTab(rawValue: arguments[index + 1]) {
             self.tab = tab
         }
-        variants.card = value(after: "-card") == "b" ? .b : .a
     }
-}
-
-/// Temporary, while Anton picks between two designs of the series card: A unless the launch
-/// arguments ask for B. Gone once he has chosen.
-struct DesignVariants: Equatable {
-    enum Variant {
-        case a
-        case b
-    }
-
-    var card = Variant.a
-}
-
-extension EnvironmentValues {
-    @Entry var designVariants = DesignVariants()
 }
 
 enum AppTab: String, Hashable {
@@ -101,7 +80,6 @@ struct RootView: View {
             }
         }
         .tint(Palette.foreground)
-        .environment(\.designVariants, launch.variants)
         .alert("Sessionerna kunde inte öppnas", isPresented: $showsStoreFailure) {
             Button("OK", role: .cancel) {}
         } message: {

@@ -12,7 +12,7 @@ struct ShootControls: View {
     let caliber: Double
     /// The hole being checked, flagged first; else the last one.
     let selected: Int?
-    /// Where the series card's sheet grows from: the series button (design A of the card).
+    /// Where the series card's sheet grows from: the series button.
     var cardSource: Namespace.ID?
     /// Where previews and tests, which have no tab bar, lay the controls out as if in the accessory.
     var placement: TabViewBottomAccessoryPlacement?
@@ -209,9 +209,8 @@ final class ShootBar {
     var controls: ShootControls?
 }
 
-/// The series card: its shots as rows, newest last, each swiped away to take it off. Two
-/// designs while Anton picks (`-card b`): A, a sheet that grows out of the series button, on the
-/// sheet's own material; B, a solid panel that slides up over the page, with no glass at all.
+/// The series card: its shots as rows, newest last, each swiped away to take it off, in a sheet
+/// that grows out of the series button, on the sheet's own material.
 struct SeriesCard: View {
     /// The zoom from the series button to the sheet.
     static let transition = "series"
@@ -219,27 +218,14 @@ struct SeriesCard: View {
     let card: BoardCard
     let caliber: Double
     let title: String
-    /// The solid panel (design B); else the sheet's own background shows.
-    var solid = false
     let remove: (Int) -> Void
     let close: () -> Void
     @AppStorage(SettingKey.trainingDecimals) private var decimals = false
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        if solid {
-            content
-                .background(Palette.surface, in: .rect(cornerRadius: Radius.card))
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.card)
-                        .strokeBorder(Palette.line, lineWidth: contrast == .increased ? 1 : 0.5)
-                }
-                .shadow(color: .black.opacity(0.3), radius: 16, y: 4)
-        } else {
-            // In the sheet, from its top, however tall the sheet is.
-            content
-                .frame(maxHeight: .infinity, alignment: .top)
-        }
+        // From the sheet's top, however tall the sheet is.
+        content
+            .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private var content: some View {
@@ -258,7 +244,7 @@ struct SeriesCard: View {
                 Spacer()
                 // The whole 44-point square takes the tap, not just the symbol.
                 Button(action: close) {
-                    Label("Stäng", systemImage: solid ? "chevron.down" : "xmark")
+                    Label("Stäng", systemImage: "xmark")
                         .labelStyle(.iconOnly)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
@@ -429,16 +415,11 @@ struct SourceMenu: View {
 #Preview("Seriekortet") {
     @Previewable @State var card = BoardCard(DemoData.laneNineteen)
     @Previewable @State var opensSheet = true
-    VStack {
-        Spacer()
-        SeriesCard(card: card, caliber: 5.6, title: "Serie 2", solid: true, remove: { _ in }, close: {})
-            .padding()
-    }
-    .background(Palette.ground)
-    .sheet(isPresented: $opensSheet) {
-        SeriesCard(card: card, caliber: 5.6, title: "Serie 2", remove: { _ in }, close: {})
-            .presentationDetents([.medium, .large])
-    }
+    Palette.ground
+        .sheet(isPresented: $opensSheet) {
+            SeriesCard(card: card, caliber: 5.6, title: "Serie 2", remove: { _ in }, close: {})
+                .presentationDetents([.medium, .large])
+        }
 }
 
 #Preview("Källa") {
