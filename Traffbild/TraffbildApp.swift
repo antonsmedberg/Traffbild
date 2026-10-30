@@ -75,6 +75,7 @@ struct RootView: View {
     let launch: LaunchOptions
     @State private var tab: AppTab
     @State private var showsStoreFailure: Bool
+    @State private var shootBar = ShootBar()
 
     init(launch: LaunchOptions, storeFailed: Bool = false) {
         self.launch = launch
@@ -92,7 +93,16 @@ struct RootView: View {
             }
             // The main tab, at the bottom trailing edge.
             Tab("Skjut", systemImage: "scope", value: AppTab.shoot, role: .prominent) {
-                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto)
+                ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto,
+                         bar: launch.variants.bottom == .b ? shootBar : nil)
+            }
+        }
+        // Small while a page scrolls down, so the page has the room.
+        .tabBarMinimizeBehavior(.onScrollDown)
+        // Design B: Skjut's controls on the tab bar, as Music's player.
+        .tabViewBottomAccessory(isEnabled: tab == .shoot && shootBar.controls != nil) {
+            if let controls = shootBar.controls {
+                controls
             }
         }
         .tint(Palette.foreground)

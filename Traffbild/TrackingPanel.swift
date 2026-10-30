@@ -40,7 +40,6 @@ struct TrackingBar: View {
                 .lineLimit(1)
         }
         .buttonStyle(.glass)
-        .controlSize(.regular)
     }
 
     private var isOver: Bool {

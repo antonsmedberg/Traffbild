@@ -29,6 +29,8 @@ final class ShootFlowTests: XCTestCase {
         }
         XCTAssertTrue(done.exists, "the board did not load")
         done.tap()
+        // The demo card is in no session yet: there is none to end.
+        XCTAssertFalse(app.buttons["Avsluta session"].exists, "Avsluta session shows with no session to end")
 
         let start = app.buttons["Starta serie"]
         XCTAssertTrue(start.waitForExistence(timeout: 5), "no Starta serie")
@@ -43,7 +45,9 @@ final class ShootFlowTests: XCTestCase {
         }
         XCTAssertTrue(start.waitForExistence(timeout: 5), "the full card did not end the series")
 
-        app.buttons["Avsluta session"].tap()
+        let end = app.buttons["Avsluta session"]
+        XCTAssertTrue(end.exists, "no Avsluta session for the session under way")
+        end.tap()
         // The session summed up, then put away.
         let putAway = app.buttons["Klar"]
         XCTAssertTrue(putAway.waitForExistence(timeout: 5), "no summary")

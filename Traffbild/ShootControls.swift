@@ -1,113 +1,142 @@
 import SwiftUI
 import TraffbildCore
 
-/// Skjut's controls on glass at the bottom, four in one container: Ångra, Flagga, the score
-/// pill, and "Starta serie" or "Avsluta serie", the one prominent button. The pill opens into
-/// the series card, each shot a row to swipe away. While
-/// shots are followed, how that goes and how to stop take their place.
+/// Skjut's controls, four of one height: Ångra, Flagga, the series ("Serie 2"), which opens
+/// the series card, and "Starta serie" or "Avsluta serie", the one prominent button. On glass,
+/// in one container, floating over the page; in design B (`-bottom b`, for now) in the tab
+/// bar's accessory instead, on its glass, with none of their own. While shots are followed, how
+/// that goes and how to stop take their place.
 struct ShootControls: View {
-    let card: BoardCard
-    let tracking: Tracking
+    let recorder: SessionRecorder
     let caliber: Double
-    let seriesRunning: Bool
-    /// The series' number in the session; nil before it has one.
-    let seriesNumber: Int?
     /// The hole being checked, flagged first; else the last one.
     let selected: Int?
     let undo: () -> Void
     let flag: (Int) -> Void
-    let remove: (Int) -> Void
     let toggleSeries: () -> Void
-    @State private var showsCard = false
-    @Namespace private var glass
+    let openCard: () -> Void
+    /// Set inside the tab bar's accessory: above the tab bar, or beside it when it is small.
+    @Environment(\.tabViewBottomAccessoryPlacement) private var accessory
+
+    private var card: BoardCard { recorder.card }
 
     var body: some View {
-        GlassEffectContainer(spacing: Space.one) {
-            if tracking.isActive {
-                TrackingBar(tracking: tracking)
-            } else {
-                VStack(spacing: Space.one) {
-                    if showsCard {
-                        SeriesCard(card: card, caliber: caliber, title: title, remove: remove) {
-                            withAnimation(.snappy) { showsCard = false }
-                        }
-                        .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
-                        .glassEffectID("series", in: glass)
-                    }
-                    // One row while it fits; at large text sizes the series button goes under the rest.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Space.one) {
-                            tools
-                                .layoutPriority(1)
-                            Spacer(minLength: 0)
-                            seriesButton
-                                .fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: Space.one) {
-                            tools
-                            seriesButton
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .controlSize(.regular)
-                }
-            }
+        if let accessory {
+            inAccessory(compact: accessory == .inline)
+        } else {
+            floating
         }
     }
 
-    /// Ångra, Flagga and the pill.
-    private var tools: some View {
-        HStack(spacing: Space.one) {
-            Button("Ångra", systemImage: "arrow.uturn.backward", action: undo)
-                .disabled(card.holes.isEmpty)
-            Button(flagged ? "Ta bort flaggan" : "Flagga", systemImage: flagged ? "flag.slash" : "flag") {
-                if let target { flag(target) }
-            }
-            .disabled(target == nil)
-            if !showsCard {
-                pill
+    /// On glass of their own over the page: one row while it fits; at large text sizes the
+    /// series button goes under the rest.
+    private var floating: some View {
+        GlassEffectContainer(spacing: Space.one) {
+            if recorder.tracking.isActive {
+                TrackingBar(tracking: recorder.tracking)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.one) {
+                        tools
+                            .layoutPriority(1)
+                        Spacer(minLength: 0)
+                        seriesButton
+                            .fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: Space.one) {
+                        tools
+                        seriesButton
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.glass)
             }
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .controlSize(.large)
+    }
+
+    /// On the accessory's glass: no glass of their own, and the series button a solid capsule.
+    /// Beside the small tab bar, only the series and its button.
+    private func inAccessory(compact: Bool) -> some View {
+        HStack(spacing: Space.half) {
+            if !compact {
+                undoButton(hitArea: true)
+                flagButton(hitArea: true)
+            }
+            seriesPill(hitArea: true)
+            Spacer(minLength: 0)
+            Button(seriesTitle, action: toggleSeries)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Palette.onAccent)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(Palette.accent)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, Space.one)
+    }
+
+    /// Ångra, Flagga and the series, as circles and a capsule of the glass's own height.
+    private var tools: some View {
+        HStack(spacing: Space.one) {
+            undoButton(hitArea: false)
+                .buttonBorderShape(.circle)
+            flagButton(hitArea: false)
+                .buttonBorderShape(.circle)
+            seriesPill(hitArea: false)
+                .buttonBorderShape(.capsule)
+        }
+    }
+
+    /// Without a glass shape round it (`hitArea`), a button takes taps over 44 points square.
+    private func undoButton(hitArea: Bool) -> some View {
+        Button(action: undo) {
+            Label("Ångra", systemImage: "arrow.uturn.backward")
+                .labelStyle(.iconOnly)
+                .modifier(HitArea(isOn: hitArea))
+        }
+        .disabled(card.holes.isEmpty)
+    }
+
+    private func flagButton(hitArea: Bool) -> some View {
+        Button {
+            if let target { flag(target) }
+        } label: {
+            Label(flagged ? "Ta bort flaggan" : "Flagga", systemImage: flagged ? "flag.slash" : "flag")
+                .labelStyle(.iconOnly)
+                .modifier(HitArea(isOn: hitArea))
+        }
+        .disabled(target == nil)
+    }
+
+    /// The series by its number; it opens the series card.
+    private func seriesPill(hitArea: Bool) -> some View {
+        Button(action: openCard) {
+            HStack(spacing: Space.one) {
+                Text(title)
+                Image(systemName: "chevron.up")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.muted)
+            }
+            .font(.body.weight(.semibold))
+            .modifier(HitArea(isOn: hitArea))
+        }
+        .accessibilityLabel("Serien")
+        .accessibilityValue(title)
+        .accessibilityHint("Visar seriens skott.")
     }
 
     private var seriesButton: some View {
-        Button(seriesRunning ? "Avsluta serie" : "Starta serie", action: toggleSeries)
+        Button(seriesTitle, action: toggleSeries)
             .font(.body.weight(.semibold))
             .foregroundStyle(Palette.onAccent)
             .buttonStyle(.glassProminent)
             .tint(Palette.accent)
     }
 
-    /// The series in a word and a number; it opens into the series card.
-    private var pill: some View {
-        Button {
-            withAnimation(.snappy) { showsCard = true }
-        } label: {
-            Text(pillText)
-                .font(.body.weight(.semibold))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .padding(.horizontal, Space.two)
-                .frame(minHeight: 44)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .glassEffectID("series", in: glass)
-        .accessibilityLabel("Serien")
-        .accessibilityValue(pillText)
-        .accessibilityHint("Visar seriens skott.")
-    }
+    private var seriesTitle: LocalizedStringKey { recorder.seriesRunning ? "Avsluta serie" : "Starta serie" }
 
-    private var title: String { seriesNumber.map { "Serie \($0)" } ?? "Kortet" }
-
-    /// "Serie 2 · 37".
-    private var pillText: String {
-        let total = card.shots.reduce(0) { $0 + $1.scored(caliber: caliber).value }
-        return card.holes.isEmpty ? title : "\(title) · \(total)"
-    }
+    private var title: String { card.title }
 
     /// The hole Flagga flags: the one being checked, or the last one.
     private var target: Int? {
@@ -120,9 +149,37 @@ struct ShootControls: View {
     }
 }
 
+extension BoardCard {
+    /// "Serie 2", or "Kortet" before the card is a series.
+    var title: String { savedIn.map { "Serie \($0.series)" } ?? "Kortet" }
+}
+
+/// A hit area of at least 44 points square, for a button with no shape of its own.
+private struct HitArea: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        } else {
+            content
+        }
+    }
+}
+
+/// Design B (`-bottom b`, for now): Skjut's controls, handed up from Skjut to the tab bar's
+/// accessory, which belongs to the tab view.
+@MainActor
+@Observable
+final class ShootBar {
+    var controls: ShootControls?
+}
+
 /// The series card: its shots as rows, newest last, each swiped away to take it off, on a
 /// solid sheet inside the glass.
-private struct SeriesCard: View {
+struct SeriesCard: View {
     let card: BoardCard
     let caliber: Double
     let title: String
@@ -298,12 +355,10 @@ struct SourceMenu: View {
 }
 
 #Preview("Kontroller") {
-    @Previewable @State var card = BoardCard(DemoData.laneNineteen)
-    @Previewable @State var tracking = Tracking()
+    @Previewable @State var recorder = SessionRecorder(DemoData.laneNineteen)
     VStack {
         Spacer()
-        ShootControls(card: card, tracking: tracking, caliber: 5.6, seriesRunning: true, seriesNumber: 2, selected: nil,
-                      undo: {}, flag: { _ in }, remove: { _ in }, toggleSeries: {})
+        ShootControls(recorder: recorder, caliber: 5.6, selected: nil, undo: {}, flag: { _ in }, toggleSeries: {}, openCard: {})
             .padding()
     }
     .background(Palette.ground)

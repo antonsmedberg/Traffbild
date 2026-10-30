@@ -56,10 +56,16 @@ struct ShootTab: View {
     @State private var speaker = ShotSpeaker()
     /// The session just ended, summed up.
     @State private var summary: Session?
+    /// The series card is open.
+    @State private var showsCard = false
+    /// Design B (`-bottom b`, for now): where the controls go, in the tab bar's accessory.
+    var bar: ShootBar?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(startShots: [Shot] = [], reviewSample: Bool = false) {
+    init(startShots: [Shot] = [], reviewSample: Bool = false, bar: ShootBar? = nil) {
         recorder = SessionRecorder(startShots)
         self.reviewSample = reviewSample
+        self.bar = bar
     }
 
     private var card: BoardCard { recorder.card }
@@ -106,6 +112,28 @@ struct ShootTab: View {
             // A fresh card gets torn shapes of its own.
             .onChange(of: recorder.cardsStarted) { firstShape = Int.random(in: 0..<BoardAssets.variants) }
             .onChange(of: pickedItem) { pick() }
+            .onChange(of: AccessoryInputs(shown: controlsInAccessory, selected: selected, caliber: caliber), initial: true) {
+                bar?.controls = controlsInAccessory ? controls : nil
+            }
+    }
+
+    /// What the controls in the tab bar's accessory need that they don't follow by themselves.
+    private struct AccessoryInputs: Equatable {
+        var shown: Bool
+        var selected: Int?
+        var caliber: Double
+    }
+
+    /// In design B the controls sit in the tab bar's accessory, except at the accessibility text
+    /// sizes, which its one height can't hold, and while shots are followed, whose bar says more.
+    private var controlsInAccessory: Bool {
+        bar != nil && !typeSize.isAccessibilitySize && !tracking.isActive
+    }
+
+    private var controls: ShootControls {
+        ShootControls(recorder: recorder, caliber: caliber, selected: selected, undo: undo, flag: flag, toggleSeries: toggleSeries) {
+            withAnimation(.snappy) { showsCard = true }
+        }
     }
 
     /// The holes as the feedback sees them: which, and what each scored.
@@ -143,11 +171,19 @@ struct ShootTab: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
         .safeAreaBar(edge: .bottom) {
-            ShootControls(card: card, tracking: tracking, caliber: caliber, seriesRunning: recorder.seriesRunning,
-                          seriesNumber: card.savedIn?.series, selected: selected, undo: undo, flag: flag,
-                          remove: remove, toggleSeries: toggleSeries)
-                .padding(.horizontal, Space.two)
-                .padding(.bottom, Space.one)
+            VStack(spacing: Space.one) {
+                if showsCard {
+                    SeriesCard(card: card, caliber: caliber, title: card.title, remove: remove) {
+                        withAnimation(.snappy) { showsCard = false }
+                    }
+                    .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
+                }
+                if !controlsInAccessory {
+                    controls
+                }
+            }
+            .padding(.horizontal, Space.two)
+            .padding(.bottom, Space.one)
         }
         .navigationTitle("Skjut")
         .navigationBarTitleDisplayMode(.inline)
@@ -163,10 +199,13 @@ struct ShootTab: View {
                     // Locked while a hole is checked: the check would change under the finger.
                     .disabled(selected != nil)
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Avsluta session", action: endSession)
-                    .disabled(recorder.session == nil)
-                    .accessibilityHint("Nästa serie börjar en ny session. Allt är redan sparat.")
+            // Only while there is a session to end: a greyed-out button as wide as its words
+            // would say nothing.
+            if recorder.session != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Avsluta session", action: endSession)
+                        .accessibilityHint("Nästa serie börjar en ny session. Allt är redan sparat.")
+                }
             }
         }
         .alert("Kunde inte spara kortet", isPresented: Bindable(card).saveFailed) {
