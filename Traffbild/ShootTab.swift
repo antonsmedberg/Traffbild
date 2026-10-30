@@ -449,7 +449,7 @@ struct ShootTarget: View {
                     }, isEnabled: zoom > 1)
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipShape(.rect(cornerRadius: Radius.inner))
         .overlay(alignment: .topTrailing) {
             if zoom > 1 {
                 IconButton(title: "Visa hela tavlan", symbol: "arrow.down.right.and.arrow.up.left") {

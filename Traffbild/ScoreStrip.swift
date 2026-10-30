@@ -42,8 +42,8 @@ struct ScoreStrip: View {
         // On the score sheet's own colour, wherever it stands: the small box numbers keep their
         // contrast on the ground too.
         .background(Palette.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.small))
-        .overlay { RoundedRectangle(cornerRadius: Radius.small).strokeBorder(Palette.line, lineWidth: 1) }
+        .clipShape(RoundedRectangle(cornerRadius: Radius.inner))
+        .overlay { RoundedRectangle(cornerRadius: Radius.inner).strokeBorder(Palette.line, lineWidth: 1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Poäng")
         .accessibilityValue(spoken)

@@ -31,7 +31,7 @@ struct ShootControls: View {
                         SeriesCard(card: card, caliber: caliber, title: title, remove: remove) {
                             withAnimation(.snappy) { showsCard = false }
                         }
-                        .glassEffect(.regular, in: .rect(cornerRadius: Radius.card * 2))
+                        .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
                         .glassEffectID("series", in: glass)
                     }
                     // One row while it fits; at large text sizes the series button goes under the rest.
@@ -163,7 +163,7 @@ private struct SeriesCard: View {
         // A solid sheet in the glass: over the scoreboard and the strip the rows must read at
         // both ends of the glass slider and with Reduce Transparency. The glass round it keeps
         // the pill's morph into the card.
-        .background(Palette.surface, in: .rect(cornerRadius: Radius.card * 2 - Space.one))
+        .background(Palette.surface, in: .rect(cornerRadius: Radius.card - Space.one))
         .padding(Space.one)
     }
 
@@ -312,7 +312,7 @@ struct SourceMenu: View {
 #Preview("Seriekortet") {
     @Previewable @State var card = BoardCard(DemoData.laneNineteen)
     SeriesCard(card: card, caliber: 5.6, title: "Serie 2", remove: { _ in }, close: {})
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
         .padding()
         .background(Palette.ground)
 }

@@ -23,7 +23,7 @@ struct TrackingBar: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
             .accessibilityElement(children: .combine)
             // Closures, not method references: those make the preview's build ambiguous here.
             switch tracking.state {
@@ -121,7 +121,7 @@ struct LivePreview: View {
             context.stroke(edge, with: .color(outline), lineWidth: 2)
         }
         .aspectRatio(aspect, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: Radius.inner))
         .accessibilityElement()
         .accessibilityLabel("Kamerans bild")
         .accessibilityValue(disk == nil ? "Tavlan syns inte" : "Tavlan hittad")

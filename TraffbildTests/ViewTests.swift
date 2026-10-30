@@ -19,6 +19,36 @@ struct ViewTests {
         #expect(abs(marked - plain) < 0.5, "the marked strip is \(marked) pt tall, the plain one \(plain) pt")
     }
 
+    @Test("secondary text, hairlines and small orange text stand out more against the ground with Increase Contrast", arguments: [
+        UIUserInterfaceStyle.light, .dark,
+    ])
+    func increasedContrast(style: UIUserInterfaceStyle) {
+        func resolved(_ color: Color, high: Bool) -> UIColor {
+            UIColor(color).resolvedColor(with: UITraitCollection { traits in
+                traits.userInterfaceStyle = style
+                traits.accessibilityContrast = high ? .high : .normal
+            })
+        }
+        let ground = resolved(Palette.ground, high: false)
+        for (name, color) in [("muted", Palette.muted), ("line", Palette.line), ("accentText", Palette.accentText)] {
+            let normal = contrast(resolved(color, high: false), ground)
+            let high = contrast(resolved(color, high: true), ground)
+            #expect(high > normal * 1.2, "\(name): \(high):1 with Increase Contrast, \(normal):1 without")
+        }
+    }
+
+    /// WCAG's contrast ratio.
+    private func contrast(_ a: UIColor, _ b: UIColor) -> Double {
+        func luminance(_ color: UIColor) -> Double {
+            var rgb: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+            color.getRed(&rgb.0, green: &rgb.1, blue: &rgb.2, alpha: &rgb.3)
+            let linear = [rgb.0, rgb.1, rgb.2].map { c in c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        let (high, low) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+        return (high + 0.05) / (low + 0.05)
+    }
+
     @Test("a strip of ten keeps one row at the width it gets on Skjut, and wraps to two rows of five when it can't")
     func stripOfTen() {
         func height(_ cells: [StripCell], width: Double) -> Double {

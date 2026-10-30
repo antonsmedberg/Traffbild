@@ -21,7 +21,7 @@ struct HoleCheck: View {
                 header
                 LineLoupe(shot: shot, caliber: caliber, margins: margins)
                     .aspectRatio(1.6, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(.rect(cornerRadius: Radius.inner))
                     .accessibilityElement()
                     .accessibilityLabel("Skott \(number) förstorat vid linjen")
                     .accessibilityValue(margins.reading)
