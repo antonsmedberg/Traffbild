@@ -92,7 +92,7 @@ struct RootView: View {
                 SettingsTab()
             }
             // The main tab, at the bottom trailing edge.
-            Tab("Skjut", systemImage: "scope", value: AppTab.shoot, role: .prominent) {
+            Tab("Skjut", systemImage: "target", value: AppTab.shoot, role: .prominent) {
                 ShootTab(startShots: launch.demo ? DemoData.laneNineteen : [], reviewSample: launch.samplePhoto,
                          bar: launch.variants.bottom == .b ? shootBar : nil)
             }

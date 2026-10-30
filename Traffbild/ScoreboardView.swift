@@ -84,7 +84,7 @@ private struct LastShot: View {
                 if let last, last.checkWithGauge {
                     Image(systemName: "flag.fill")
                         .font(.title3)
-                        .foregroundStyle(Palette.accentText)
+                        .foregroundStyle(Palette.foreground)
                 }
             }
             if let decimal = last?.decimal {

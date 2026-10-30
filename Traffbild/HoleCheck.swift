@@ -32,7 +32,7 @@ struct HoleCheck: View {
                 if score.checkWithGauge {
                     Label("Kontrollera med mall", systemImage: "flag.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Palette.accentText)
+                        .foregroundStyle(Palette.foreground)
                 }
                 Text(caption)
                     .font(.footnote)

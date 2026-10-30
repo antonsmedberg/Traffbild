@@ -23,7 +23,8 @@ extension [Shot] {
 }
 
 /// The score sheet strip: a box per shot (at least five) and the total, with a flag where a
-/// hole is to be checked with the gauge and an x for an inner ten.
+/// hole is to be checked with the gauge and an x for an inner ten. The flag is black or white:
+/// orange is the app's one accent, and marks inner tens.
 struct ScoreStrip: View {
     let cells: [StripCell]
     var slots = Target.shotsPerSeries
@@ -142,7 +143,7 @@ private struct StripBox: View {
             if let cell, cell.checkWithGauge {
                 Image(systemName: "flag.fill")
                     .font(.caption2)
-                    .foregroundStyle(Palette.accentText)
+                    .foregroundStyle(Palette.foreground)
                     .padding(.top, 3)
                     .padding(.leading, 4)
             }

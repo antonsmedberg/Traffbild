@@ -250,7 +250,7 @@ private struct ReviewBar: View {
                     Spacer(minLength: 0)
                 }
                 Button(action: finish) {
-                    Label(isSample ? "Lägg på tavlan" : "Spara session", systemImage: isSample ? "scope" : "square.and.arrow.down")
+                    Label(isSample ? "Lägg på tavlan" : "Spara session", systemImage: isSample ? "target" : "square.and.arrow.down")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Palette.onAccent)
                         .frame(maxWidth: wide ? .infinity : nil)
@@ -437,7 +437,7 @@ private struct HoleInspector: View {
                 if score.checkWithGauge || hole.flagged {
                     Label("Kontrollera med mall", systemImage: "flag.fill")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Palette.accentText)
+                        .foregroundStyle(Palette.foreground)
                 }
                 Text("± \(hole.fit.sd.formatted(.number.precision(.fractionLength(1)))) mm")
                     .font(.footnote)

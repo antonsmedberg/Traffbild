@@ -309,7 +309,7 @@ private struct ShotRow: View {
                 if cell.checkWithGauge {
                     Image(systemName: "flag.fill")
                         .font(.footnote)
-                        .foregroundStyle(Palette.accentText)
+                        .foregroundStyle(Palette.foreground)
                 }
                 if let decimal = cell.decimal {
                     Text("träning \(tenths(decimal))")
@@ -358,18 +358,18 @@ struct SourceMenu: View {
         Menu {
             Section("Följ skotten") {
                 if hasCamera {
-                    Button("Följ med kameran", systemImage: "camera", action: watch)
+                    Button("Följ med kameran", systemImage: "video", action: watch)
                 }
-                Button("Film från Bilder", systemImage: "photo.on.rectangle", action: chooseMovie)
+                Button("Film från Bilder", systemImage: "film", action: chooseMovie)
                 Button("Film från Filer", systemImage: "folder", action: chooseMovieFile)
             }
             .disabled(!canFollow)
             Section("Läs ett foto av tavlan") {
                 if canTakePhoto {
-                    Button("Ta foto", systemImage: "camera.viewfinder", action: takePhoto)
+                    Button("Ta foto", systemImage: "camera", action: takePhoto)
                 }
                 Button("Foto från Bilder", systemImage: "photo", action: choosePhoto)
-                Button("Foto från Filer", systemImage: "doc.viewfinder", action: choosePhotoFile)
+                Button("Foto från Filer", systemImage: "folder", action: choosePhotoFile)
                 Button("Prova med exempelfoto", systemImage: "photo.artframe", action: trySample)
             }
             if let demo {
@@ -379,7 +379,8 @@ struct SourceMenu: View {
                 }
             }
         } label: {
-            Label("Källa", systemImage: "plus.viewfinder")
+            // A plain camera, with no frame round it, as toolbar symbols are.
+            Label("Källa", systemImage: "camera")
         }
         .accessibilityLabel("Var skotten kommer från")
         .accessibilityInputLabels(["Källa", "Följ skotten", "Läs ett foto"])

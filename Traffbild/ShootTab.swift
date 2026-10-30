@@ -294,7 +294,7 @@ struct ShootTab: View {
             Label("Sparas som serie \(saved.series) i sessionen \(saved.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
                   systemImage: "checkmark.circle")
                 .font(.footnote)
-                .foregroundStyle(Palette.good)
+                .foregroundStyle(Palette.muted)
         }
     }
 
