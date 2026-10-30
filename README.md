@@ -25,15 +25,18 @@ box at the firing line, is `docs/MVP.md`.
   card to add a hole or check one, hold a hole a moment to lift it and drag it
   where it goes, or take it away in the check. The holes are torn through to the
   hardboard behind; the only mark on the card is a thin ring round the hole being
-  checked. The scoreboard shows the last shot, the series and the session, and
-  the score strip keeps score, with a flag on a hole to check with a gauge (within
-  0,15 mm of a ring's edge, or twice its measured uncertainty) or flagged by you.
-  On glass above the tab bar: Ångra, Flagga (the hole being checked, else the
-  last), the series as a pill that opens into its card (each shot a row to swipe
-  away) and Starta serie or Avsluta serie. A series starts with Starta serie or
+  checked. The scoreboard shows the last shot large and centred, the session's
+  total and its inner tens, over the score strip that keeps the series' score,
+  with a flag on a hole to check with a gauge (within 0,15 mm of a ring's edge,
+  or twice its measured uncertainty) or flagged by you. In the tab bar's
+  accessory, on its glass, as Music's player: Ångra, Flagga (the hole being
+  checked, else the last), the series, which opens its card (a sheet just as
+  tall as its rows, each shot a row to swipe away, which also says where the
+  series is saved), and Starta serie or Avsluta serie. A series starts with Starta serie or
   the first tap and ends when its card is full (5 or 10 shots, set in
   Inställningar), each saved as you go as the
-  next series of the session; Avsluta session in the toolbar ends it and sums it
+  next series of the session; Avsluta session in the toolbar, shown while there is
+  a session, ends it and sums it
   up (the total, inner tens, holes to check with a gauge, the group's centre in
   mm and as a clock, its size outside to outside, its mean radius, and how far to
   move the hits, in clicks too once the click value is set), and one with no
@@ -84,6 +87,18 @@ choices differ from it:
   a recording.
 - Inställningar has no handedness, target type or language yet: nothing reads
   them until the error hints (M7), more targets and English.
+- Skjut's controls sit in the tab bar's accessory, on its glass, rather than as
+  four custom glass controls floating over the page; custom glass is left for the
+  bar shown while shots are followed. Their text grows with Dynamic Type only as
+  far as the accessory holds it (up to xxxLarge where the phone's width allows),
+  and a long press shows each control large, as in the system's own bars; the
+  page above scales all the way.
+- The series card is a sheet that grows out of the series button, on a solid
+  surface and just as tall as its rows, rather than the pill morphing into the
+  card with `glassEffectID`.
+- Where the card is saved ("Sparas i sessionen 30 okt.") is said in the series
+  card's header rather than under the strip, so that at rest the page ends above
+  the controls.
 
 ## Layout
 
