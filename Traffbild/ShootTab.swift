@@ -125,16 +125,15 @@ struct ShootTab: View {
         }
     }
 
-    /// The board edge to edge, the scoreboard and the strip under it, the controls on glass at
+    /// The board edge to edge, the scoreboard with the strip under it, the controls on glass at
     /// the bottom, the source and the session's end in the toolbar, and the hole check. The
     /// page scrolls when it has to: at large text sizes, or with the camera's picture.
     private var page: some View {
         ScrollView {
             VStack(spacing: Space.two) {
                 board
-                VStack(alignment: .leading, spacing: Space.one) {
+                VStack(alignment: .leading, spacing: Space.two) {
                     scoreboard
-                    ScoreStrip(cells: cells, slots: card.capacity)
                     extras
                 }
                 .padding(.horizontal, Space.two)
@@ -188,7 +187,8 @@ struct ShootTab: View {
         }
     }
 
-    /// The board, or the drawn target if it can't load; on an empty card, what to do, on glass.
+    /// The board, or the drawn target if it can't load. What to do on an empty card is said
+    /// on the scoreboard: glass belongs to the controls, not to the target.
     @ViewBuilder private var board: some View {
         if boardFailed {
             ShootTarget(holes: shots.marks(caliber: caliber, live: live, selected: selected), caliber: caliber, onTap: tap)
@@ -196,20 +196,6 @@ struct ShootTab: View {
         } else {
             BoardView(sheet: sheet, holes: boardHoles, ids: card.holes.map(\.id), highlight: boardHighlight, spoken: spokenBoard,
                       onTap: tap, onMove: move, onDrop: drop, onRemove: remove, onFailure: { boardFailed = true })
-                .overlay(alignment: .bottom) {
-                    if card.holes.isEmpty {
-                        // The board's own hint says the same to VoiceOver.
-                        Text("Tryck där ett hål sitter.")
-                            .font(.footnote.weight(.medium))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, Space.one)
-                            .glassEffect(.regular, in: .capsule)
-                            .padding(12)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
         }
     }
 
@@ -224,8 +210,7 @@ struct ShootTab: View {
 
     private var scoreboard: some View {
         let figures = recorder.sessionFigures(caliber: caliber)
-        return ScoreboardView(last: cells.last, seriesTotal: cells.reduce(0) { $0 + $1.value }, seriesShots: cells.count,
-                              seriesLength: card.capacity, sessionTotal: figures.total, innerTens: figures.innerTens)
+        return ScoreboardView(cells: cells, slots: card.capacity, sessionTotal: figures.total, innerTens: figures.innerTens)
     }
 
     /// Under the score: the followed shots, and where the card is saved.

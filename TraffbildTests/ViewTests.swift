@@ -19,6 +19,29 @@ struct ViewTests {
         #expect(abs(marked - plain) < 0.5, "the marked strip is \(marked) pt tall, the plain one \(plain) pt")
     }
 
+    /// The width a card gets on Skjut on a 375 and on a 440 pt wide iPhone: the screen less its margins.
+    static let cardWidths = [375 - 2 * Space.two, 440 - 2 * Space.two]
+
+    @Test("the scoreboard keeps its layout on a 375 and a 440 pt iPhone at the default text size, and grows at AX5",
+          arguments: [DesignVariants.Variant.a, .b])
+    func scoreboardFits(variant: DesignVariants.Variant) {
+        func size(width: Double, type: DynamicTypeSize) -> CGSize {
+            let board = ScoreboardView(cells: [StripCell(value: 9, innerTen: false, checkWithGauge: false),
+                                               StripCell(value: 10, innerTen: true, checkWithGauge: true, decimal: 10.6)],
+                                       sessionTotal: 182, innerTens: 3)
+                .environment(\.designVariants, DesignVariants(score: variant))
+                .dynamicTypeSize(type)
+            return UIHostingController(rootView: board).sizeThatFits(in: CGSize(width: width, height: 2000))
+        }
+        let narrow = size(width: Self.cardWidths[0], type: .large)
+        let wide = size(width: Self.cardWidths[1], type: .large)
+        #expect(abs(narrow.height - wide.height) < 0.5, "the scoreboard is \(narrow.height) pt tall at 343 pt, \(wide.height) pt at 408 pt")
+        #expect(narrow.width <= Self.cardWidths[0] + 0.5, "the scoreboard needs \(narrow.width) pt at 343 pt")
+        let largest = size(width: Self.cardWidths[0], type: .accessibility5)
+        #expect(largest.width <= Self.cardWidths[0] + 0.5, "at AX5 the scoreboard needs \(largest.width) pt at 343 pt")
+        #expect(largest.height > narrow.height * 1.5, "at AX5 the scoreboard is \(largest.height) pt tall, at the default size \(narrow.height) pt")
+    }
+
     @Test("secondary text, hairlines and small orange text stand out more against the ground with Increase Contrast", arguments: [
         UIUserInterfaceStyle.light, .dark,
     ])

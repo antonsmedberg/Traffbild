@@ -131,7 +131,7 @@ private struct StripBox: View {
                 .foregroundStyle(Palette.muted)
             Text(cell.map { "\($0.value)" } ?? "–")
                 .font(.display(.title3))
-                .foregroundStyle(cell == nil ? Palette.line : Palette.foreground)
+                .foregroundStyle(cell == nil ? Palette.muted : Palette.foreground)
         }
         .padding(.vertical, Space.half)
         .padding(.horizontal, 2)
@@ -171,7 +171,6 @@ private struct StripTotal: View {
             // ran into "Summa" once the total had no room to spare.
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text("Summa")
-                    .opacity(0.8)
                 if innerTens > 0 {
                     Text(verbatim: "\(innerTens)x")
                         .fontWeight(.bold)
