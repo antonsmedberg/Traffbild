@@ -1,4 +1,5 @@
-// How the summary says where to move the hits, and how a session's page says when it was.
+// How the summary says where to move the hits, and how a session's page and its row in
+// Sessioner say when it was.
 
 import Foundation
 import Testing
@@ -34,5 +35,16 @@ struct SessionSummaryTests {
     func pageSubtitle() throws {
         let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 29, hour: 14, minute: 2)))
         #expect(SessionDetail.subtitle(date: date, caliber: Caliber.twentyTwo.diameter) == "Torsdag 14:02 · .22")
+    }
+
+    @Test("a session in Sessioner is titled by its day, with a capital, and says its time, series, calibre and inner tens")
+    func listRow() throws {
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 22, hour: 10, minute: 13)))
+        #expect(SessionRow.title(date) == "Torsdag 22 oktober")
+        let ten = Shot(x: 0, y: 0)
+        let eight = Shot(x: 0, y: 60)
+        #expect(SessionRow.detail(date: date, stats: sessionStats([[ten, eight], [eight]], caliber: 5.6), caliber: 5.6)
+            == ["10:13", "2 serier", ".22", "1 inre tia"])
+        #expect(SessionRow.detail(date: date, stats: sessionStats([[eight]], caliber: 5.6), caliber: 5.6) == ["10:13", "1 serie", ".22"])
     }
 }

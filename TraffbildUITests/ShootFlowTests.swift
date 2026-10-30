@@ -54,7 +54,7 @@ final class ShootFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Gruppstorlek"].exists, "the summary has no group size")
         putAway.tap()
         app.tabBars.buttons["Sessioner"].tap()
-        // "torsdag 29 oktober 14:02, 1 serie, .22, …": the demo sessions have two to four.
+        // "Torsdag 29 oktober, 14:02, 1 serie, .22, …": the demo sessions have two to four.
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "1 serie,")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the session is not listed")
     }

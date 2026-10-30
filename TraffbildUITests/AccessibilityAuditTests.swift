@@ -98,7 +98,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = launch()
         open("Sessioner", in: app)
         try app.performAccessibilityAudit(for: .all)
-        // A row reads as one: "torsdag 22 oktober 10:13, 4 serier, .22, 6 inre tior, 190".
+        // A row reads as one: "Torsdag 22 oktober, 10:13, 4 serier, .22, 6 inre tior, 190".
         let newest = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "serier")).firstMatch
         XCTAssertTrue(newest.waitForExistence(timeout: 10), "no session listed")
         newest.tap()
