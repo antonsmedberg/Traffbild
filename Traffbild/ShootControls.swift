@@ -242,8 +242,16 @@ struct SeriesCard: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Space.one) {
             HStack {
-                Text(title)
-                    .font(.headline)
+                VStack(alignment: .leading, spacing: Space.half) {
+                    Text(title)
+                        .font(.headline)
+                    if let saved = card.savedIn {
+                        Label("Sparas i sessionen \(saved.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
+                              systemImage: "checkmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
                 Spacer()
                 // The whole 44-point square takes the tap, not just the symbol.
                 Button(action: close) {

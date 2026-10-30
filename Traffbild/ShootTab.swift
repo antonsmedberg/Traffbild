@@ -169,7 +169,7 @@ struct ShootTab: View {
                 }
                 .padding(.horizontal, Space.two)
             }
-            .padding(.bottom, Space.two)
+            .padding(.bottom, Space.one)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.ground)
@@ -285,16 +285,12 @@ struct ShootTab: View {
         return ScoreboardView(cells: cells, slots: card.capacity, sessionTotal: figures.total, innerTens: figures.innerTens)
     }
 
-    /// Under the score: the followed shots, and where the card is saved.
+    /// Under the score, while shots are followed: the camera's picture and the shots so far.
+    /// Where the card is saved is said on the series card, so that at rest the page ends above
+    /// the controls.
     @ViewBuilder private var extras: some View {
         if tracking.isActive {
             TrackingDetails(tracking: tracking, seriesLength: card.capacity)
-        }
-        if let saved = card.savedIn {
-            Label("Sparas som serie \(saved.series) i sessionen \(saved.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "sv_SE"))))",
-                  systemImage: "checkmark.circle")
-                .font(.footnote)
-                .foregroundStyle(Palette.muted)
         }
     }
 

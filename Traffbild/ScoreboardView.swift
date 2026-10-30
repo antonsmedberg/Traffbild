@@ -18,7 +18,7 @@ struct ScoreboardView: View {
     @Environment(\.designVariants) private var variants
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.two) {
+        VStack(alignment: .leading, spacing: Space.one) {
             Group {
                 switch variants.score {
                 case .a: ScoreTable(last: cells.last, sessionTotal: sessionTotal, innerTens: innerTens)

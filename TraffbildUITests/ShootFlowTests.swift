@@ -44,6 +44,11 @@ final class ShootFlowTests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [counted], timeout: 5), .completed, "hole \(n + 1) did not go on the card")
         }
         XCTAssertTrue(start.waitForExistence(timeout: 5), "the full card did not end the series")
+        // At rest the page ends above the controls: none of its text lies under them.
+        let controls = app.buttons["Serien"].frame.minY
+        for text in app.scrollViews.firstMatch.staticTexts.allElementsBoundByIndex where text.frame.maxY > controls {
+            XCTFail("\"\(text.label)\" lies under the controls, down to \(text.frame.maxY) pt; they start at \(controls) pt")
+        }
 
         let end = app.buttons["Avsluta session"]
         XCTAssertTrue(end.exists, "no Avsluta session for the session under way")
