@@ -26,7 +26,7 @@ struct TraffbildApp: App {
 
 /// Launch arguments: `-demo` (an in-memory store with demo data and a series on the
 /// card), `-tab <skjut|sessioner|installningar>`, `-samplePhoto` (review the bundled photo on
-/// Skjut), and for now `-score b` and `-card b` (the B designs).
+/// Skjut), and for now `-card b` (the B design of the series card).
 struct LaunchOptions {
     var demo = false
     var tab = AppTab.shoot
@@ -42,20 +42,18 @@ struct LaunchOptions {
         if let tab = value(after: "-tab").flatMap(AppTab.init(rawValue:)) {
             self.tab = tab
         }
-        variants.score = value(after: "-score") == "b" ? .b : .a
         variants.card = value(after: "-card") == "b" ? .b : .a
     }
 }
 
-/// Temporary, while Anton picks between two designs of the scoreboard and the series card: A
-/// unless the launch arguments ask for B. Gone once he has chosen.
+/// Temporary, while Anton picks between two designs of the series card: A unless the launch
+/// arguments ask for B. Gone once he has chosen.
 struct DesignVariants: Equatable {
     enum Variant {
         case a
         case b
     }
 
-    var score = Variant.a
     var card = Variant.a
 }
 

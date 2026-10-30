@@ -1,12 +1,11 @@
 import SwiftUI
 import TraffbildCore
 
-/// The score at a glance, on one solid panel: the last shot largest, the session's total and its
-/// inner tens, and under them the series on the score strip, its total in the strip's own box.
-/// Solid, never glass; every number is live text with even digits that rolls to a new value.
-/// On an empty card it says where to tap, where the last shot's label goes. Two designs while Anton picks (`-score b`): A puts the
-/// figures in a small table beside the last shot, B centres the last shot over a line of them.
-/// At the accessibility text sizes the figures go under the shot either way.
+/// The score at a glance, on one solid panel: the last shot largest and centred, a line under it
+/// with the session's total and its inner tens, and under them the series on the score strip,
+/// its total in the strip's own box. Solid, never glass; every number is live text with even
+/// digits that rolls to a new value. On an empty card it says where to tap, where the last
+/// shot's label goes. At the accessibility text sizes the figures go one under the other.
 struct ScoreboardView: View {
     /// The card's shots in order: the last is the largest number, the strip shows them all.
     let cells: [StripCell]
@@ -15,17 +14,11 @@ struct ScoreboardView: View {
     /// The session's total; nil while there is no session to count.
     var sessionTotal: Int?
     let innerTens: Int
-    @Environment(\.designVariants) private var variants
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.one) {
-            Group {
-                switch variants.score {
-                case .a: ScoreTable(last: cells.last, sessionTotal: sessionTotal, innerTens: innerTens)
-                case .b: ScoreLine(last: cells.last, sessionTotal: sessionTotal, innerTens: innerTens)
-                }
-            }
-            .animation(.snappy, value: cells.last)
+            ScoreLine(last: cells.last, sessionTotal: sessionTotal, innerTens: innerTens)
+                .animation(.snappy, value: cells.last)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Resultat")
             .accessibilityValue(spoken)
@@ -56,11 +49,10 @@ struct ScoreboardView: View {
 /// label's place, where to tap (the board's own hint says the same to VoiceOver).
 private struct LastShot: View {
     let last: StripCell?
-    var alignment = HorizontalAlignment.leading
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize = 64.0
 
     var body: some View {
-        VStack(alignment: alignment, spacing: 0) {
+        VStack(spacing: 0) {
             Text(last == nil ? "Tryck där ett hål sitter." : "Senaste")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.muted)
@@ -91,54 +83,8 @@ private struct LastShot: View {
     }
 }
 
-/// Design A: the last shot on the left, and on the right a small table of the session's total
-/// and its inner tens, each label beside its number.
-private struct ScoreTable: View {
-    let last: StripCell?
-    let sessionTotal: Int?
-    let innerTens: Int
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.two))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.two))
-        layout {
-            LastShot(last: last)
-            if !typeSize.isAccessibilitySize {
-                Spacer(minLength: 0)
-            }
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.three, verticalSpacing: Space.one) {
-                if let sessionTotal {
-                    FigureRow(label: "Session", value: sessionTotal)
-                }
-                FigureRow(label: "Inre tior", value: innerTens)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// A row of the table: what it is, and its number right-aligned.
-private struct FigureRow: View {
-    let label: LocalizedStringKey
-    let value: Int
-
-    var body: some View {
-        GridRow {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(Palette.muted)
-            Text("\(value)")
-                .font(.display(.title))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .gridColumnAlignment(.trailing)
-        }
-    }
-}
-
-/// Design B: the last shot centred, and one line of figures under it, the session's total and
-/// the inner tens with a hairline between them; at the accessibility sizes one under the other.
+/// The last shot centred, and one line of figures under it, the session's total and the inner
+/// tens with a hairline between them; at the accessibility sizes one under the other.
 private struct ScoreLine: View {
     let last: StripCell?
     let sessionTotal: Int?
@@ -149,7 +95,7 @@ private struct ScoreLine: View {
         let figures = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .center, spacing: Space.one))
             : AnyLayout(HStackLayout(alignment: .center, spacing: Space.two))
         VStack(spacing: Space.one) {
-            LastShot(last: last, alignment: .center)
+            LastShot(last: last)
             figures {
                 if let sessionTotal {
                     InlineFigure(label: "Session", value: sessionTotal)
@@ -192,8 +138,6 @@ private struct InlineFigure: View {
             ScoreboardView(cells: Array(repeating: StripCell(value: 10, innerTen: true, checkWithGauge: true, decimal: 10.6), count: 5),
                            innerTens: 5)
             ScoreboardView(cells: [], slots: 10, innerTens: 0)
-            ScoreboardView(cells: [StripCell(value: 9, innerTen: false, checkWithGauge: false)], sessionTotal: 65, innerTens: 1)
-                .environment(\.designVariants, DesignVariants(score: .b))
         }
         .padding()
     }
@@ -202,12 +146,8 @@ private struct InlineFigure: View {
 
 #Preview("Resultattavla, mörk och största text") {
     ScrollView {
-        VStack(spacing: Space.two) {
-            ScoreboardView(cells: [StripCell(value: 9, innerTen: false, checkWithGauge: false)], sessionTotal: 182, innerTens: 3)
-            ScoreboardView(cells: [StripCell(value: 9, innerTen: false, checkWithGauge: false)], sessionTotal: 182, innerTens: 3)
-                .environment(\.designVariants, DesignVariants(score: .b))
-        }
-        .padding()
+        ScoreboardView(cells: [StripCell(value: 9, innerTen: false, checkWithGauge: false)], sessionTotal: 182, innerTens: 3)
+            .padding()
     }
     .background(Palette.ground)
     .preferredColorScheme(.dark)

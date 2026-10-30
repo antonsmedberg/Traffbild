@@ -22,14 +22,12 @@ struct ViewTests {
     /// The width a card gets on Skjut on a 375 and on a 440 pt wide iPhone: the screen less its margins.
     static let cardWidths = [375 - 2 * Space.two, 440 - 2 * Space.two]
 
-    @Test("the scoreboard keeps its layout on a 375 and a 440 pt iPhone at the default text size, and grows at AX5",
-          arguments: [DesignVariants.Variant.a, .b])
-    func scoreboardFits(variant: DesignVariants.Variant) {
+    @Test("the scoreboard keeps its layout on a 375 and a 440 pt iPhone at the default text size, and grows at AX5")
+    func scoreboardFits() {
         func size(width: Double, type: DynamicTypeSize) -> CGSize {
             let board = ScoreboardView(cells: [StripCell(value: 9, innerTen: false, checkWithGauge: false),
                                                StripCell(value: 10, innerTen: true, checkWithGauge: true, decimal: 10.6)],
                                        sessionTotal: 182, innerTens: 3)
-                .environment(\.designVariants, DesignVariants(score: variant))
                 .dynamicTypeSize(type)
             return UIHostingController(rootView: board).sizeThatFits(in: CGSize(width: width, height: 2000))
         }
