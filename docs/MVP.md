@@ -6,7 +6,7 @@ Oct 29, 2026 · @Anton Smedberg
 
 The MVP scores an ISSF 25 m precision or 50 m pistol target shot by shot, live from the box at the firing line. It runs the same pipeline on a photo, so you can prove the scoring before the hardware exists.
 
-The closest app today is [TargetScan](https://apps.apple.com/app/id448045769). It scores photos of 230+ targets for $17.99 and claims 0.2 to 0.5 mm accuracy. Your edge is live scoring from the firing line, with no walk to the target.
+The closest app today is [TargetScan](https://apps.apple.com/app/id448045769). It scores photos of 230+ targets for $17.99 and claims 0.2 to 0.5 mm accuracy. Träffbild's edge is live scoring from the firing line, with no walk to the target.
 
 **In the MVP**
 
@@ -16,7 +16,7 @@ The closest app today is [TargetScan](https://apps.apple.com/app/id448045769). I
 - **Correct a shot:** drag, add or delete a hole. Borderline shots get a "check with gauge" flag.
 - **Sessions:** series of 5 or 10 shots, totals, inner tens, mean point of impact, group size and history on the device.
 - **AI coach:** a short on-device summary after each session, built from the computed numbers.
-- **Polish:** your scoreboard graphics, Liquid Glass controls, haptics and the score read aloud.
+- **Polish:** the scoreboard graphics, Liquid Glass controls, haptics and the score read aloud.
 
 **After the MVP**
 
@@ -24,7 +24,7 @@ The closest app today is [TargetScan](https://apps.apple.com/app/id448045769). I
 - Live Activity and Dynamic Island with the last shot and running total.
 - Apple Watch tap on every shot.
 - Siri and Spotlight through App Intents.
-- A hole detector trained on your own images.
+- A hole detector trained on its own images.
 - PDF and CSV export, iCloud sync.
 
 **Out of scope:** several lanes at once, competition scoring and user accounts. This is a training tool, not ISSF-certified scoring.
@@ -33,12 +33,12 @@ The closest app today is [TargetScan](https://apps.apple.com/app/id448045769). I
 
 ## Design direction
 
-The target and your scoreboard are the hero, and glass is only for controls. Apple's guidelines put Liquid Glass in the control and navigation layer and say not to use it in the content layer ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)). On iOS 27 people can also slide the glass from clear to fully opaque ([What's new in SwiftUI, WWDC26](https://developer.apple.com/videos/play/wwdc2026/269/)), so every screen must work at both ends.
+The target and the scoreboard are the hero, and glass is only for controls. Apple's guidelines put Liquid Glass in the control and navigation layer and say not to use it in the content layer ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)). On iOS 27 people can also slide the glass from clear to fully opaque ([What's new in SwiftUI, WWDC26](https://developer.apple.com/videos/play/wwdc2026/269/)), so every screen must work at both ends.
 
 **Principles**
 
 - **Content is solid.** The target image, shot marks and scoreboard are drawn sharp and opaque. Glass floats above them: tab bar, toolbar, the capture button and the connection pill.
-- **One accent colour.** Take it from your scoreboard assets. If they have none, use the orange from the box's sealing ring, so the app and the hardware match.
+- **One accent colour.** Take it from the scoreboard assets. If they have none, use the orange from the box's sealing ring, so the app and the hardware match.
 - **Numbers are the typography.** The last shot is the largest thing on screen. Use monospaced digits and `contentTransition(.numericText())` so scores roll instead of jump.
 - **Dark first.** Follow the system setting, but design the dark version first: a range is often dim, and the white target then becomes the brightest thing on screen.
 - **Motion means something.** A new shot ripples in at its spot on the target, then slides into the shot list. Haptics scale with the score: a firm tap for a 10, a soft one for the rest. Everything respects Reduce Motion.
@@ -51,9 +51,9 @@ The target and your scoreboard are the hero, and glass is only for controls. App
 - `glassEffectID` and `matchedGeometry` let the floating score pill morph into the full series card.
 - New in iOS 27: `Tab(role: .prominent)` puts Shoot at the bottom trailing edge, `toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)` in History, and `swipeActions` on any view to delete a shot.
 
-**Your scoreboard assets**
+**Scoreboard assets**
 
-- Import them into the asset catalog as PDF or SVG with vector data preserved. Use PNG at @3x only where you have no vector.
+- Import them into the asset catalog as PDF or SVG with vector data preserved. Use PNG at @3x only where there is no vector.
 - They are read into `DesignTokens.swift`: colours, corner radii, an 8-point spacing grid and the type scale.
 - The graphic is the frame. Every number is live SwiftUI text on top of it, never baked into the image, so it animates, scales with Dynamic Type and reads in VoiceOver.
 
@@ -69,7 +69,7 @@ The target and your scoreboard are the hero, and glass is only for controls. App
 
 The Box tab is only for setup. Once the box is framed, every session starts from Shoot, the prominent tab, and ends saved in Sessions.
 
-- **Live session:** the target in one `Canvas` with rings and shots, your scoreboard, a series strip, a floating score pill and glass controls for start or end series, undo and flag.
+- **Live session:** the target in one `Canvas` with rings and shots, the scoreboard, a series strip, a floating score pill and glass controls for start or end series, undo and flag.
 - **Image review:** the photo with fitted rings, every hole with its score, editing under a magnifier.
 - **Session summary:** totals, mean point of impact, group size, sight correction and the AI coach card.
 - **Session detail:** the whole session on one target, the series table and the stats.
@@ -88,7 +88,7 @@ Frames from the box, the mock and the phone all go through the same `TargetCore`
 | `TargetCore` | Target specs, geometry, finding, hole detection, scoring, stats | Accelerate, Vision |
 | `PiLink` | Discovery, the WebSocket actor, frame decoding, reconnects | Network, ImageIO |
 | `Store` | SwiftData models for sessions, series, shots and edits | SwiftData |
-| `DesignSystem` | Design tokens, scoreboard, glass controls built from your assets | SwiftUI |
+| `DesignSystem` | Design tokens, scoreboard, glass controls built from the scoreboard assets | SwiftUI |
 | `Features` | Screens and their `@Observable` models, coach, settings | All of the above, Foundation Models |
 
 ## Core logic
@@ -218,7 +218,7 @@ The AI explains and assists, but it never sets a score. Scores come from the det
 **After the MVP**
 
 - **Siri and Spotlight.** iOS 27 App Intents entity and intent schemas let people ask for "my best series this week" in plain language ([WWDC26 iOS guide](https://developer.apple.com/wwdc26/guides/ios/)).
-- **Own hole detector.** Train it on your corrected shots and run it with Core AI, the new on-device model framework in iOS 27.
+- **Own hole detector.** Train it on the corrected shots and run it with Core AI, the new on-device model framework in iOS 27.
 - **Longer analyses.** Private Cloud Compute is free for apps in the App Store Small Business Program under 2 million first-time downloads, according to the same guide. It needs the `com.apple.developer.private-cloud-compute` entitlement.
 
 **Guardrails**
@@ -253,15 +253,15 @@ These are targets I set for the MVP, not measured numbers. Each one has a check,
 
 Nine milestones, each small enough for a session or two of work. Scoring and image mode come first, because they prove the idea without the box.
 
-- [ ] **M0. Project and design system.** Xcode project, local packages, the project notes, your assets imported, `DesignTokens.swift`. Done when it builds, the tests run and a preview shows your scoreboard with sample numbers.
+- [ ] **M0. Project and design system.** Xcode project, local packages, the project notes, the scoreboard assets imported, `DesignTokens.swift`. Done when it builds, the tests run and a preview shows the scoreboard with sample numbers.
 - [ ] **M1. Scoring core.** Target spec, geometry, the scoring rule in micrometres, stats, and a renderer that draws synthetic targets with holes at known positions. Done when every synthetic test passes, including shots exactly on ring edges.
 - [ ] **M2. Image mode.** Camera, Photos and Files, target finding, one-pass hole detection, fit overlay, editing and saving. Done when all reference photos score right with no false holes.
-- [ ] **M3. Shoot screen and scoreboard.** Target view, scoreboard with your graphics, shot list, series, history, glass controls, haptics and spoken score. Done when you have walked through it on your iPhone with VoiceOver, the largest text size and Reduce Transparency.
+- [ ] **M3. Shoot screen and scoreboard.** Target view, scoreboard with its graphics, shot list, series, history, glass controls, haptics and spoken score. Done when it has been walked through on an iPhone with VoiceOver, the largest text size and Reduce Transparency.
 - [ ] **M4. Mock Pi and Pi link.** `tools/mock_pi.py`, the `PiLink` actor, discovery, preview and reconnects. Done when the app finds the mock on the Mac, the preview runs at 15 fps, and it recovers when you stop and start the mock.
 - [ ] **M5. Live scoring.** Frame differencing on the stream, alignment, a new reference after each shot. Done when a synthetic stream of 60 shots scores right and each shot shows within 1.5 s.
-- [ ] **M6. The real box.** Join by QR code, exposure lock, framing the target, first test at 25 m. Done when three series at 25 m match your gauge.
+- [ ] **M6. The real box.** Join by QR code, exposure lock, framing the target, first test at 25 m. Done when three series at 25 m match a hand gauge.
 - [ ] **M7. AI coach.** Coach report, error-hint table, target check, availability guard and evaluations. Done when a test proves no report contains a number missing from its input.
-- [ ] **M8. Release polish.** App icon, a three-screen onboarding, settings, privacy texts and a TestFlight build. Done when the TestFlight build runs on your phone.
+- [ ] **M8. Release polish.** App icon, a three-screen onboarding, settings, privacy texts and a TestFlight build. Done when the TestFlight build runs on a phone.
 
 ## Sources
 
