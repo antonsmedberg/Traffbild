@@ -3,16 +3,49 @@
 A 25 m precision pistol trainer for iPhone. It scores a photographed paper target
 on the phone and teaches you to read your groups: where the centre sits, how
 large the spread is, whether a pattern is more than chance, and what would gain
-points. It is the native sibling of the Träffbild web page and implements the
-same rules, formulas, wording and look (`~/Developer/Sandbox/skjuttavla/SPEC.md`).
-The interface is Swedish. The MVP it is built toward, live scoring from a camera
-box at the firing line, is `docs/MVP.md`.
+points. The interface is in Swedish.
+
+<p align="center">
+  <img src="docs/images/skjut.png" width="200" alt="Skjut: the 3D target card with five holes, the last shot large below it and the series strip with a total of 42">
+  <img src="docs/images/granska.png" width="200" alt="Granska fotot: a photographed GESAB card straightened, with five holes found, numbered and scored">
+  <img src="docs/images/sessioner.png" width="200" alt="Sessioner: sessions grouped by week, each with its date, series, calibre and total">
+  <img src="docs/images/installningar.png" width="200" alt="Inställningar: calibre, card, shots per series, training decimals and reading shots aloud">
+</p>
+
+- **Score from a photo.** The app straightens the card on its printed rings,
+  finds each hole and scores it with the gauge rule for .22 or centre-fire. A hole
+  too close to a line to call gets a flag to check with a gauge.
+- **Shoot on a 3D board.** Tap shots in on a RealityKit card, or follow them live
+  through the camera or from a recording.
+- **Read the group.** A session ends with the group's centre in millimetres and as
+  a clock, its size, its mean radius and how many sight clicks would move it.
+- **Accessible.** Every shot can be read aloud, VoiceOver reads each one as a
+  sentence, and UI tests run Xcode's accessibility audit on every tab.
+
+The scoring core is a native port of the Träffbild web page, a separate private
+project, and follows its rules, formulas and wording. The MVP it is built toward,
+live scoring from a camera box at the firing line, is `docs/MVP.md`.
+
+## Build and run
+
+Requires Xcode 27 and XcodeGen. `project.yml` is the source of truth for the
+Xcode project:
+
+```sh
+xcodegen generate --spec project.yml --quiet
+xcodebuild build -project Traffbild.xcodeproj -scheme Traffbild \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+```
+
+Launch arguments: `-demo` (an in-memory store with seeded sessions and a series on
+the card), `-tab skjut|sessioner|installningar` and `-samplePhoto` (open the photo
+review on Skjut with the bundled photo). The tests are under [Tests](#tests).
 
 ## What is in it
 
 - **Skjut**: a session, a series at a time, on a centre card on a 3D board
   (RealityKit) that sits straight like a print: GESAB by default, or SPORTEC, Krüger orange or GES grey, each with
-  its own size, corner cuts and paper (SPEC.md), picked with the calibre in
+  its own size, corner cuts and paper from the shared spec, picked with the calibre in
   Inställningar. One finger tilts the card, freely to 25 degrees and then giving
   way like a scroll view pulled past its end (never past 35); two fingers twist it
   (15 degrees, giving way to 20), slide it and pinch it (1 to 8 times, giving way
@@ -109,7 +142,7 @@ choices differ from it:
   `scripts/photo.swift` (black-disk ellipse, rectification with a homography
   fitted to every printed ring, the ring-median deviation map, disc fits with
   touching holes masked, the local ring correction and each hole's sd).
-  It also has the SPEC v5 score check: each hole's margin to its line and to
+  It also has the spec's score check: each hole's margin to its line and to
   the next one in, and the sequence tracker for recordings: each frame locked
   onto the card at a reduced size (on the black's edge, or on the printed rings
   where a scope's eyepiece hides the edge), lined up with the card as last
@@ -119,7 +152,7 @@ choices differ from it:
 - `Packages/TraffbildCore/Sources/TraffbildBoard`: the 3D board. The card's
   textures are drawn with Core Graphics in millimetres, in 4 x 4 tiles at 16 px/mm
   so that a change redraws only the tiles it touches: the tiled paper, the print
-  from SPEC.md cut to the card's outline, and each hole stamped from a decal atlas
+  from the shared spec cut to the card's outline, and each hole stamped from a decal atlas
   with its opening cut to alpha 0, so the backer shows through.
 - `Traffbild/Resources/Board/`: the board's assets, rendered in Blender by the
   web project (`swift scripts/target.swift ios`, `Exports/ios/`) and copied
@@ -130,22 +163,13 @@ choices differ from it:
   `Sessions.store` in Application Support (`StoreV1`: sessions of series of
   holes in whole micrometres, each hand edit kept beside the original); a store
   that won't open leaves the app in memory for that launch, and says so. The
-  target is drawn with `Canvas` from the geometry in SPEC.md, not from bitmaps.
+  target is drawn with `Canvas` from the geometry in the shared spec, not from bitmaps.
   The icon is rendered in Blender by the web project's
   `scripts/blender/store_renders.py -- icon`.
 - `TraffbildUITests/`: the accessibility audit over each tab and the hole check,
   the board's flows, and a session from Starta serie to Sessioner.
 
-## Build and run
-
-Requires Xcode 27 and XcodeGen. `project.yml` is the source of truth for the
-Xcode project:
-
-```sh
-xcodegen generate --spec project.yml --quiet
-xcodebuild build -project Traffbild.xcodeproj -scheme Traffbild \
-  -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
-```
+## Tests
 
 Core tests (Swift Testing, on the Mac, no simulator): the golden values of
 `core.test.mjs` with the same tolerances, scoring in whole micrometres at every
@@ -169,7 +193,7 @@ repository), best in release; it prints a table of holes found, how late, false
 holes and series totals:
 
 ```sh
-cd Packages/TraffbildCore && TRAFFBILD_SEQUENCES=~/Developer/Sandbox/skjuttavla/Exports/dataset/sequences/sample \
+cd Packages/TraffbildCore && TRAFFBILD_SEQUENCES=/path/to/sequences \
   swift test -c release -Xswiftc -enable-testing --filter evaluation
 ```
 
@@ -201,7 +225,3 @@ xcodebuild test -project Traffbild.xcodeproj -scheme Traffbild \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSessionsTab \
   -only-testing:TraffbildUITests/AccessibilityAuditTests/testSettingsTab
 ```
-
-Launch arguments: `-demo` (an in-memory store with seeded sessions and a series on
-the card), `-tab skjut|sessioner|installningar` and `-samplePhoto` (open the photo
-review on Skjut with the bundled photo).

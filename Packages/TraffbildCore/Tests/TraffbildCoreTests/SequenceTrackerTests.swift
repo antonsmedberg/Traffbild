@@ -1,10 +1,3 @@
-// The sequence tracker on the data helper's labelled recordings. The bundled clip runs with
-// every `swift test`; the helper's whole set (about a gigabyte, outside this repository)
-// runs when TRAFFBILD_SEQUENCES names it, best in release:
-//
-//   TRAFFBILD_SEQUENCES=~/Developer/Sandbox/skjuttavla/Exports/dataset/sequences/sample \
-//     swift test -c release -Xswiftc -enable-testing --filter "evaluation"
-
 import Foundation
 import ImageIO
 import Testing
