@@ -1,5 +1,10 @@
 # Träffbild
 
+[![Build and Test](https://github.com/antonsmedberg/Traffbild/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/antonsmedberg/Traffbild/actions/workflows/build-and-test.yml)
+![iOS 27+](https://img.shields.io/badge/iOS-27%2B-000000?style=flat-square&logo=apple&logoColor=white)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white)
+![Swift Testing](https://img.shields.io/badge/tests-Swift%20Testing-5E5CE6?style=flat-square)
+
 A 25 m precision pistol trainer for iPhone. It scores a photographed paper target
 on the phone and teaches you to read your groups: where the centre sits, how
 large the spread is, whether a pattern is more than chance, and what would gain
